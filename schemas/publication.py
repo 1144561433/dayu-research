@@ -104,6 +104,11 @@ def verify(data_root, company):
     packets = [_load_audited_file(data_root, name, record['files'][name])
                for name in sorted(record['files']) if name.startswith(company + '/')]
     raw_admission.verify_receipt(record.get('raw_admission'), record['files'], packets)
+    if 'context_update' in record:
+        plan = record['context_update']
+        if (raw_admission.digest(plan) != record['raw_admission']['review_sha256']
+                or plan['files_sha256'] != raw_admission.digest(record['files'])):
+            raise ValueError('局部更正凭证与发布集合不符')
     if f'normalize/{company}.json' in record['files']:
         name = f'normalize/{company}.json'
         package = _load_audited_file(data_root, name, record['files'][name])
@@ -116,7 +121,144 @@ def verify(data_root, company):
     return record
 
 
-def begin(data_root, company, expected_files, authorization_ref, initialize=False):
+# A context correction carries forward a verified, byte-bound baseline.
+# It never reconstructs missing historical approvals from financial values.
+_CONTEXT_FIELDS = {'period', 'table', 'dimensions', 'row_headers', 'column_headers', 'source_notes'}
+
+
+def _fixed_fields(row):
+    return {**row, 'context': {k: v for k, v in row['context'].items() if k not in _CONTEXT_FIELDS}}
+
+
+def _context_delta(old, new):
+    digest = raw_admission.digest
+    if digest({**old, 'records': []}) != digest({**new, 'records': []}):
+        raise ValueError('局部更正不得改变主体、来源或包元数据')
+    frozen_records.check_update(old, new)
+    rows = []
+    for a, b in zip(old['records'], new['records'], strict=True):
+        if digest(a) == digest(b):
+            continue
+        if digest(_fixed_fields(a)) != digest(_fixed_fields(b)):
+            raise ValueError('局部更正仅允许上下文字段，不得改变 ID、顺序、原值、标签、单位或冻结状态')
+        rows.append(b)
+    if not rows:
+        raise ValueError('局部更正不得重写无变化的包')
+    return rows
+
+
+def _read_candidate(source):
+    if (not isinstance(source, dict) or set(source) != {'path', 'sha256'}
+            or not isinstance(source['path'], str) or not source['path'].strip()
+            or not isinstance(source['sha256'], str)
+            or not re.fullmatch('[0-9a-f]{64}', source['sha256'])):
+        raise ValueError('候选须明确 path 与 SHA-256')
+    data = Path(source['path']).read_bytes()
+    if hashlib.sha256(data).hexdigest() != source['sha256']:
+        raise ValueError('候选内容与指定版本不符')
+    return data
+
+
+def _context_plan(root, previous, authorization_ref, update):
+    """Validate before pending. Only exact approved output bytes may follow."""
+    if (not previous or not isinstance(update, dict)
+            or set(update) != {'base_transaction_id', 'replacements', 'raw_review', 'dependency_review'}
+            or update['base_transaction_id'] != previous['transaction_id']):
+        raise ValueError('局部更正须指定已验证的原发布事务和完整更正计划')
+    company = previous['company']
+    files = previous['files']
+    note_name = f'reading_notes/{company}.json'
+    norm_name = f'normalize/{company}.json'
+    replacements = update['replacements']
+    if (not isinstance(replacements, dict) or note_name not in replacements
+            or not replacements.keys() <= files.keys() or len(replacements) < 2
+            or any(not k.startswith(company + '/') and k != note_name for k in replacements)):
+        raise ValueError('局部更正仅支持既有 Raw 包及其配套附注覆盖索引')
+    proof = raw_admission.loads_json(_read_candidate(update['dependency_review']))
+    review = update['raw_review']
+    digest = raw_admission.digest
+    if (not isinstance(proof, dict) or proof.get('status') != 'unaffected'
+            or proof.get('base_transaction_id') != previous['transaction_id']
+            or proof.get('raw_review_sha256') != digest(review)
+            or not isinstance(proof.get('basis'), str) or not proof['basis'].strip()):
+        raise ValueError('缺少匹配本批的未受影响依赖复核依据')
+    documents = {k: _load_audited_file(root, k, h) for k, h in files.items()}
+    hashes = dict(files)
+    notes = documents[note_name]
+    coverage = {x['source_id']: x for x in notes['covered_sources']}
+    reported = previous['raw_admission']['reported_sources']
+    changed = set()
+    for name, source in replacements.items():
+        candidate = raw_admission.loads_json(_read_candidate(source))
+        if name != note_name:
+            before = documents[name]
+            sid = before['source']['id']
+            if (sid not in reported or sid not in coverage
+                    or coverage[sid]['content_sha256'] != files[name]):
+                raise ValueError('待改来源必须为已发布且覆盖匹配的原披露')
+            changed.update(r['id'] for r in _context_delta(before, candidate))
+            coverage[sid]['content_sha256'] = source['sha256']
+        documents[name] = candidate
+        hashes[name] = source['sha256']
+    if digest(notes) != digest(documents[note_name]):
+        raise ValueError('仅准按实际变更更新读取附注覆盖哈希')
+    for name in (note_name, norm_name):
+        if name in documents:
+            ids = set(re.findall(r'data_[0-9a-f-]{36}', json.dumps(documents[name], ensure_ascii=False)))
+            if ids & changed:
+                raise ValueError('更正涉及读取附注或 Normalize 引用，须走完整审核')
+    if (not isinstance(review, dict) or not isinstance(review.get('records'), list)
+            or any(not isinstance(e, dict) or e.get('approval_ref') != authorization_ref
+                   or e.get('category') != 'uncontested' or e.get('disposition') != 'save'
+                   for e in review['records'])
+            or {e.get('id') for e in review['records']} != changed):
+        raise ValueError('局部更正清单必须与获批无异议变更逐条相符')
+    plan = dict(base_transaction_id=previous['transaction_id'], base_files_sha256=digest(files),
+                base_raw=previous['raw_admission'], base_normalize=previous.get('normalize_admission'),
+                dependency_review=update['dependency_review'], review_sha256=digest(review),
+                files_sha256=digest(hashes), replacements=sorted(replacements), count=len(changed))
+    _check_context(company, documents, hashes, review, None, plan)
+    return plan
+
+
+def _check_context(company, documents, hashes, review, normalize_review, plan):
+    """Recheck the same reviewed subset and the complete file set on save and publish."""
+    digest = raw_admission.digest
+    if (normalize_review is not None or digest(review) != plan['review_sha256']
+            or digest(hashes) != plan['files_sha256']):
+        raise ValueError('局部更正的完整集合或资格清单与预验不符')
+    _read_candidate(plan['dependency_review'])
+    bundles = [(k, v) for k, v in documents.items() if k.startswith(company + '/')]
+    notes = documents[f'reading_notes/{company}.json']
+    prior = plan['base_raw']
+    errors = raw_admission.NOTES.validate_bound_bundles(
+        notes, bundles, {k: hashes[k] for k, _ in bundles},
+        reported_source_ids=prior['reported_sources'])
+    if errors:
+        raise ValueError('局部更正完整集合校验失败: ' + '; '.join(errors[:8]))
+    ids = {e['id'] for e in review['records']}
+    subset = [{**p, 'records': [r for r in p['records'] if r['id'] in ids]}
+              for k, p in bundles if k in plan['replacements']]
+    scoped = raw_admission.check(subset, review, notes)
+    if (scoped['admitted_count'] != plan['count']
+            or set(scoped['reported_sources']) != {p['source']['id'] for p in subset}):
+        raise ValueError('更正记录或原披露来源角色不符')
+    packets = [p for _, p in bundles]
+    if sum(len(p['records']) for p in packets) != prior['admitted_count']:
+        raise ValueError('原披露记录数量变化')
+    # The new receipt covers the approved delta plus the inherited identities.
+    raw = raw_admission.bind_receipt(dict(
+        version=1, review_sha256=digest(plan), reported_sources=prior['reported_sources'],
+        reviewed_count=prior['admitted_count'], admitted_count=prior['admitted_count'],
+        raw_sha256=raw_admission.common.raw_collection_digest(packets)), hashes)
+    norm = None
+    if plan['base_normalize'] is not None:
+        norm = normalize_admission.bind_receipt(plan['base_normalize'], hashes)
+        normalize_admission.verify_receipt(norm, hashes, documents[f'normalize/{company}.json'])
+    return raw, norm
+
+
+def begin(data_root, company, expected_files, authorization_ref, initialize=False, context_update=None):
     if not isinstance(initialize, bool):
         raise ValueError('initialize 须为布尔值')
     if not isinstance(authorization_ref, str) or not authorization_ref.strip():
@@ -143,6 +285,10 @@ def begin(data_root, company, expected_files, authorization_ref, initialize=Fals
                   'before_index': before_index,
                   'from_transaction_id': previous['transaction_id'] if previous else None,
                   'previous_change_log': previous.get('change_log') if previous else None}
+        if context_update is not None:
+            record['context_update'] = _context_plan(data_root, previous, authorization_ref, context_update)
+            if snapshot(data_root, company) != expected_files or load_record(path, company) != previous:
+                raise ValueError('局部更正预验期间发布基线变化')
         write_json(path, record)
         return record
 
@@ -242,21 +388,23 @@ def save(data_root, company, transaction_id, expected_files, replacements, raw_r
             target = _save_target(root, company, name)
             if target.exists() and name not in expected_files:
                 raise ValueError('保存目标已存在但未按此路径列入当前集合，禁止按新增覆盖: ' + name)
-            if (not isinstance(source, dict) or set(source) != {'path', 'sha256'}
-                    or not isinstance(source['path'], str) or not source['path'].strip()
-                    or not isinstance(source['sha256'], str)
-                    or not re.fullmatch('[0-9a-f]{64}', source['sha256'])):
-                raise ValueError('候选须明确 path 与 SHA-256: ' + name)
-            data = Path(source['path']).read_bytes()
-            if hashlib.sha256(data).hexdigest() != source['sha256']:
-                raise ValueError('候选内容与指定版本不符: ' + name)
-            content[name] = data
+            content[name] = _read_candidate(source)
         for name in removals:
             _save_target(root, company, name)
             del content[name]
         documents = {name: raw_admission.loads_json(data) for name, data in content.items()}
         hashes = {name: hashlib.sha256(data).hexdigest() for name, data in content.items()}
-        raw_receipt, admission = _check_collection(company, documents, hashes, raw_review, normalize_review)
+        if 'context_update' in txn:
+            plan = txn['context_update']
+            if (removals or authorities or sorted(replacements) != plan['replacements']
+                    or any(h != txn['before_files'].get(k) and h != hashes.get(k)
+                           for k, h in expected_files.items())
+                    or expected_files.keys() != txn['before_files'].keys()):
+                raise ValueError('局部更正不得超出原计划或覆盖未知版本')
+            raw_receipt, admission = _check_context(
+                company, documents, hashes, raw_review, normalize_review, plan)
+        else:
+            raw_receipt, admission = _check_collection(company, documents, hashes, raw_review, normalize_review)
         for name in replacements.keys() | set(removals):
             authority = authorities.get(name, {})
             if (not isinstance(authority, dict) or set(authority) - {'authorized_ids', 'instruction_ref'}
@@ -280,6 +428,9 @@ def save(data_root, company, transaction_id, expected_files, replacements, raw_r
             _save_target(root, company, name).unlink()
         if snapshot(root, company) != hashes:
             raise ValueError('保存后实际文件与已核候选不一致，保持 pending 并核清')
+        if 'context_update' in txn:
+            txn['context_saved'] = True
+            write_json(control, txn)
         return {'transaction_id': transaction_id, 'status': 'pending', 'files': hashes,
                 'written_files': sorted(replacements), 'removed_files': sorted(removals),
                 'raw_admission': raw_receipt, 'normalize_admission': admission}
@@ -299,7 +450,13 @@ def publish(data_root, company, transaction_id, audited_files, checks, normalize
             raise ValueError('实际文件与核查输入不符，禁止发布')
         root = Path(data_root).resolve()
         documents = {name: _load_audited_file(root, name, sha) for name, sha in audited_files.items()}
-        raw_receipt, admission = _check_collection(company, documents, audited_files, raw_review, normalize_review)
+        if 'context_update' in record:
+            if record['status'] == 'pending' and record.get('context_saved') is not True:
+                raise ValueError('局部更正须先完成受控保存')
+            raw_receipt, admission = _check_context(
+                company, documents, audited_files, raw_review, normalize_review, record['context_update'])
+        else:
+            raw_receipt, admission = _check_collection(company, documents, audited_files, raw_review, normalize_review)
         if snapshot(data_root, company) != audited_files:
             raise ValueError('入库资格核查期间正式文件变化，禁止发布')
         if record['status'] == 'published':
@@ -313,7 +470,7 @@ def publish(data_root, company, transaction_id, audited_files, checks, normalize
             after_index = publication_changes.index_files(root, company, audited_files, raw_admission.loads_json)
             change_log = publication_changes.persist(root, record, audited_files, after_index)
         record = {k: v for k, v in record.items() if k not in
-                  {'before_files', 'before_index', 'from_transaction_id', 'previous_change_log'}}
+                  {'before_files', 'before_index', 'from_transaction_id', 'previous_change_log', 'context_saved'}}
         if change_log is not None:
             record['change_log'] = change_log
         record.update(status='published', files=audited_files, checks=checks, raw_admission=raw_receipt,
