@@ -1,0 +1,7 @@
+# macOS：公共依赖及可选 Apple Vision OCR；运行时仍须显式选择 --engine vision。
+-r requirements.txt
+ocrmac>=1.0,<2; sys_platform == "darwin"
+pyobjc-framework-Vision>=13,<14; sys_platform == "darwin"
+pyobjc-framework-Quartz>=13,<14; sys_platform == "darwin"
+# Apple Silicon 的 MLX ASR 另选 requirements-asr-mlx.txt。
+# FFmpeg、Tesseract 及语言包是系统工具，须安装并加入 PATH。

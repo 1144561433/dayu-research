@@ -1,0 +1,236 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:investment-research:disclosure-plan:0.1.0",
+  "title": "财报披露计划 v0.1.0",
+  "type": "object",
+  "required": [
+    "updated_at",
+    "items"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "updated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/item"
+      }
+    }
+  },
+  "$defs": {
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "dateOrNull": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "textOrNull": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/text"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "company": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "directory",
+        "securities"
+      ],
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/text"
+        },
+        "directory": {
+          "type": "string",
+          "pattern": "^1财报/[^/]+$",
+          "description": "项目根目录相对路径，不带尾斜杠。"
+        },
+        "securities": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ticker",
+              "market"
+            ],
+            "properties": {
+              "ticker": {
+                "$ref": "#/$defs/text"
+              },
+              "market": {
+                "$ref": "#/$defs/text"
+              }
+            }
+          }
+        }
+      }
+    },
+    "period": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fiscal_year",
+        "fiscal_period",
+        "period_end"
+      ],
+      "properties": {
+        "fiscal_year": {
+          "type": "integer"
+        },
+        "fiscal_period": {
+          "enum": [
+            "Q1",
+            "Q2",
+            "Q3",
+            "Q4",
+            "H1",
+            "FY"
+          ]
+        },
+        "period_end": {
+          "$ref": "#/$defs/dateOrNull"
+        },
+        "label": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "category",
+        "name"
+      ],
+      "properties": {
+        "category": {
+          "enum": [
+            "R",
+            "P",
+            "M",
+            "F",
+            "filing",
+            "event"
+          ]
+        },
+        "name": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "planned_release": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "date",
+        "time_text",
+        "timezone"
+      ],
+      "properties": {
+        "date": {
+          "$ref": "#/$defs/dateOrNull"
+        },
+        "time_text": {
+          "$ref": "#/$defs/textOrNull",
+          "description": "官方时间原文，如约16:00、盘后；不将查询时刻或执行假设写入。"
+        },
+        "timezone": {
+          "$ref": "#/$defs/textOrNull",
+          "description": "官方可核定的时区表述，如ET、PT、Asia/Hong_Kong；未知为null。"
+        }
+      }
+    },
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "company",
+        "period",
+        "target",
+        "planned_release",
+        "status",
+        "last_checked_at",
+        "references",
+        "notes"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "description": "全文件唯一且稳定的本地计划ID；改期及更新状态沿用原ID。"
+        },
+        "company": {
+          "$ref": "#/$defs/company"
+        },
+        "period": {
+          "$ref": "#/$defs/period"
+        },
+        "target": {
+          "$ref": "#/$defs/target"
+        },
+        "planned_release": {
+          "$ref": "#/$defs/planned_release"
+        },
+        "status": {
+          "description": "当前计划写入待确认日期、待披露、到期待核查、已披露待取得或已取消。已完成枚举用于读取历史文件；取得完成或经核实的登记纠正，按下载协议留存各自依据后从当前计划items移除，不将登记纠正记为发行人取消。",
+          "enum": [
+            "待确认日期",
+            "待披露",
+            "到期待核查",
+            "已披露待取得",
+            "已完成",
+            "已取消"
+          ]
+        },
+        "last_checked_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date"
+            },
+            {
+              "type": "string",
+              "format": "date-time"
+            }
+          ]
+        },
+        "references": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/text"
+          },
+          "description": "官方URL及项目根目录相对的来源清单、底稿或已验证文件入口。"
+        },
+        "notes": {
+          "type": "string",
+          "description": "必要原文、定位、核查结论及执行假设；未知、改期或取消的依据留在此处或关联底稿。"
+        }
+      }
+    }
+  }
+}

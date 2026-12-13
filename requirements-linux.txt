@@ -1,0 +1,5 @@
+# Linux：当前通用处理与 Tesseract OCR 使用公共 Python 依赖。
+-r requirements.txt
+# FFmpeg、Tesseract 及语言包由系统包管理器安装并加入 PATH。
+# Whisper/Qwen CPU 或 CUDA 推理须另备已接入 ASRRuntime 的实现及其依赖。
+# 本清单不安装 MLX、Apple Vision 或 iMessage，也不移植 macOS Seatbelt 启动器。

@@ -1,0 +1,19 @@
+{
+  "approved": false,
+  "reviewed_at": "",
+  "audit_path": "workpapers/audit.md",
+  "_company_template": {
+    "status": "pending",
+    "coverage": "",
+    "gaps": [],
+    "identity_check": "",
+    "search_check": "",
+    "official_check": "",
+    "forward_check": "",
+    "reverse_check": "",
+    "dedup_check": "",
+    "financial_checks": ""
+  },
+  "events": [],
+  "exclusions": []
+}

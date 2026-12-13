@@ -1,0 +1,56 @@
+# 公共 Python 依赖；平台入口为 requirements-macos/linux/windows.txt。
+# 可选 MLX ASR 使用 requirements-asr-mlx.txt；系统工具与模型另行准备。
+# Schema 校验及日期、URI 等格式检查。
+-r schemas/research-data/v0.2.0/requirements.txt
+ijson>=3.3,<4
+
+# 官方资料下载与 HTML/XML 解析。
+requests>=2.32,<3
+beautifulsoup4>=4.12,<5
+lxml>=5,<7
+
+# PDF 读取、文本提取与页面渲染；截图读取与检查。
+# 提取与 ActualText 适配已按以下版本验证；PDFium 负责渲染。
+pdfplumber==0.11.10
+pdfminer.six==20260107
+pypdfium2==5.14.0
+Pillow>=12.2,<13
+
+# Markdown 审核材料的解析与表格渲染检查。
+markdown-it-py>=3,<5
+
+# 转录与第三方稿件处理的通用辅助依赖；不含 MLX 推理适配器。
+json5==0.13.0
+rapidfuzz==3.14.6
+sherpa-onnx==2.0.0
+
+# 财报电话会逐段双语 PDF 生成、读取与归档文件核验。
+reportlab>=4,<5
+pypdf>=5,<7
+fonttools>=4.68,<5
+weasyprint>=62,<70
+python-docx>=1.1,<2
+openpyxl>=3.1,<4
+xlrd>=2.0,<3
+
+# 带时区的五字段 Cron 触发时间计算。
+croniter>=6,<7
+
+# 官方资料查源及 headless／正常浏览器访问重试。
+playwright>=1.55,<2
+
+# 繁简文字仅作财报查找及对照辅助，原披露文本保持不变。
+opencc-python-reimplemented>=0.1.7,<0.2
+
+# 本机投资研究网站、模板、安全 Markdown 与接口测试。
+fastapi>=0.115,<1
+uvicorn>=0.30,<1
+jinja2>=3.1,<4
+httpx>=0.27,<1
+bleach>=6,<7
+websockets>=14,<17
+packaging>=24,<27
+
+# 本地语音模型权重的下载与模型目录管理。
+huggingface-hub==2.3.0
+yt-dlp>=2026.11.23

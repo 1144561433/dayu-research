@@ -1,0 +1,403 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:investment-research:normalize:0.2.0",
+  "title": "Normalize 判断存取结构 v0.2.0",
+  "description": "一个公司的当前已确认判断；存取结构不决定读取择源、重复影响选用或模型计算。",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "kind",
+    "subject",
+    "records"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "0.2.0"
+    },
+    "kind": {
+      "const": "normalize"
+    },
+    "subject": {
+      "type": "object",
+      "required": [
+        "id",
+        "name"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^entity_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "name": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "records": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/record"
+      }
+    }
+  },
+  "$defs": {
+    "text": {
+      "type": "string",
+      "minLength": 1
+    },
+    "period": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "label",
+            "start",
+            "end",
+            "basis"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "label": {
+              "$ref": "#/$defs/text"
+            },
+            "start": {
+              "type": "string",
+              "format": "date"
+            },
+            "end": {
+              "type": "string",
+              "format": "date"
+            },
+            "basis": {
+              "enum": [
+                "single_quarter",
+                "cumulative"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "label",
+            "basis",
+            "instant"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "label": {
+              "$ref": "#/$defs/text"
+            },
+            "basis": {
+              "const": "instant"
+            },
+            "instant": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        }
+      ]
+    },
+    "amount": {
+      "type": "object",
+      "required": [
+        "value",
+        "unit",
+        "scale",
+        "currency",
+        "origin"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+        },
+        "unit": {
+          "$ref": "#/$defs/text"
+        },
+        "scale": {
+          "type": "string",
+          "pattern": "^10*$",
+          "description": "数值对应的基础货币数量级，例如 1、1000、1000000、100000000。"
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "origin": {
+          "enum": [
+            "source",
+            "derived"
+          ]
+        },
+        "note": {
+          "$ref": "#/$defs/text"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "origin": {
+                "const": "derived"
+              }
+            },
+            "required": [
+              "origin"
+            ]
+          },
+          "then": {
+            "required": [
+              "note"
+            ]
+          }
+        }
+      ]
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "source_id",
+        "name",
+        "locator",
+        "quote"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "source_id": {
+          "type": "string",
+          "pattern": "^source_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "name": {
+          "$ref": "#/$defs/text"
+        },
+        "locator": {
+          "$ref": "#/$defs/text"
+        },
+        "quote": {
+          "$ref": "#/$defs/text"
+        },
+        "availability": {
+          "type": "object",
+          "required": [
+            "public_by",
+            "basis",
+            "reference"
+          ],
+          "additionalProperties": false,
+          "description": "未进入 Raw 正式集合的补充来源：经核实不晚于此日/时已公开的上界及依据；不覆盖已有 Raw 来源的公开时间。",
+          "properties": {
+            "public_by": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              ]
+            },
+            "basis": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "reference": {
+              "type": "string",
+              "pattern": "\\S"
+            }
+          }
+        }
+      }
+    },
+    "execution": {
+      "type": "object",
+      "required": [
+        "status",
+        "reason",
+        "detail"
+      ],
+      "additionalProperties": false,
+      "description": "已批准调整在本目标的事实可执行程度；不表示待裁决研究意见。省略时应用完整已核金额。",
+      "properties": {
+        "status": {
+          "enum": [
+            "partial",
+            "unavailable"
+          ]
+        },
+        "reason": {
+          "enum": [
+            "unquantified",
+            "unallocated"
+          ]
+        },
+        "detail": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "已核事实、已查证据、缺少的金额或关系及本目标受限范围。"
+        }
+      }
+    },
+    "record": {
+      "type": "object",
+      "required": [
+        "id",
+        "item",
+        "period",
+        "adjust",
+        "fact_status",
+        "target_record_id",
+        "amount",
+        "direction",
+        "sources",
+        "note",
+        "review_ref"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "freeze": {
+          "type": "boolean",
+          "default": false,
+          "description": "缺省为未冻结；冻结、修改冻结记录、删除或解冻均须用户明确指令。"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^adjustment_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "item": {
+          "$ref": "#/$defs/text"
+        },
+        "period": {
+          "$ref": "#/$defs/period"
+        },
+        "adjust": {
+          "type": "boolean"
+        },
+        "target_record_id": {
+          "type": "string",
+          "pattern": "^data_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "amount": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/amount"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "direction": {
+          "enum": [
+            "add",
+            "subtract",
+            null
+          ]
+        },
+        "execution": {
+          "$ref": "#/$defs/execution"
+        },
+        "sources": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/source"
+          }
+        },
+        "note": {
+          "$ref": "#/$defs/text",
+          "pattern": "\\S"
+        },
+        "review_ref": {
+          "$ref": "#/$defs/text"
+        },
+        "fact_status": {
+          "enum": [
+            "complete",
+            "gap"
+          ],
+          "description": "本目标必要事实齐备或经查仍有事实缺口；与已确认调整/保留判断独立。gap的实际限制写明于note/来源及适用execution。"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "adjust": {
+                "const": true
+              }
+            },
+            "required": [
+              "adjust"
+            ]
+          },
+          "then": {
+            "if": {
+              "required": [
+                "execution"
+              ],
+              "properties": {
+                "execution": {
+                  "properties": {
+                    "status": {
+                      "const": "unavailable"
+                    }
+                  },
+                  "required": [
+                    "status"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "amount": {
+                  "type": "null"
+                },
+                "direction": {
+                  "type": "null"
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "amount": {
+                  "$ref": "#/$defs/amount"
+                },
+                "direction": {
+                  "enum": [
+                    "add",
+                    "subtract"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "execution"
+            ]
+          },
+          "then": {
+            "properties": {
+              "adjust": {
+                "const": true
+              },
+              "fact_status": {
+                "const": "gap"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

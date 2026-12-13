@@ -1,0 +1,156 @@
+{
+  "schema_version": "0.2.0",
+  "subject": {
+    "id": "entity_00000000-0000-4000-8000-000000000001",
+    "name": "虚构示例公司",
+    "identifiers": [
+      {
+        "scheme": "ticker",
+        "value": "EXAMPLE"
+      }
+    ]
+  },
+  "source": {
+    "id": "source_00000000-0000-4000-8000-000000000001",
+    "title": "虚构年度披露",
+    "source_type": "company_filing",
+    "publisher": {
+      "name": "虚构示例公司"
+    },
+    "published_at": "2025-02-20",
+    "url": "https://example.invalid/filing-2024"
+  },
+  "records": [
+    {
+      "id": "data_00000000-0000-4000-8000-000000000001",
+      "origin": "source",
+      "label": "营业收入",
+      "value": {
+        "kind": "decimal",
+        "raw": "1200",
+        "decimal": "1200"
+      },
+      "context": {
+        "period": {
+          "label": "FY2024",
+          "start": "2024-01-01",
+          "end": "2024-12-31"
+        },
+        "unit": "USD",
+        "scale": null,
+        "currency": null,
+        "unknowns": []
+      }
+    },
+    {
+      "id": "data_00000000-0000-4000-8000-000000000002",
+      "origin": "source",
+      "label": "增长率",
+      "value": {
+        "kind": "decimal",
+        "raw": "12.0%",
+        "decimal": "12.0"
+      },
+      "context": {
+        "period": {
+          "label": "FY2024",
+          "start": "2024-01-01",
+          "end": "2024-12-31"
+        },
+        "unit": "%",
+        "scale": null,
+        "currency": null,
+        "unknowns": []
+      }
+    },
+    {
+      "id": "data_00000000-0000-4000-8000-000000000003",
+      "origin": "source",
+      "label": "旧口径分部收入",
+      "value": {
+        "kind": "decimal",
+        "raw": "500",
+        "decimal": "500"
+      },
+      "context": {
+        "period": {
+          "label": "FY2024",
+          "start": "2024-01-01",
+          "end": "2024-12-31"
+        },
+        "unit": "USD",
+        "scale": null,
+        "currency": null,
+        "unknowns": [],
+        "source_notes": [
+          "虚构旧口径：包含业务 A 和业务 B"
+        ]
+      }
+    },
+    {
+      "id": "data_00000000-0000-4000-8000-000000000004",
+      "origin": "source",
+      "label": "缺失项",
+      "value": {
+        "kind": "missing",
+        "raw": "—",
+        "reason": "not_applicable"
+      },
+      "context": {
+        "period": {
+          "label": "FY2024",
+          "start": "2024-01-01",
+          "end": "2024-12-31"
+        },
+        "unit": null,
+        "scale": null,
+        "currency": null,
+        "unknowns": []
+      }
+    },
+    {
+      "id": "data_00000000-0000-4000-8000-000000000005",
+      "origin": "source",
+      "label": "门槛",
+      "value": {
+        "kind": "range",
+        "raw": ">5",
+        "lower": {
+          "decimal": "5",
+          "inclusive": false
+        }
+      },
+      "context": {
+        "period": {
+          "label": "FY2024",
+          "start": "2024-01-01",
+          "end": "2024-12-31"
+        },
+        "unit": null,
+        "scale": null,
+        "currency": null,
+        "unknowns": []
+      }
+    },
+    {
+      "id": "data_00000000-0000-4000-8000-000000000006",
+      "origin": "source",
+      "label": "原文说明",
+      "value": {
+        "kind": "verbatim",
+        "raw": "按原公司分部定义列示"
+      },
+      "context": {
+        "period": {
+          "label": "FY2024",
+          "start": "2024-01-01",
+          "end": "2024-12-31"
+        },
+        "unit": null,
+        "scale": null,
+        "currency": null,
+        "unknowns": []
+      }
+    }
+  ]
+}

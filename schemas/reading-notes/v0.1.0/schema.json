@@ -1,0 +1,421 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:investment-research:reading-notes:0.1.0",
+  "title": "读取附注 v0.1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "subject",
+    "covered_sources",
+    "notes",
+    "source_availability"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0"
+    },
+    "kind": {
+      "const": "reading_notes"
+    },
+    "subject": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/entity_id"
+        },
+        "name": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "covered_sources": {
+      "type": "array",
+      "minItems": 0,
+      "items": {
+        "$ref": "#/$defs/coverage"
+      }
+    },
+    "notes": {
+      "type": "array",
+      "minItems": 0,
+      "items": {
+        "$ref": "#/$defs/note"
+      }
+    },
+    "source_availability": {
+      "type": "array",
+      "minItems": 0,
+      "items": {
+        "$ref": "#/$defs/availability"
+      }
+    }
+  },
+  "$defs": {
+    "text": {
+      "type": "string",
+      "minLength": 1
+    },
+    "entity_id": {
+      "type": "string",
+      "pattern": "^entity_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "source_id": {
+      "type": "string",
+      "pattern": "^source_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "record_id": {
+      "type": "string",
+      "pattern": "^data_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "basis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "text",
+        "reference"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "company_disclosure",
+            "review_conclusion",
+            "user_instruction"
+          ]
+        },
+        "text": {
+          "$ref": "#/$defs/text"
+        },
+        "reference": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "basis_change": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "before",
+        "after",
+        "effective_period",
+        "historical_recast",
+        "comparability"
+      ],
+      "properties": {
+        "before": {
+          "$ref": "#/$defs/text"
+        },
+        "after": {
+          "$ref": "#/$defs/text"
+        },
+        "effective_period": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "historical_recast": {
+          "enum": [
+            "yes",
+            "partial",
+            "no",
+            "unknown"
+          ]
+        },
+        "comparability": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "selection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "preferred_record_ids",
+        "explanation"
+      ],
+      "properties": {
+        "kind": {
+          "enum": ["user_selection", "reconciliation"],
+          "description": "选值决定性质。省略时兼容既有user_selection；reconciliation为提取审核形成的勾稽裁决。"
+        },
+        "preferred_record_ids": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/record_id"
+          },
+          "uniqueItems": true
+        },
+        "explanation": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "note": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "category",
+        "record_ids",
+        "source_ids",
+        "summary",
+        "scope",
+        "basis"
+      ],
+      "properties": {
+        "freeze": {
+          "type": "boolean",
+          "default": false,
+          "description": "缺省为未冻结；冻结、修改冻结附注、删除或解冻均须用户明确指令。"
+        },
+        "id": {
+          "$ref": "#/$defs/text"
+        },
+        "category": {
+          "enum": [
+            "有重大影响的未解释披露差异",
+            "其它未解释披露差异",
+            "有重大影响的其他使用限制",
+            "其他使用限制",
+            null
+          ]
+        },
+        "record_ids": {
+          "type": "array",
+          "minItems": 0,
+          "items": {
+            "$ref": "#/$defs/record_id"
+          },
+          "uniqueItems": true
+        },
+        "source_ids": {
+          "type": "array",
+          "minItems": 0,
+          "items": {
+            "$ref": "#/$defs/source_id"
+          },
+          "uniqueItems": true
+        },
+        "summary": {
+          "$ref": "#/$defs/text"
+        },
+        "scope": {
+          "$ref": "#/$defs/text"
+        },
+        "basis": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/basis"
+          }
+        },
+        "basis_change": {
+          "$ref": "#/$defs/basis_change"
+        },
+        "selection": {
+          "$ref": "#/$defs/selection"
+        },
+        "review_ref": {
+          "$ref": "#/$defs/text"
+        },
+        "share_basis": {
+          "$ref": "#/$defs/share_basis"
+        },
+        "period_disclosure": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "metric",
+            "start",
+            "end",
+            "status"
+          ],
+          "properties": {
+            "metric": {
+              "$ref": "#/$defs/text"
+            },
+            "start": {
+              "type": "string",
+              "format": "date"
+            },
+            "end": {
+              "type": "string",
+              "format": "date"
+            },
+            "status": {
+              "const": "not_disclosed"
+            }
+          }
+        }
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_id",
+        "content_sha256"
+      ],
+      "properties": {
+        "source_id": {
+          "$ref": "#/$defs/source_id"
+        },
+        "content_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "availability": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_id",
+        "public_by",
+        "basis"
+      ],
+      "properties": {
+        "freeze": {
+          "type": "boolean",
+          "default": false,
+          "description": "缺省为未冻结；冻结、修改冻结依据、删除或解冻均须用户明确指令。"
+        },
+        "source_id": {
+          "$ref": "#/$defs/source_id"
+        },
+        "public_by": {
+          "type": "string",
+          "format": "date"
+        },
+        "basis": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/basis"
+          }
+        }
+      }
+    },
+    "share_basis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "security_id",
+        "coverage_start",
+        "coverage_end",
+        "known_by",
+        "events",
+        "bindings"
+      ],
+      "properties": {
+        "security_id": {
+          "$ref": "#/$defs/text"
+        },
+        "coverage_start": {
+          "type": "string",
+          "format": "date"
+        },
+        "coverage_end": {
+          "type": "string",
+          "format": "date"
+        },
+        "known_by": {
+          "type": "string",
+          "format": "date"
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/share_event"
+          }
+        },
+        "bindings": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/share_binding"
+          }
+        }
+      }
+    },
+    "share_event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "effective_date",
+        "new_shares",
+        "old_shares",
+        "basis"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/text"
+        },
+        "effective_date": {
+          "type": "string",
+          "format": "date"
+        },
+        "new_shares": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "old_shares": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "basis": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/basis"
+          }
+        }
+      }
+    },
+    "share_binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "record_id",
+        "measure",
+        "reflected_event_ids"
+      ],
+      "properties": {
+        "record_id": {
+          "$ref": "#/$defs/record_id"
+        },
+        "measure": {
+          "enum": [
+            "shares",
+            "per_share"
+          ]
+        },
+        "reflected_event_ids": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/text"
+              },
+              "uniqueItems": true
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

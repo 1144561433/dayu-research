@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://workbuddy.local/schemas/web-transcript/v1.0.0/site-config.schema.json",
+  "title": "电话会中英对照站点配置 v1.0.0",
+  "description": "本地报告库索引。build 从已核 Markdown 生成条目并复用旧路径。outDir、sourceMd、audio 相对项目根，html、data、assetDir 相对 outDir。旧篇可只带派生数据入口。",
+  "type": "object",
+  "required": ["schema_version", "site", "reports"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {"type": "string", "const": "1.0.0"},
+    "site": {
+      "type": "object",
+      "required": ["title", "outDir"],
+      "additionalProperties": false,
+      "properties": {
+        "title": {"type": "string", "description": "站点标题，用于首页标题与 hero。"},
+        "ticker": {"type": "string", "description": "首页顶部胶囊文字，默认「投资研究 · Research Library」。"},
+        "subtitle": {"type": "string", "description": "首页副标题。"},
+        "sectionLabel": {"type": "string", "description": "报告列表区标题，默认「报告库 · Reports」。"},
+        "sortNote": {"type": "string", "description": "列表排序说明，默认「按活动日期倒序」。"},
+        "backLabel": {"type": "string", "description": "报告页返回链接文字，默认「报告库」。"},
+        "footer": {"type": "string", "description": "首页页脚文字。"},
+        "outDir": {"type": "string", "description": "站点输出目录，相对项目根目录。"},
+        "facts": {
+          "type": "array",
+          "description": "首页 hero 的统计项；v 中的 {count} 会替换为报告数。",
+          "items": {
+            "type": "object",
+            "required": ["k", "v"],
+            "additionalProperties": false,
+            "properties": {
+              "k": {"type": "string"},
+              "v": {"type": "string"}
+            }
+          }
+        }
+      }
+    },
+    "reports": {
+      "type": "array",
+      "minItems": 1,
+      "description": "报告清单；每项生成一个报告页与一张首页卡片。",
+      "items": {
+        "type": "object",
+        "required": ["id", "html", "data"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string", "description": "稳定 ID，用于资产目录与日志标识，不随文件名改动。"},
+          "html": {"type": "string", "description": "输出的报告页文件名，如 example-orchard.html。"},
+          "data": {"type": "string", "description": "data.json 相对 outDir 的路径。"},
+          "assetDir": {"type": "string", "description": "本篇资源目录，相对 outDir；音频等按篇隔离避免撞名。"},
+          "sourceMd": {"type": "string", "description": "源中英文对照 Markdown，相对项目根目录；存在时 parse 子命令会重建 data.json。"},
+          "audio": {"type": "string", "description": "稿件所引留存音频，相对项目根目录。按原格式复制。"},
+          "meta": {
+            "type": "object", "additionalProperties": false,
+            "description": "独立示例站补充的元信息。本地报告库从稿件读取。",
+            "properties": {
+              "sourceLabel": {"type": "string"},
+              "audioHash": {"type": "string", "pattern": "^[0-9a-fA-F]{64}$"}
+            }
+          },
+          "ui": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "ticker": {"type": "string"}, "subtitle": {"type": "string"},
+              "footnote": {"type": "string"}, "cardTicker": {"type": "string"},
+              "cardTitle": {"type": "string"}, "cardDescription": {"type": "string"},
+              "cardTags": {"type": "array", "items": {"type": "string"}},
+              "roleLabels": {
+                "type": "object", "additionalProperties": false,
+                "properties": {"host": {"type": "string"}, "guest": {"type": "string"}}
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

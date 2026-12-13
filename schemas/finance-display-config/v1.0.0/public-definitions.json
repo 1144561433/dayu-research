@@ -1,0 +1,753 @@
+{
+  "investment_impairment_pnl": {
+    "label": "损益投资减值拨备／转回",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "当期损益中直接披露的投资减值拨备或转回。金融工具、联营及合营等实际投资对象与合列范围须逐项保留，原有符号和期间不改；不包括商誉、收购无形资产、资产账面余额或现金流调节。通用减值行不能仅凭名称归入本定义，本定义也不赋予Normalize调整资格。"
+  },
+  "revenue": {
+    "label": "收入",
+    "kind": "flow",
+    "unit": "money"
+  },
+  "gross_profit": {
+    "label": "毛利润",
+    "kind": "flow",
+    "unit": "money"
+  },
+  "operating_profit": {
+    "label": "运营利润",
+    "kind": "flow",
+    "unit": "money"
+  },
+  "ebt": {
+    "label": "税前利润",
+    "kind": "flow",
+    "unit": "money"
+  },
+  "group_net_income": {
+    "label": "合并净利润（含非控制性权益）",
+    "kind": "flow",
+    "unit": "money"
+  },
+  "parent_net_income": {
+    "label": "归母净利润",
+    "kind": "flow",
+    "unit": "money"
+  },
+  "noncontrolling_net_income": {
+    "label": "少数股东损益",
+    "kind": "flow",
+    "unit": "money"
+  },
+  "cogs": {
+    "label": "收入成本",
+    "kind": "flow",
+    "unit": "money"
+  },
+  "selling_marketing_expense": {
+    "label": "销售及推广费用",
+    "kind": "flow",
+    "unit": "money"
+  },
+  "general_administrative_expense": {
+    "label": "一般行政费用",
+    "kind": "flow",
+    "unit": "money"
+  },
+  "research_development_expense": {
+    "label": "研发费用",
+    "kind": "flow",
+    "unit": "money"
+  },
+  "operating_expenses": {
+    "label": "营业费用",
+    "kind": "flow",
+    "unit": "money"
+  },
+  "sbc": {
+    "label": "当期损益SBC费用",
+    "kind": "flow",
+    "unit": "money"
+  },
+  "tax_expense": {
+    "label": "损益所得税费用",
+    "kind": "flow",
+    "unit": "money"
+  },
+  "cfo": {
+    "label": "原披露分类经营现金流",
+    "kind": "flow",
+    "unit": "money"
+  },
+  "capital_expenditure_payments": {
+    "label": "公司资本开支付款（非完整项目Capex）",
+    "kind": "flow",
+    "unit": "money"
+  },
+  "reported_capital_additions": {
+    "label": "公司资本增加额（非现金付款）",
+    "kind": "flow",
+    "unit": "money"
+  },
+  "dividends": {
+    "label": "母公司股东实际现金分红",
+    "kind": "flow",
+    "unit": "money"
+  },
+  "buybacks": {
+    "label": "实际股份回购付款",
+    "kind": "flow",
+    "unit": "money"
+  },
+  "acquisitions": {
+    "label": "收购现金净支出",
+    "kind": "flow",
+    "unit": "money"
+  },
+  "disposals": {
+    "label": "资产或业务处置现金回收",
+    "kind": "flow",
+    "unit": "money"
+  },
+  "equity_issuance": {
+    "label": "股权融资现金流入",
+    "kind": "flow",
+    "unit": "money"
+  },
+  "principal_repayments": {
+    "label": "偿还本金",
+    "kind": "flow",
+    "unit": "money"
+  },
+  "borrowings": {
+    "label": "新增借款现金流入",
+    "kind": "flow",
+    "unit": "money"
+  },
+  "wc_cash_flow": {
+    "label": "营运资金现金影响",
+    "kind": "flow",
+    "unit": "money"
+  },
+  "cash_and_cash_equivalents": {
+    "label": "现金及现金等价物",
+    "kind": "stock",
+    "unit": "money"
+  },
+  "borrowings_outstanding": {
+    "label": "借款余额",
+    "kind": "stock",
+    "unit": "money"
+  },
+  "notes_payable_outstanding": {
+    "label": "融资票据余额",
+    "kind": "stock",
+    "unit": "money"
+  },
+  "lease_liabilities": {
+    "label": "租赁负债余额",
+    "kind": "stock",
+    "unit": "money"
+  },
+  "parent_equity": {
+    "label": "归母股东权益",
+    "kind": "stock",
+    "unit": "money"
+  },
+  "consolidated_equity": {
+    "label": "合并股东权益（含少数）",
+    "kind": "stock",
+    "unit": "money"
+  },
+  "trade_receivables": {
+    "label": "贸易应收",
+    "kind": "stock",
+    "unit": "money"
+  },
+  "inventory": {
+    "label": "存货",
+    "kind": "stock",
+    "unit": "money"
+  },
+  "trade_payables": {
+    "label": "贸易应付",
+    "kind": "stock",
+    "unit": "money"
+  },
+  "shares_outstanding": {
+    "label": "时点发行在外股数",
+    "kind": "stock",
+    "unit": "shares",
+    "meaning": "实际披露时点的发行在外股份数量；核定股份类别、权益范围及库存股排除。不是已发行股数、股本金额或期间基本/稀释加权平均股数，不能做LTM加总；不同类别及ADS的权益换算另保留依据。"
+  },
+  "diluted_weighted_average_shares": {
+    "label": "公司普通股稀释加权平均股数",
+    "kind": "weighted_average",
+    "unit": "shares"
+  },
+  "other_operating_gains_net": {
+    "label": "其他运营收益／损失净额",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "运营层列报的其他收益与损失净额；仅按实际列报层级使用，组成及计量仍须逐公司核定。"
+  },
+  "investment_gains_net_and_other": {
+    "label": "投资收益／损失净额及其他",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "公司披露的投资损益与其他项目合计；混合项不等于纯金融投资收益，不预设与其他运营收益相同或互斥。"
+  },
+  "interest_income": {
+    "label": "利息收入",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "已确认利息收入；保留实际计量、净额／总额和利润层级，不冒充实际收息现金。"
+  },
+  "finance_cost": {
+    "label": "财务成本",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "利润表财务成本；保留实际净额／总额及组成，不等同现金利息支付。"
+  },
+  "share_of_associates_and_jv_profit": {
+    "label": "权益法联营及合营损益",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "权益法确认的联营及合营损益份额；两类组成和包含范围按来源核定，不与投资账面余额混用。"
+  },
+  "reported_basic_eps": {
+    "label": "公司原披露基本每股盈利",
+    "kind": "ratio",
+    "unit": "per_share",
+    "meaning": "公司直接披露的基本每股盈利；保留权益归属、证券类别和股份基础，不是项目研究EPS或可加总流量。"
+  },
+  "reported_diluted_eps": {
+    "label": "公司原披露稀释每股盈利",
+    "kind": "ratio",
+    "unit": "per_share",
+    "meaning": "公司直接披露的稀释每股盈利；保留权益归属、证券类别和股份基础，不与基本EPS混用，不直接加总。"
+  },
+  "property_plant_equipment": {
+    "label": "不动产、厂房及设备",
+    "kind": "stock",
+    "unit": "money",
+    "meaning": "已确认不动产、厂房及设备账面余额；原值／账面净额、在建及租赁资产包含范围须分别核定。"
+  },
+  "land_use_rights": {
+    "label": "土地使用权",
+    "kind": "stock",
+    "unit": "money",
+    "meaning": "单列土地使用权余额；保留准则及与其他使用权资产的包含关系。"
+  },
+  "right_of_use_assets": {
+    "label": "使用权资产",
+    "kind": "stock",
+    "unit": "money",
+    "meaning": "已确认使用权资产余额；不等同租赁负债、现金付款或租赁承诺。"
+  },
+  "construction_in_progress": {
+    "label": "在建工程",
+    "kind": "stock",
+    "unit": "money",
+    "meaning": "在建工程账面余额；不等同本期资本添置或采购付款。"
+  },
+  "investment_properties": {
+    "label": "投资性房地产",
+    "kind": "stock",
+    "unit": "money",
+    "meaning": "投资性房地产账面余额；保留成本／公允价值计量，不与自用物业混用。"
+  },
+  "intangible_assets": {
+    "label": "无形资产",
+    "kind": "stock",
+    "unit": "money",
+    "meaning": "无形资产账面余额；净额／原值及商誉等包含关系按披露区分，不等同采购现金流。"
+  },
+  "assets_held_for_distribution": {
+    "label": "持有待分配资产",
+    "kind": "stock",
+    "unit": "money",
+    "meaning": "公司明确列为持有待向所有者分配的资产账面余额；保留实际资产或处置组范围、分类及计量依据，不等同待售资产、原投资余额或分配应付款，不由应付股息倒推。与资产总项及原投资分类核定重分类／包含关系，避免重复计入。"
+  },
+  "investments_in_associates": {
+    "label": "联营公司投资余额",
+    "kind": "stock",
+    "unit": "money",
+    "meaning": "联营公司投资账面余额；保留计量分类，不等同当期权益法损益或投资现金流。"
+  },
+  "investments_in_joint_ventures": {
+    "label": "合营公司投资余额",
+    "kind": "stock",
+    "unit": "money",
+    "meaning": "合营公司投资账面余额；保留计量分类，不与联营余额自动合并。"
+  },
+  "financial_assets_fvtpl": {
+    "label": "以公允价值计入损益的金融资产",
+    "kind": "stock",
+    "unit": "money",
+    "meaning": "以公允价值计量且变动计入损益的金融资产余额；流动／非流动及对象范围分别映射。"
+  },
+  "financial_assets_fvoci": {
+    "label": "以公允价值计入其他综合收益的金融资产",
+    "kind": "stock",
+    "unit": "money",
+    "meaning": "以公允价值计量且变动计入其他综合收益的金融资产余额；流动性、债务／权益工具范围分别映射。"
+  },
+  "prepayments_deposits_other_assets": {
+    "label": "预付款、按金及其他资产",
+    "kind": "stock",
+    "unit": "money",
+    "meaning": "公司单列的预付款、按金及其他资产合计；保留各类组成和流动性，不等同单一预付款或营运资产。"
+  },
+  "other_financial_assets": {
+    "label": "其他金融资产",
+    "kind": "stock",
+    "unit": "money",
+    "meaning": "单列其他金融资产余额；具体工具、计量和流动性须核定，不能因名称相似与其他资产合并。"
+  },
+  "deferred_tax_assets": {
+    "label": "递延所得税资产",
+    "kind": "stock",
+    "unit": "money",
+    "meaning": "已确认递延所得税资产余额；保留抵销及确认范围，不等同当期所得税费用或现金税。"
+  },
+  "term_deposits": {
+    "label": "定期存款",
+    "kind": "stock",
+    "unit": "money",
+    "meaning": "单列定期存款余额；期限、流动性及是否纳入现金等价物依实际事实，不自动抵扣债务。"
+  },
+  "restricted_cash": {
+    "label": "受限制现金",
+    "kind": "stock",
+    "unit": "money",
+    "meaning": "单列受限制现金余额；限制性质、客户资金及与现金等价物的包含范围须单独核定。"
+  },
+  "total_assets": {
+    "label": "资产总额",
+    "kind": "stock",
+    "unit": "money",
+    "meaning": "对应报表范围内资产总额；合并、母公司和分部范围分别映射。"
+  },
+  "share_capital": {
+    "label": "股本金额",
+    "kind": "stock",
+    "unit": "money",
+    "meaning": "权益中的股本金额；不是股份数量，不用作每股分母。"
+  },
+  "share_premium": {
+    "label": "股本溢价",
+    "kind": "stock",
+    "unit": "money",
+    "meaning": "权益中已列示的股本溢价余额；不与股本或全部资本公积自动等同。"
+  },
+  "treasury_shares_equity": {
+    "label": "库存股权益金额",
+    "kind": "stock",
+    "unit": "money",
+    "meaning": "权益中库存股的金额及原列符号；不是库存股数量或本期股份回购付款。"
+  },
+  "award_scheme_shares_equity": {
+    "label": "股份激励计划持股权益金额",
+    "kind": "stock",
+    "unit": "money",
+    "meaning": "股份激励计划持有股份的权益列报金额；保留与库存股包含关系，不当股数或SBC费用。"
+  },
+  "other_reserves": {
+    "label": "其他权益储备",
+    "kind": "stock",
+    "unit": "money",
+    "meaning": "权益中其他储备余额；具体组成及归属按披露核定，不视为可分配利润。"
+  },
+  "retained_earnings": {
+    "label": "留存收益",
+    "kind": "stock",
+    "unit": "money",
+    "meaning": "报表范围内留存收益／未分配利润余额；保留实际归属和累计亏损符号。"
+  },
+  "noncontrolling_equity": {
+    "label": "非控制性权益余额",
+    "kind": "stock",
+    "unit": "money",
+    "meaning": "合并权益中的非控制性权益余额；不等同少数股东当期损益或待赎回金融负债。"
+  },
+  "long_term_payables": {
+    "label": "长期应付款",
+    "kind": "stock",
+    "unit": "money",
+    "meaning": "单列长期应付款余额；融资、经营、赎回等组成需另核，不默认全部为融资债务。"
+  },
+  "other_financial_liabilities": {
+    "label": "其他金融负债",
+    "kind": "stock",
+    "unit": "money",
+    "meaning": "单列其他金融负债余额；工具性质和流动性分别核定，不自动纳入Net debt。"
+  },
+  "deferred_tax_liabilities": {
+    "label": "递延所得税负债",
+    "kind": "stock",
+    "unit": "money",
+    "meaning": "已确认递延所得税负债余额；保留抵销和确认范围，不等同现金税或融资债务。"
+  },
+  "deferred_revenue": {
+    "label": "递延收入",
+    "kind": "stock",
+    "unit": "money",
+    "meaning": "单列递延收入余额；实际合同、政府补助等组成和流动性须核定，不一概等同合同负债。"
+  },
+  "other_payables_accruals": {
+    "label": "其他应付款及应计费用",
+    "kind": "stock",
+    "unit": "money",
+    "meaning": "公司列报的其他应付款及应计费用合计；经营、融资或赎回组成须分别核定，不全额当债务。"
+  },
+  "dividends_payable_in_kind": {
+    "label": "以实物分派的应付股息",
+    "kind": "stock",
+    "unit": "money",
+    "meaning": "已确认以非现金资产分派的应付股息负债账面余额；保留分派对象、受益权益及计量范围，不等同现金股息付款、当期已完成分派或待分配资产账面值，不假定资产和负债金额相等，不自动纳入融资债务。"
+  },
+  "current_tax_liabilities": {
+    "label": "当期所得税负债",
+    "kind": "stock",
+    "unit": "money",
+    "meaning": "当期应付所得税余额；与递延所得税和其他税种负债区分，保留实际流动性分类。"
+  },
+  "other_tax_liabilities": {
+    "label": "其他税项负债",
+    "kind": "stock",
+    "unit": "money",
+    "meaning": "单列其他税项负债余额；税种和与所得税项目的包含范围须按披露核定。"
+  },
+  "total_liabilities": {
+    "label": "负债总额",
+    "kind": "stock",
+    "unit": "money",
+    "meaning": "对应报表范围内负债总额；不是有息或融资债务合计。"
+  },
+  "total_equity_liabilities": {
+    "label": "权益及负债总额",
+    "kind": "stock",
+    "unit": "money",
+    "meaning": "报表直接披露的权益与负债总计；不以另算资产或负债加权益覆盖直接记录。"
+  },
+  "cfi": {
+    "label": "原披露分类投资现金流",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "按公司原披露投资活动分类的净现金流；保留净流入／净流出符号及分类事实。"
+  },
+  "cff": {
+    "label": "原披露分类融资现金流",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "按公司原披露融资活动分类的净现金流；保留净流入／净流出符号及分类事实。"
+  },
+  "net_cash_change": {
+    "label": "现金及现金等价物净变动",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "原披露现金及现金等价物净变动；必须注明是否包含汇兑及其他非现金变动，不预设现金桥公式。"
+  },
+  "cash_fx_movement": {
+    "label": "现金及现金等价物汇兑变动",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "现金桥中的汇率变动影响；保留收益／损失符号，不当经营、投资或融资现金流。"
+  },
+  "cash_generated_from_operations": {
+    "label": "经营活动产生现金小计",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "公司直接披露的经营活动产生现金小计；实际调节起点及是否扣利息、税项须核定，不直接等同CFO净额。"
+  },
+  "cash_income_taxes_paid": {
+    "label": "实际支付所得税",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "实际所得税现金支付；保留退款、净额／总额及所属主体范围，不用损益税费或递延税替代。"
+  },
+  "cash_interest_paid": {
+    "label": "实际支付利息",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "实际利息现金支付；保留原活动分类、资本化利息及包含范围，不预设全部计入CFO或CFF。"
+  },
+  "cash_interest_received": {
+    "label": "实际收取利息",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "实际收取利息现金；与权责利息收入分开，按原活动分类与净额／总额事实绑定。"
+  },
+  "cash_dividends_received": {
+    "label": "实际收取股息",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "实际收取投资股息现金；不等同权益法损益、已宣派未收股息或向股东分红付款。"
+  },
+  "intangible_asset_purchase_payments": {
+    "label": "无形资产购置付款",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "无形资产采购实际付款及按披露合列的预付款；保留包含范围，不以添置额代替，不与其他资本付款重复。"
+  },
+  "land_use_rights_purchase_payments": {
+    "label": "土地使用权购置付款",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "土地使用权采购实际付款及按披露合列的预付款；与租赁本金、使用权资产非现金确认及其他采购包含关系须核定。"
+  },
+  "land_use_rights_purchase_payments_and_refunds_cash": {
+    "label": "土地使用权购置付款及退款现金",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "公司按土地使用权采购付款／退款对象披露的现金行；保留原符号、期间、交易及合列范围，不因行名或金额正负推定总额采购付款、退款总额或已核净额，也不自行拆造两端。用于Capex等派生用途前须另核方向、净总额及包含范围，不与同一交易的付款或退款明细重复计入。"
+  },
+  "ppe_purchase_payments": {
+    "label": "PPE及有形长期资产购置付款",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "PPE以及来源明确合列的在建工程、投资性房地产等有形长期资产购置付款；具体资产及预付款范围分别绑定，不默认全为自用PPE或完整Capex。"
+  },
+  "ppe_disposal_proceeds": {
+    "label": "PPE及有形长期资产处置收款",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "PPE及来源明确列入的其他有形长期资产处置实际收款；保留资产范围，不等同处置损益或全部资产处置回收。"
+  },
+  "financial_investment_purchase_payments": {
+    "label": "投资购入及追加投入现金",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "金融工具购入、联营／合营等投资追加的实际现金支出类别；具体工具、对象、计量和合列范围必须分开，不将多项记录混成一个候选池，不含未核的并购净支出。"
+  },
+  "financial_investment_disposal_proceeds": {
+    "label": "投资处置回收现金",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "投资或金融工具处置实际回收现金类别；具体对象、工具及净额／总额范围分别绑定，不用处置损益替代，不与其他处置收款重复合计。"
+  },
+  "loans_advanced_cash": {
+    "label": "向外发放贷款现金",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "向被投资方或其他借款人发放贷款的实际现金支出；保留对象和本金范围，不当自身借款流入或贷款余额。"
+  },
+  "loans_recovered_cash": {
+    "label": "收回贷款现金",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "收回对外贷款本金的实际现金流入；含利息等混合回款须说明范围，不当投资处置收益或贷款余额。"
+  },
+  "loans_net_cash_flow": {
+    "label": "对外贷款净现金流",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "公司明确按净额披露的对外贷款现金流；保留借款人范围、原收付方向及利息等合列范围，不凭净额或符号拆造发放和收回总额，不等同自身借款、贷款余额或贷款损益。与已含的发放／收回明细核定包含关系，不能重复计入。"
+  },
+  "term_deposit_placements_cash": {
+    "label": "存入定期存款现金",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "实际存入定期存款的现金支出；原始期限、对象和是否属于现金等价物按实际披露，不等同定存余额或费用。"
+  },
+  "term_deposit_maturities_cash": {
+    "label": "定期存款到期收回现金",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "定期存款到期收回的实际现金；本金、利息及合列范围须核定，不由期末余额倒推。"
+  },
+  "notes_issued_cash": {
+    "label": "发行融资票据取得现金",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "发行融资票据实际取得现金；保留扣除发行费用后的净额／总额，不等同票据面值或期末负债。"
+  },
+  "notes_repayments_cash": {
+    "label": "融资票据偿付现金",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "公司原披露的融资票据实际偿还或赎回现金；保留实际工具、原收付符号、净额／总额、本金／利息／费用／赎回溢价的包含事实及未知范围，不预设全部为本金或已混合其他款项。正常融资现金留存判断或另列利息不自动认证纯本金；净借款等本金用途另核。不等同票据余额或非现金清偿，不与已含本金等明细重复计入。"
+  },
+  "notes_principal_repaid_cash": {
+    "label": "融资票据本金偿还现金",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "经核定属于融资票据本金的偿还现金；利息、费用或赎回溢价不能未经拆分当本金，保留实际结算范围。"
+  },
+  "convertible_debt_repayments_cash": {
+    "label": "可转换债务偿还现金",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "可转换债务实际现金偿还或赎回款；本金、费用及溢价按实际范围说明，非现金转股不算现金偿还。"
+  },
+  "lease_principal_payments_cash": {
+    "label": "租赁本金实际付款",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "租赁付款中已明确的本金现金部分；不等同全部租金、租赁负债变动或使用权资产确认，利息和其他部分另核。"
+  },
+  "noncontrolling_dividends_cash": {
+    "label": "向非控制性权益分红现金",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "实际向非控制性权益持有人支付股息；归属区别于母公司股东分红，不默认纳入其资本回报分子。"
+  },
+  "noncontrolling_equity_purchase_cash": {
+    "label": "购买非控制性权益现金",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "购买既有子公司非控制性权益的实际现金支出；保留是否仍控制、交易主体及范围，不默认等同取得控制权的并购支出。"
+  },
+  "noncontrolling_equity_issue_cash": {
+    "label": "非控制性权益注资现金",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "子公司向非控制性权益持有人发行权益或接受注资取得的实际现金；不等同母公司发行股份，也不含仅转让既有权益的收款。"
+  },
+  "noncontrolling_equity_disposal_cash": {
+    "label": "转让子公司权益取得现金",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "向非控制性权益持有人转让子公司既有权益的现金收款；保留控制权是否丧失及净额／总额事实，不等同子公司发行新权益或投资处置损益。"
+  },
+  "noncontrolling_equity_reduction_cash": {
+    "label": "非控制性权益减资现金",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "子公司向非控制性权益持有人减资退还的实际现金；与股息、购买权益和非现金权益减少分开。"
+  },
+  "noncontrolling_equity_transactions_cash": {
+    "label": "非控制性权益交易现金（合列）",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "公司原披露与非控制性权益交易的合列现金对象；保留实际主体、交易组成、控制权变化及净额／总额范围，未拆分时不冒称购买、转让、注资、减资或分红单项。原收付方向照实保留，不凭符号拆造组成，不等同非控制性权益余额或损益，也不与已含明细重复计入。"
+  },
+  "award_plan_share_purchases_withholding_cash": {
+    "label": "股份激励计划购股及代扣结算现金",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "股份激励计划购股或代扣股份对应的实际现金结算；保留计划、收付款性质及合列范围，不当SBC损益费用、全部股份回购或股份数量。"
+  },
+  "employee_tax_withholding_cash": {
+    "label": "代扣代缴员工税款现金",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "股份激励等事项中为员工代扣代缴税款的实际现金；保留具体对象和结算性质，不当公司所得税、SBC费用或股份数量。"
+  },
+  "cashflow_depreciation_addback": {
+    "label": "现金流调节中的折旧",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "间接法现金流调节直接披露的折旧项目；保留资产范围和原调节符号，不自动替代利润表折旧或再次调整已报CFO。"
+  },
+  "cashflow_amortization_addback": {
+    "label": "现金流调节中的摊销",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "间接法现金流调节直接披露的摊销项目；保留无形、土地等实际组成和原符号，不自动等同损益摊销总额。"
+  },
+  "cashflow_equity_sbc_addback": {
+    "label": "现金流调节中的权益结算SBC",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "间接法现金流调节中的权益结算股份酬金项目；不替代损益SBC完整费用，不作现金支付或项目Normalize新调整。"
+  },
+  "cashflow_impairment_adjustment": {
+    "label": "现金流调节中的减值",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "间接法现金流调节中的减值／拨回项目；资产和投资类型、合列边界及符号逐项保留，不因同名合并不同范围。"
+  },
+  "cashflow_fair_value_adjustment": {
+    "label": "现金流调节中的公允价值损益",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "间接法现金流调节中的公允价值损益项目；保留实际工具范围和调节符号，购入／处置公允价值计量资产的现金收付不属于本定义。"
+  },
+  "cashflow_disposal_gain_loss_adjustment": {
+    "label": "现金流调节中的处置损益",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "间接法现金流调节中的处置或视同处置损益；保留处置对象及符号，不含实际处置收款，不据字样相同择源。"
+  },
+  "cashflow_equity_method_adjustment": {
+    "label": "现金流调节中的权益法损益",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "间接法现金流调节中冲回或承接的权益法损益项目；原调节方向不改，不以其替代利润表权益法损益或投资现金收付。"
+  },
+  "cashflow_fx_adjustment": {
+    "label": "经营现金调节中的汇兑损益",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "间接法经营现金调节中的汇兑损益项目；不等同现金及现金等价物余额桥的汇率变动影响。"
+  },
+  "other_financial_instrument_payments_cash": {
+    "label": "其他金融工具结算付款",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "购买或结算其他金融工具的实际付款；具体工具和结算性质须核定，不含总额收款或净流入／流出，不因负数自动认定付款。"
+  },
+  "other_financial_instrument_receipts_cash": {
+    "label": "其他金融工具结算收款",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "结算其他金融工具或资产的实际总额收款；保留对象及结算性质，不以付款负号或净流入替代，不与投资处置收款重复。"
+  },
+  "other_financial_instrument_net_cash_flow": {
+    "label": "其他金融工具结算净现金流",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "公司明确以净额列报的其他金融工具购买／结算现金流入或流出；保留净额方向及覆盖范围，不冒充总额付款或总额收款。"
+  },
+  "other_financial_instrument_transactions_cash": {
+    "label": "其他金融工具购买及结算现金",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "公司原披露的其他金融工具购买／结算现金交易对象；保留具体工具、结算范围、原符号以及方向和净总额的已知／待核事实，不默认纯付款、总额收款或明确净现金流。对象身份可表达不等于派生用途资格已核，不与同一交易已单列的收付款或净额重复计入，不作为公允价值损益调节。"
+  },
+  "noncurrent_assets": {
+    "label": "非流动资产合计",
+    "kind": "stock",
+    "unit": "money",
+    "meaning": "原披露非流动资产小计；按实际报表分类和主体范围绑定，与流动资产及总资产区分。"
+  },
+  "current_assets": {
+    "label": "流动资产合计",
+    "kind": "stock",
+    "unit": "money",
+    "meaning": "原披露流动资产小计；保留报表分类范围，不等同经营营运资产或现金。"
+  },
+  "noncurrent_liabilities": {
+    "label": "非流动负债合计",
+    "kind": "stock",
+    "unit": "money",
+    "meaning": "原披露非流动负债小计；不默认全为融资债务，流动部分和总负债另行区分。"
+  },
+  "current_liabilities": {
+    "label": "流动负债合计",
+    "kind": "stock",
+    "unit": "money",
+    "meaning": "原披露流动负债小计；不默认全为经营负债或流动融资债务。"
+  },
+  "available_for_sale_financial_assets": {
+    "label": "可供出售金融资产",
+    "kind": "stock",
+    "unit": "money",
+    "meaning": "IAS39等适用历史准则下可供出售金融资产账面余额；保留计量、流动性及范围，不冒充后续FVTPL或FVOCI分类。"
+  },
+  "media_content_payments_cash": {
+    "label": "媒体内容付款",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "公司原披露的媒体内容实际付款；保留内容采购、资产／服务及预付款等实际组成和已知／待核范围、期间与原支付方向，不将名称本身视为无形资产采购资格，不以内容摊销或其他损益费用替代实付，也不据公司FCF桥推定已含或未含公司资本付款／原分类CFO。"
+  },
+  "lease_liability_payments_cash": {
+    "label": "租赁负债付款",
+    "kind": "flow",
+    "unit": "money",
+    "meaning": "公司原披露的租赁负债实际偿付款，保留本金、利息及其他组成是否拆分和实际现金分类；不默认纯本金或整体均未扣于原分类CFO，不与已含的本金／利息明细重复计入。不属于租赁负债余额变动、非现金确认或损益租赁费用；原对象可表达不等于完整租赁付款或Capex／FCF重叠资格已核。"
+  }
+}

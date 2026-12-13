@@ -1,0 +1,46 @@
+{
+  "schema_version": "0.2.0",
+  "subject": {
+    "id": "entity_00000000-0000-4000-8000-000000000001",
+    "name": "虚构示例公司",
+    "identifiers": [
+      {
+        "scheme": "ticker",
+        "value": "EXAMPLE"
+      }
+    ]
+  },
+  "source": {
+    "id": "source_00000000-0000-4000-8000-000000000005",
+    "title": "虚构研究计算",
+    "source_type": "research_output",
+    "publisher": {
+      "name": "示例研究者"
+    },
+    "published_at": null,
+    "url": null
+  },
+  "records": [
+    {
+      "id": "data_00000000-0000-4000-8000-000000000010",
+      "origin": "derived",
+      "label": "研究者计算的调整利润",
+      "value": {
+        "kind": "decimal",
+        "raw": "95",
+        "decimal": "95"
+      },
+      "context": {
+        "period": {
+          "label": null
+        },
+        "unit": "USD",
+        "scale": null,
+        "currency": null,
+        "unknowns": [
+          "未提供期间或单位的部分保持未知"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "schema_version": "0.1.0",
+  "path_base": "project_root",
+  "records": [
+    {
+      "id": "source:message",
+      "version": 1,
+      "kind": "source",
+      "recorded_at": "2026-10-23T00:00:00Z",
+      "recorded_by": {
+        "name": "虚构示例录入者"
+      },
+      "payload": {
+        "title": "source:message（纯虚构）",
+        "source_type": "user_input",
+        "publisher": {
+          "name": "虚构用户"
+        },
+        "published_at": null,
+        "obtained_at": "2026-10-23T00:00:00Z",
+        "inline_text": "虚构用户原始输入：normalized NI 是 92，未说明公司、期间或单位。"
+      }
+    },
+    {
+      "id": "data:message",
+      "version": 1,
+      "kind": "data",
+      "recorded_at": "2026-10-23T00:00:00Z",
+      "recorded_by": {
+        "name": "虚构示例录入者"
+      },
+      "payload": {
+        "subject": {
+          "name": null
+        },
+        "label": "normalized NI",
+        "value": {
+          "kind": "verbatim",
+          "raw": "92"
+        },
+        "context": {
+          "period": {
+            "label": null
+          },
+          "unit": null,
+          "scale": null,
+          "currency": null,
+          "unknowns": [
+            "未提供公司、期间、单位、币种和调整依据"
+          ]
+        },
+        "provenance": {
+          "origin": "source",
+          "citations": [
+            {
+              "source": {
+                "id": "source:message",
+                "version": 1
+              },
+              "locator": "inline_text"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

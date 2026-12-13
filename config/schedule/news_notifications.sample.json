@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "enabled": false,
+  "skip_cron_time": "06:00",
+  "channel": "imessage",
+  "function_source": "~/.zshrc",
+  "function_name": "imessage",
+  "send_test_on_setup": false,
+  "recipient_source": "current_thread_user_authorized_context_only",
+  "persist_recipient": false
+}

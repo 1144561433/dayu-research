@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "sources": [
+    {
+      "source_id": "reuters",
+      "provider": "Reuters",
+      "enabled": true,
+      "language": "en",
+      "domains": ["reuters.com"],
+      "discovery_method": "google_news_rss_site_query",
+      "access_limitations": "Google News索引线索；原页可能受订阅、登录或访问限制，逐条核定正文及日期。"
+    },
+    {
+      "source_id": "ap",
+      "provider": "Associated Press / AP News",
+      "enabled": true,
+      "language": "en",
+      "domains": ["apnews.com"],
+      "discovery_method": "google_news_rss_site_query",
+      "access_limitations": "Google News索引线索；逐条访问AP原页，核定正文、署名及日期。"
+    },
+    {
+      "source_id": "cls",
+      "provider": "财联社",
+      "enabled": true,
+      "language": "zh",
+      "domains": ["cls.cn"],
+      "discovery_method": "google_news_rss_site_query",
+      "access_limitations": "Google News索引线索；区分快讯、报道及转载，逐条核定原页正文和日期。"
+    },
+    {
+      "source_id": "yicai",
+      "provider": "第一财经",
+      "enabled": true,
+      "language": "zh",
+      "domains": ["yicai.com"],
+      "discovery_method": "google_news_rss_site_query",
+      "access_limitations": "Google News索引线索；区分报道与转载，逐条核定原页正文和日期。"
+    },
+    {
+      "source_id": "stcn",
+      "provider": "证券时报",
+      "enabled": true,
+      "language": "zh",
+      "domains": ["stcn.com"],
+      "discovery_method": "google_news_rss_site_query",
+      "access_limitations": "Google News索引线索；区分记者报道、公司公告及转载，逐条核定原页正文和日期。"
+    }
+  ]
+}

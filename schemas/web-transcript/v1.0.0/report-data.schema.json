@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://workbuddy.local/schemas/web-transcript/v1.0.0/report-data.schema.json",
+  "title": "电话会中英对照报告数据 v1.0.0",
+  "description": "单篇 Markdown 的派生数据。段落沿原稿顺序，时间从录音零点起算，展示配置只影响样式及说明。",
+  "type": "object",
+  "required": ["title", "date", "segments", "notes"],
+  "additionalProperties": true,
+  "if": {"required": ["audioFile"], "properties": {"audioFile": {"minLength": 1}}},
+  "then": {"required": ["audioHash"], "properties": {"audioHash": {"minLength": 64}}},
+  "properties": {
+    "title": {"type": "string", "minLength": 1, "description": "报告标题，用于页面 title 与 hero 主标题。"},
+    "date": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "description": "报告/会议日期，ISO 日期；首页按此倒序排列。"},
+    "material": {"type": "string", "description": "资料类型，如「炉边谈话」「业绩电话会」；显示在 hero 与首页标签。"},
+    "sourceLabel": {"type": "string", "description": "来源可读名称，显示在元信息条与脚注。"},
+    "sourceUrl": {"type": "string", "description": "来源链接；为空时元信息条不生成可点击链接。"},
+    "audioLabel": {"type": "string", "description": "稿面音频名称。"},
+    "audioHash": {"type": "string", "description": "站内播放文件 SHA-256。", "pattern": "^(?:[a-fA-F0-9]{64})?$"},
+    "localId": {"type": "string", "description": "本地文档标识；必须明确区分官方编号与本地标识，不得冒充官方编号。"},
+    "audioFile": {"type": "string", "description": "站内音频相对路径，如 assets/example-orchard/audio.m4a；为空时隐藏播放器与时间戳播放按钮。"},
+    "notes": {"type": "array", "items": {"type": "string"}, "description": "阅读说明条目；为空时隐藏说明卡片。"},
+    "segments": {
+      "type": "array",
+      "minItems": 1, "description": "按稿面顺序逐段对照，允许回退和同秒。",
+      "items": {
+        "type": "object",
+        "required": ["start", "end", "startSec", "speaker", "role", "en", "cn"],
+        "additionalProperties": false,
+        "properties": {
+          "start": {"type": "string", "pattern": "^(?:[0-9]{2,}:[0-5][0-9]|[0-9]{2,}):[0-5][0-9]$", "description": "段落起点，MM:SS 或 HH:MM:SS。"},
+          "end": {"type": "string", "pattern": "^(?:[0-9]{2,}:[0-5][0-9]|[0-9]{2,}):[0-5][0-9]$", "description": "段落终点，MM:SS 或 HH:MM:SS。"},
+          "startSec": {"type": "integer", "minimum": 0, "description": "起点换算为秒，用于点击时间戳跳转播放。"},
+          "speaker": {"type": "string", "pattern": "\\S", "description": "时间后完整的段头原文，含发言人、段号、原文定位和限制标注。"},
+          "role": {"type": "string", "enum": ["host", "guest"], "description": "host=主持人侧配色，guest=嘉宾侧配色。"},
+          "en": {"type": "string", "pattern": "\\S", "description": "英文原文。"},
+          "cn": {"type": "string", "pattern": "\\S", "description": "中文译文。"}
+        }
+      }
+    }
+  }
+}

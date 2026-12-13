@@ -1,0 +1,46 @@
+{
+  "schema_version": "0.2.0",
+  "subject": {
+    "id": "entity_00000000-0000-4000-8000-000000000001",
+    "name": "虚构示例公司",
+    "identifiers": [
+      {
+        "scheme": "ticker",
+        "value": "EXAMPLE"
+      }
+    ]
+  },
+  "source": {
+    "id": "source_00000000-0000-4000-8000-000000000004",
+    "title": "虚构第三方调研",
+    "source_type": "third_party_research",
+    "publisher": {
+      "name": "示例调研方"
+    },
+    "published_at": null,
+    "url": null
+  },
+  "records": [
+    {
+      "id": "data_00000000-0000-4000-8000-000000000009",
+      "origin": "source",
+      "label": "渠道样本数量",
+      "value": {
+        "kind": "decimal",
+        "raw": "15",
+        "decimal": "15"
+      },
+      "context": {
+        "period": {
+          "label": null
+        },
+        "unit": "家",
+        "scale": null,
+        "currency": null,
+        "unknowns": [
+          "未提供期间或单位的部分保持未知"
+        ]
+      }
+    }
+  ]
+}

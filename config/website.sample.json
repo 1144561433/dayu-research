@@ -1,0 +1,76 @@
+{
+  "network": {
+    "listen_host": "127.0.0.1",
+    "allowed_cidrs": [
+      "127.0.0.1/32",
+      "::1/128"
+    ]
+  },
+  "watchlist": {
+    "path": "config/watchlist.json",
+    "contract_directory": "schemas/watchlist/v0.1.0"
+  },
+  "disclosure_plan": {
+    "path": "records/disclosure/财报披露计划.json",
+    "contract_directory": "schemas/disclosure-plan/v0.1.0"
+  },
+  "news": {
+    "directory": "output/news",
+    "include": "**/自选股新闻汇总.md"
+  },
+  "reports": {
+    "directory": "output/report",
+    "include": "**/*.md"
+  },
+  "transcript": {
+    "directory": "output/transcript",
+    "include": "*-电话会说法脉络.md",
+    "linked_quarterly_directory": "output/transcript/季度总结",
+    "company_prefixes": {}
+  },
+  "linked_roots": [
+    "1财报",
+    "records/source_manifest",
+    "orch/data/raw",
+    "orch/workpapers",
+    "records/news/runs",
+    "records/reviews"
+  ],
+  "execution": {
+    "provider": null,
+    "protocols": {
+      "download": {
+        "name": "下载财报",
+        "path": "handbook/财报下载.md"
+      },
+      "transcript": {
+        "name": "电话会译稿与季度总结",
+        "path": "handbook/财报电话会议.md"
+      },
+      "transcript_timeline": {
+        "name": "电话会跨季度脉络",
+        "path": "handbook/电话会跨季度脉络.md"
+      },
+      "extract": {
+        "name": "财务数据提取",
+        "path": "handbook/财务数据提取.md"
+      },
+      "qualitative": {
+        "name": "公司定性分析",
+        "path": "handbook/公司定性分析.md"
+      },
+      "schedule": {
+        "name": "调度维护",
+        "path": "handbook/schedudle.md"
+      }
+    },
+    "scheduler": {
+      "thread": null,
+      "remote": null,
+      "tasks_directory": "config/schedule/tasks",
+      "crontab": "config/schedule/crontab",
+      "state": "records/scheduler/state.json",
+      "receipts_directory": "records/website/receipts"
+    }
+  }
+}

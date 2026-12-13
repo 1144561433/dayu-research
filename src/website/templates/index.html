@@ -1,0 +1,50 @@
+{% extends 'base.html' %}{% block body_class %}workspace-page{% endblock %}{% block body %}
+<div class="shell"><aside><span class="eyebrow">研究工作台</span><nav><button data-page="stocks" aria-current="page">股票列表</button><button data-page="news">自选股新闻</button><button data-page="reports">研究报告</button><button data-page="plan">财报日历</button><button data-page="jobs">执行记录</button><button data-page="tasks">调度任务</button></nav><p class="muted side-note">按来源阅读<br>保留研究脉络</p></aside>
+<main tabindex="0" aria-label="工作区"><div class="heading"><div><h1 id="page-title">股票列表</h1><p class="muted" id="page-note">新登记公司自动纳入自选股新闻和公开活动资料收集。启停不影响财报下载。</p></div><div class="actions"><button id="run-open">执行协议</button><button id="add" class="primary" hidden>新增任务</button><button id="refresh">刷新</button></div></div><div class="toolbar"><input type="search" id="search" placeholder="搜索公司、证券或事项" aria-label="搜索"><select id="filter" aria-label="状态筛选"><option value="">全部状态</option></select></div><section id="content" aria-live="polite"></section></main></div>
+
+{% set protocol_guides = {
+  'handbook/财报下载.md': '可限定财务期间、披露市场和资料类别，也可要求只用本地资料。下载股东大会、其他公开活动或媒体访谈时，请指定场次。非财季活动单独处理，不套用财报期间和披露市场。',
+  'handbook/财报电话会议.md': '可指定财季，也可只选双语译稿或季度总结。全中文发言保留原文，双语译稿不适用。如需补齐其他期间的资料，请另写补文件期间。',
+  'handbook/电话会跨季度脉络.md': '直接对照各季会议原文，追踪管理层的说法、行动与结果。无需先做季度总结。可指定观察区间、信息截止日或补文件期间。',
+  'handbook/财务数据提取.md': '可指定期间、提取清单和来源，也可要求增补或全量重做。统一审核包涵盖原披露数据、Normalize 调整建议和读取附注。入库需明确批准具体版本及范围，变更冻结记录另需授权。',
+  'handbook/公司定性分析.md': '分析客户需求、竞争优势、投入回报和股东收益。可分别指定研究基准日、信息截止日、时区和关注问题，也可要求更新已有报告或独立重做。'
+} %}
+<dialog id="run-dialog">
+  <form id="run-form">
+    <h2 id="run-title">发起研究任务</h2>
+    <label>协议<select name="protocol">
+      {% for id, protocol in protocols.items() if id != 'schedule' %}
+        <option value="{{ id }}" data-guide="{{ protocol_guides.get(protocol.path, '') }}">{{ protocol.name }}</option>
+      {% endfor %}
+    </select></label>
+    <label>本次任务<textarea name="prompt" rows="10" required aria-describedby="run-input-note run-protocol-note"></textarea></label>
+    {% if not execution_ready %}<p class="muted">本机尚未配置执行模型，暂时无法提交任务。</p>{% endif %}
+    <p class="muted" id="run-input-note"></p>
+    <p class="muted" id="run-protocol-note" hidden></p>
+    <p class="muted">提交后可在“执行记录”查看进度、交付结果和待补充事项。</p>
+    <div class="dialog-actions"><button type="button" data-close>取消</button><button class="primary">提交任务</button></div>
+  </form>
+</dialog>
+
+<dialog id="task-dialog"><form id="task-form"><h2 id="task-title">维护调度任务</h2><label>任务名称<input name="task" required></label><label>任务定义<textarea name="definition" rows="9" required></textarea></label><label>触发规则<textarea name="schedule" rows="4" required placeholder="填写运行时间或 Cron。未指定时区时沿用当前调度时区。"></textarea></label><p class="muted">请在“执行记录”查看原调度 Agent 的处理结果。修改已暂停的任务会保留暂停状态。</p><div class="dialog-actions"><button type="button" id="task-delete" class="danger">删除任务</button><button type="button" data-close>取消</button><button class="primary">提交维护请求</button></div></form></dialog>
+<dialog id="job-dialog"><h2>执行详情</h2><div id="job-content"></div><div class="dialog-actions"><button data-close>关闭</button></div></dialog>
+<dialog id="task-run-dialog">
+  <form id="task-run-form">
+    <h2>立即执行任务</h2>
+    <p id="task-run-name"></p>
+    <label>本次执行范围
+      <select name="mode" required>
+        <option value="">请选择范围</option>
+        <option value="limited">限定范围</option>
+        <option value="whole">按任务定义执行整项</option>
+      </select>
+    </label>
+    <label id="scope-label" hidden>范围说明
+      <textarea name="scope" rows="4" maxlength="5000" disabled placeholder="写明对象、截止时间、用途和限制，或提供可核对的授权版本。请勿填写凭据或无关对话。"></textarea>
+    </label>
+    <p class="muted">仅执行一次，不改变定时规则和启停状态。任务入口无法满足限制时会留待核对，不会扩大到整项。</p>
+    <p id="task-run-error" role="alert" class="error" hidden></p>
+    <div class="dialog-actions"><button type="button" data-close>取消</button><button class="primary" type="submit">提交手动请求</button></div>
+  </form>
+</dialog>
+{% endblock %}

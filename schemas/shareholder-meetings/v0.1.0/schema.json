@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://local.investment/schemas/shareholder-meetings/v0.1.0/schema.json",
+  "title": "年度股东大会与临时股东大会到期下载跟进",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "companies", "events"],
+  "properties": {
+    "schema_version": {"const": "0.1.0"},
+    "companies": {
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/text"},
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["through", "evidence"],
+        "properties": {
+          "through": {"type": "string", "format": "date-time"},
+          "evidence": {"$ref": "#/$defs/text"}
+        }
+      }
+    },
+    "events": {
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/text"},
+      "additionalProperties": {"$ref": "#/$defs/event"}
+    }
+  },
+  "$defs": {
+    "text": {"type": "string", "pattern": "\\S"},
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["company", "kind", "title", "meeting_date", "eligible_at", "status", "evidence"],
+      "properties": {
+        "company": {"$ref": "#/$defs/text"},
+        "kind": {"enum": ["年度股东大会", "临时股东大会"]},
+        "title": {"$ref": "#/$defs/text"},
+        "meeting_date": {"type": ["string", "null"], "format": "date"},
+        "eligible_at": {"type": ["string", "null"], "format": "date-time"},
+        "status": {"enum": ["待核日期", "待召开", "待补", "已结", "已取消"]},
+        "evidence": {"$ref": "#/$defs/text"},
+        "ir_event_id": {"$ref": "#/$defs/text"}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"status": {"const": "待召开"}}},
+          "then": {"properties": {"meeting_date": {"type": "string"}, "eligible_at": {"type": "string"}}}
+        },
+        {
+          "if": {"properties": {"status": {"const": "待核日期"}}},
+          "then": {"properties": {"meeting_date": {"type": "null"}, "eligible_at": {"type": "null"}}}
+        }
+      ]
+    }
+  }
+}

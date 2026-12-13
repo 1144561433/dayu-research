@@ -1,0 +1,1275 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:investment-research:data:0.1.0",
+  "title": "投资研究数据存取结构 v0.1.0（草案）",
+  "description": "结构与关联契约；不归一会计含义、不择值、不计算、不判可比性、不控制展示。记录集合只是交换容器，不决定数据库或目录分层。",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0"
+    },
+    "bundle_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "path_base": {
+      "const": "project_root"
+    },
+    "description": {
+      "type": "string"
+    },
+    "records": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/record"
+      },
+      "minItems": 1
+    }
+  },
+  "required": [
+    "schema_version",
+    "path_base",
+    "records"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "ref": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "id",
+        "version"
+      ],
+      "additionalProperties": false,
+      "description": "引用精确版本；不允许隐含 latest。引用存在性和目标类型由配套校验器检查。"
+    },
+    "identifier": {
+      "type": "object",
+      "properties": {
+        "scheme": {
+          "type": "string",
+          "minLength": 1
+        },
+        "value": {
+          "type": "string",
+          "minLength": 1
+        },
+        "issuer": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "scheme",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "actor": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false,
+      "description": "记录实际参与者；身份未知时 name=null 并在 note 说明，不虚构身份。"
+    },
+    "artifact": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "media_type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "role": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "additionalProperties": false,
+      "description": "项目根目录相对路径及内容哈希。校验器不执行文件；--check-files 才核实存在性与哈希。"
+    },
+    "citation": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/ref"
+        },
+        "locator": {
+          "type": "string",
+          "minLength": 1
+        },
+        "quote": {
+          "type": "string"
+        },
+        "details": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "source",
+        "locator"
+      ],
+      "additionalProperties": false,
+      "description": "source 指向 source 记录；locator 保留页/表/单元格/段落/时间戳。未知位置必须明说，不造页码。details 可保留坐标等工具信息。"
+    },
+    "link": {
+      "type": "object",
+      "properties": {
+        "relation": {
+          "type": "string",
+          "minLength": 1
+        },
+        "target": {
+          "$ref": "#/$defs/ref"
+        },
+        "note": {
+          "type": "string"
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/citation"
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "relation",
+        "target"
+      ],
+      "additionalProperties": false,
+      "description": "明确记录的关联，如 uses_basis、restates、supports_output；不据此自动判断可比性或选值。"
+    },
+    "period": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "start": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "end": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "instant": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "label"
+      ],
+      "additionalProperties": false,
+      "description": "保留来源期间标签和明确日期；日期未知可省略或 null，不由季度标签猜测。"
+    },
+    "context": {
+      "type": "object",
+      "properties": {
+        "period": {
+          "$ref": "#/$defs/period"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "scale": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "currency": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "dimensions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "value": {
+                "type": "string",
+                "minLength": 1
+              },
+              "path": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "minItems": 0
+              }
+            },
+            "required": [
+              "name",
+              "value"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0
+        },
+        "statement": {
+          "type": "string",
+          "minLength": 1
+        },
+        "table": {
+          "type": "string",
+          "minLength": 1
+        },
+        "row_headers": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "column_headers": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "source_notes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "source_labels": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "as_of": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "unknowns": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "period",
+        "unit",
+        "scale",
+        "currency"
+      ],
+      "additionalProperties": false,
+      "description": "原始上下文，不是标准会计标签。null 表示未知或不适用，具体原因留 unknowns/source_notes。定义、脚注可另存文本 data 并用 links 关联。"
+    },
+    "subject": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "identifiers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/identifier"
+          },
+          "minItems": 0
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false,
+      "description": "公司或其他数据对象；id 是本地稳定身份，ticker 等外部标识另记，不作为唯一键。"
+    },
+    "bound": {
+      "type": "object",
+      "properties": {
+        "decimal": {
+          "type": "string",
+          "pattern": "^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?$",
+          "description": "精确十进制字符串；不使用二进制浮点数。不得借此进行单位或会计口径转换。"
+        },
+        "inclusive": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "decimal"
+      ],
+      "additionalProperties": false
+    },
+    "value": {
+      "description": "raw 永远保留来源/结果的实际表达。无法无歧义解析时用 verbatim；空白、破折号不自动变零。",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "verbatim"
+            },
+            "raw": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "raw"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "decimal"
+            },
+            "raw": {
+              "type": "string"
+            },
+            "decimal": {
+              "type": "string",
+              "pattern": "^-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?$",
+              "description": "精确十进制字符串；不使用二进制浮点数。不得借此进行单位或会计口径转换。"
+            }
+          },
+          "required": [
+            "kind",
+            "raw",
+            "decimal"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "range"
+            },
+            "raw": {
+              "type": "string"
+            },
+            "lower": {
+              "$ref": "#/$defs/bound"
+            },
+            "upper": {
+              "$ref": "#/$defs/bound"
+            }
+          },
+          "required": [
+            "kind",
+            "raw"
+          ],
+          "additionalProperties": false,
+          "anyOf": [
+            {
+              "required": [
+                "lower"
+              ]
+            },
+            {
+              "required": [
+                "upper"
+              ]
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "boolean"
+            },
+            "raw": {
+              "type": "string"
+            },
+            "boolean": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kind",
+            "raw",
+            "boolean"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "missing"
+            },
+            "raw": {
+              "type": "string"
+            },
+            "reason": {
+              "enum": [
+                "blank",
+                "not_disclosed",
+                "not_applicable",
+                "unreadable",
+                "unknown"
+              ]
+            },
+            "note": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "raw",
+            "reason"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "capture": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "minLength": 1
+        },
+        "at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "operator": {
+          "$ref": "#/$defs/actor"
+        },
+        "tool": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tool_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reasoning_effort": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "artifacts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/artifact"
+          },
+          "minItems": 0
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "method"
+      ],
+      "additionalProperties": false,
+      "description": "实际提取/录入过程。模型未知就留未知，不把请求参数当成已核定运行配置。"
+    },
+    "provenance": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "origin": {
+              "const": "source"
+            },
+            "citations": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/citation"
+              },
+              "minItems": 1
+            },
+            "capture": {
+              "$ref": "#/$defs/capture"
+            }
+          },
+          "required": [
+            "origin",
+            "citations"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "origin": {
+              "const": "derived"
+            },
+            "process": {
+              "$ref": "#/$defs/ref"
+            }
+          },
+          "required": [
+            "origin",
+            "process"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "source": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "publisher": {
+          "$ref": "#/$defs/actor"
+        },
+        "provided_by": {
+          "$ref": "#/$defs/actor"
+        },
+        "identifiers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/identifier"
+          },
+          "minItems": 0
+        },
+        "published_at": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "obtained_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "as_of": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "periods": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/period"
+          },
+          "minItems": 0
+        },
+        "artifacts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/artifact"
+          },
+          "minItems": 1
+        },
+        "inline_text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "access": {
+          "type": "object",
+          "properties": {
+            "entry_url": {
+              "type": "string",
+              "format": "uri"
+            },
+            "resource_url": {
+              "type": "string",
+              "format": "uri"
+            },
+            "final_url": {
+              "type": "string",
+              "format": "uri"
+            },
+            "method": {
+              "type": "string",
+              "minLength": 1
+            },
+            "command_or_script": {
+              "type": "string",
+              "minLength": 1
+            },
+            "filter": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "source_type",
+        "publisher",
+        "published_at",
+        "obtained_at"
+      ],
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "artifacts"
+          ]
+        },
+        {
+          "required": [
+            "inline_text"
+          ]
+        }
+      ],
+      "description": "原始凭据：文件/网页快照、用户原始消息、第三方材料、底稿或最终文件。至少保留原件引用或原始文本，URL 不单独替代原件。类型描述不决定可信度。"
+    },
+    "data": {
+      "type": "object",
+      "properties": {
+        "subject": {
+          "$ref": "#/$defs/subject"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "value": {
+          "$ref": "#/$defs/value"
+        },
+        "context": {
+          "$ref": "#/$defs/context"
+        },
+        "provenance": {
+          "$ref": "#/$defs/provenance"
+        }
+      },
+      "required": [
+        "subject",
+        "label",
+        "value",
+        "context",
+        "provenance"
+      ],
+      "additionalProperties": false,
+      "description": "来源与派生数据使用同一结构，也可保存口径定义等文本。label 保留原始或派生结果名称，无标准科目映射。"
+    },
+    "process": {
+      "type": "object",
+      "properties": {
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "record": {
+                "$ref": "#/$defs/ref"
+              },
+              "note": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "record"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        },
+        "method": {
+          "type": "object",
+          "properties": {
+            "description": {
+              "type": "string",
+              "minLength": 1
+            },
+            "expression": {
+              "type": "string",
+              "minLength": 1
+            },
+            "language": {
+              "type": "string",
+              "minLength": 1
+            },
+            "implementation": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/citation"
+              },
+              "minItems": 0
+            },
+            "parameters": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "description"
+          ],
+          "additionalProperties": false
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 1
+        },
+        "performed_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "performed_by": {
+          "$ref": "#/$defs/actor"
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/citation"
+          },
+          "minItems": 0
+        },
+        "decisions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "minItems": 0
+        },
+        "reviews": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "inputs",
+        "method",
+        "scope",
+        "performed_at",
+        "performed_by"
+      ],
+      "additionalProperties": false,
+      "description": "保存实际处理过程、输入及版本；不运行公式或代码。影响数值的假设/参数也应作为输入 data 关联，parameters 可保存执行设置。"
+    },
+    "review": {
+      "type": "object",
+      "properties": {
+        "targets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "minItems": 1
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 1
+        },
+        "method": {
+          "type": "string",
+          "minLength": 1
+        },
+        "outcome": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reviewed_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reviewed_by": {
+          "$ref": "#/$defs/actor"
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/citation"
+          },
+          "minItems": 0
+        },
+        "expected": {
+          "$ref": "#/$defs/value"
+        },
+        "observed": {
+          "$ref": "#/$defs/value"
+        },
+        "difference": {
+          "$ref": "#/$defs/value"
+        },
+        "tolerance": {
+          "$ref": "#/$defs/value"
+        },
+        "context": {
+          "$ref": "#/$defs/context"
+        },
+        "explanation": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "targets",
+        "scope",
+        "method",
+        "outcome",
+        "reviewed_at",
+        "reviewed_by"
+      ],
+      "additionalProperties": false,
+      "description": "一次有范围的核对/审核记录；outcome 保存执行者实际结论，不由 schema 计算，也不改变目标数据的固有状态。未执行不得标已通过。"
+    },
+    "decision": {
+      "type": "object",
+      "properties": {
+        "reviews": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "minItems": 1
+        },
+        "instruction": {
+          "$ref": "#/$defs/citation"
+        },
+        "decided_by": {
+          "$ref": "#/$defs/actor"
+        },
+        "decided_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "decision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "rationale": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 1
+        },
+        "selected_data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          },
+          "minItems": 0
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "reviews",
+        "instruction",
+        "decided_by",
+        "decided_at",
+        "decision",
+        "rationale",
+        "scope"
+      ],
+      "additionalProperties": false,
+      "description": "保存用户实际裁决及原始输入凭据。新值另存用户来源 data。可选择、排除、并存或暂缓，不修改来源或核对结果。"
+    },
+    "record": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "kind": {
+          "enum": [
+            "source",
+            "data",
+            "process",
+            "review",
+            "decision"
+          ]
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "recorded_by": {
+          "$ref": "#/$defs/actor"
+        },
+        "payload": {},
+        "previous": {
+          "$ref": "#/$defs/ref"
+        },
+        "revision_note": {
+          "type": "string",
+          "minLength": 1
+        },
+        "links": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/link"
+          },
+          "minItems": 0
+        },
+        "note": {
+          "type": "string"
+        },
+        "extensions": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "version",
+        "kind",
+        "recorded_at",
+        "recorded_by",
+        "payload"
+      ],
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "properties": {
+            "kind": {
+              "const": "source"
+            },
+            "payload": {
+              "$ref": "#/$defs/source"
+            }
+          }
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "data"
+            },
+            "payload": {
+              "$ref": "#/$defs/data"
+            }
+          }
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "process"
+            },
+            "payload": {
+              "$ref": "#/$defs/process"
+            }
+          }
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "review"
+            },
+            "payload": {
+              "$ref": "#/$defs/review"
+            }
+          }
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "decision"
+            },
+            "payload": {
+              "$ref": "#/$defs/decision"
+            }
+          }
+        }
+      ],
+      "dependentRequired": {
+        "previous": [
+          "revision_note"
+        ]
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "version": {
+                "minimum": 2
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "previous",
+              "revision_note"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "previous"
+              ]
+            }
+          }
+        }
+      ],
+      "description": "(id, version) 标识不可变快照。同一 id 的版本不得换 kind。previous 仅记录本地修订，不替代不同官方披露的独立来源身份。extensions 不替代规定的溯源字段。"
+    }
+  }
+}

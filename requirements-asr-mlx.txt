@@ -1,0 +1,5 @@
+# 可选 MLX ASR：仅 Apple Silicon/macOS，固定版本的权重可在首次转录时下载，见 src/research_tools/AUDIO.md。
+-r requirements.txt
+mlx-whisper==0.4.3; sys_platform == "darwin" and platform_machine == "arm64"
+mlx-audio==0.6.9; sys_platform == "darwin" and platform_machine == "arm64"
+transformers==5.24.1; sys_platform == "darwin" and platform_machine == "arm64"

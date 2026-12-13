@@ -1,0 +1,11 @@
+# 由执行 handbook/schedudle.md 的 Agent 读取。
+# 使用 IANA 时区；Cron 行采用“分 时 日 月 周 任务文件路径”格式。
+# @startup 行在 Agent 启动本协议时执行一次。
+CRON_TZ=Asia/Shanghai
+
+# 每天06:00检查财报披露计划及登记公司的年度股东大会、临时股东大会。
+0 6 * * * config/schedule/tasks/财报到期下载.md
+
+# 每天12:00收集登记公司公开活动资料，并检索自选公司新闻。
+0 12 * * * config/schedule/tasks/公司公开活动资料收集.md
+0 12 * * * config/schedule/tasks/自选股票新闻.md

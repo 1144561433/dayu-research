@@ -1,0 +1,41 @@
+{
+  "schema_version": "0.2.0",
+  "subject": {
+    "id": "entity_00000000-0000-4000-8000-000000000002",
+    "name": null
+  },
+  "source": {
+    "id": "source_00000000-0000-4000-8000-000000000003",
+    "title": "虚构用户输入",
+    "source_type": "user_input",
+    "publisher": {
+      "name": "示例用户"
+    },
+    "published_at": null,
+    "url": null,
+    "note": "虚构示例；用户原始消息与审核材料在中间态保存。"
+  },
+  "records": [
+    {
+      "id": "data_00000000-0000-4000-8000-000000000008",
+      "origin": "source",
+      "label": "normalized NI",
+      "value": {
+        "kind": "decimal",
+        "raw": "92",
+        "decimal": "92"
+      },
+      "context": {
+        "period": {
+          "label": null
+        },
+        "unit": null,
+        "scale": null,
+        "currency": null,
+        "unknowns": [
+          "未提供期间或单位的部分保持未知"
+        ]
+      }
+    }
+  ]
+}

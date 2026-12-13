@@ -1,0 +1,458 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:investment-research:valuation-result:1.1.0",
+  "title": "估值报告配套结果",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "ticker",
+    "market",
+    "security_unit",
+    "currency",
+    "valuation_date",
+    "information_cutoff",
+    "comparison_price",
+    "report_path",
+    "workpaper_path",
+    "conclusion",
+    "limitations",
+    "scenarios"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.1.0"
+    },
+    "ticker": {
+      "$ref": "#/$defs/text"
+    },
+    "market": {
+      "$ref": "#/$defs/text"
+    },
+    "security_unit": {
+      "$ref": "#/$defs/text",
+      "description": "实际报价权益单位，注明股份类别或每份存托凭证对应的股份。"
+    },
+    "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$",
+      "description": "比较价和所有每单位金额的币种。"
+    },
+    "valuation_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "information_cutoff": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "comparison_price": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value",
+            "as_of",
+            "source"
+          ],
+          "properties": {
+            "value": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "as_of": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              ]
+            },
+            "source": {
+              "$ref": "#/$defs/text",
+              "description": "实际提供方及盘中、收盘或用户指定等口径。"
+            }
+          }
+        }
+      ]
+    },
+    "report_path": {
+      "$ref": "#/$defs/text"
+    },
+    "workpaper_path": {
+      "$ref": "#/$defs/text"
+    },
+    "conclusion": {
+      "$ref": "#/$defs/text"
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/text"
+      }
+    },
+    "scenarios": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/scenario"
+      }
+    }
+  },
+  "if": {
+    "properties": {
+      "scenarios": {
+        "maxItems": 0
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "limitations": {
+        "minItems": 1
+      }
+    }
+  },
+  "dependentSchemas": {
+    "comparison_price": {
+      "if": {
+        "properties": {
+          "comparison_price": {
+            "type": "null"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "scenarios": {
+            "items": {
+              "properties": {
+                "methods": {
+                  "items": {
+                    "properties": {
+                      "progress_3y": {
+                        "type": "null"
+                      },
+                      "progress_5y": {
+                        "type": "null"
+                      },
+                      "payback": {
+                        "properties": {
+                          "years": {
+                            "type": "null"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "text": {
+      "type": "string",
+      "minLength": 1
+    },
+    "range": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "low",
+        "high"
+      ],
+      "properties": {
+        "low": {
+          "type": "number"
+        },
+        "high": {
+          "type": "number"
+        }
+      }
+    },
+    "estimate": {
+      "oneOf": [
+        {
+          "type": "number"
+        },
+        {
+          "$ref": "#/$defs/range"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "years": {
+      "oneOf": [
+        {
+          "type": "number",
+          "minimum": 0
+        },
+        {
+          "$ref": "#/$defs/range",
+          "properties": {
+            "low": {
+              "minimum": 0
+            },
+            "high": {
+              "minimum": 0
+            }
+          }
+        }
+      ]
+    },
+    "payback": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "years"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "estimated",
+            "beyond_supported_horizon",
+            "not_recoverable",
+            "unknown"
+          ]
+        },
+        "years": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/years"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "note": {
+          "$ref": "#/$defs/text"
+        }
+      },
+      "if": {
+        "properties": {
+          "status": {
+            "const": "estimated"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "years": {
+            "$ref": "#/$defs/years"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "years": {
+            "type": "null"
+          }
+        },
+        "required": [
+          "note"
+        ]
+      }
+    },
+    "scenario": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "kind",
+        "conditions",
+        "scope",
+        "methods"
+      ],
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/text"
+        },
+        "kind": {
+          "enum": [
+            "central",
+            "conditional",
+            "upside",
+            "downside",
+            "stress"
+          ]
+        },
+        "conditions": {
+          "$ref": "#/$defs/text"
+        },
+        "scope": {
+          "enum": [
+            "whole_company",
+            "partial"
+          ]
+        },
+        "scope_detail": {
+          "$ref": "#/$defs/text",
+          "description": "局部估值实际覆盖的业务、权益或期限。"
+        },
+        "methods": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/method"
+          }
+        },
+        "sensitivity": {
+          "description": "敏感性测试相对本文件基准经营条件的变动；独立条件省略或为null。",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/sensitivity"
+            }
+          ]
+        }
+      },
+      "if": {
+        "properties": {
+          "scope": {
+            "const": "partial"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "scope_detail"
+        ]
+      }
+    },
+    "method": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "primary",
+        "opening_net_per_unit",
+        "fair_price_10y",
+        "payback",
+        "progress_3y",
+        "progress_5y",
+        "annual_returns",
+        "limitations"
+      ],
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/text"
+        },
+        "primary": {
+          "type": "boolean",
+          "description": "本条件下用于主要判断的方法。"
+        },
+        "opening_net_per_unit": {
+          "$ref": "#/$defs/estimate"
+        },
+        "fair_price_10y": {
+          "$ref": "#/$defs/estimate"
+        },
+        "payback": {
+          "$ref": "#/$defs/payback"
+        },
+        "progress_3y": {
+          "$ref": "#/$defs/estimate",
+          "description": "三年累计覆盖额除以同一比较价，1 表示 100%。"
+        },
+        "progress_5y": {
+          "$ref": "#/$defs/estimate",
+          "description": "五年累计覆盖额除以同一比较价，1 表示 100%。"
+        },
+        "annual_returns": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "year",
+              "cash_per_unit",
+              "in_kind_per_unit"
+            ],
+            "properties": {
+              "year": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10
+              },
+              "cash_per_unit": {
+                "$ref": "#/$defs/estimate"
+              },
+              "in_kind_per_unit": {
+                "$ref": "#/$defs/estimate"
+              }
+            }
+          }
+        },
+        "terminal_assumption": {
+          "$ref": "#/$defs/text",
+          "description": "十年后粗估回本所依赖的阶段、可持续回报及其期限。"
+        },
+        "limitations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/text"
+          }
+        }
+      }
+    },
+    "sensitivity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "base_scenario",
+        "changes"
+      ],
+      "properties": {
+        "base_scenario": {
+          "$ref": "#/$defs/text",
+          "description": "本文件内非敏感性基准结果的唯一name。"
+        },
+        "changes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "assumption",
+              "baseline",
+              "tested"
+            ],
+            "properties": {
+              "assumption": {
+                "$ref": "#/$defs/text",
+                "description": "被测试的假设，包含适用业务和阶段。"
+              },
+              "baseline": {
+                "$ref": "#/$defs/text",
+                "description": "基准取值或安排，含单位及必要范围。"
+              },
+              "tested": {
+                "$ref": "#/$defs/text",
+                "description": "测试取值或安排，含单位及必要范围。"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

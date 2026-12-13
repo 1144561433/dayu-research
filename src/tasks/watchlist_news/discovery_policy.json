@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "recent_hours": 24,
+  "historical_query_budget": 140,
+  "index_settle_hours": 48
+}

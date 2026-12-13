@@ -1,0 +1,20 @@
+{
+  "updated_at": "2026-10-26T12:00:00+08:00",
+  "items": [
+    {
+      "id": "example-fy2026q3-results",
+      "company": {
+        "name": "示例公司（虚构）",
+        "directory": "1财报/_EXAMPLE",
+        "securities": [{"ticker": "EXAMPLE", "market": "NASDAQ"}]
+      },
+      "period": {"fiscal_year": 2026, "fiscal_period": "Q3", "period_end": "2026-09-30"},
+      "target": {"category": "R", "name": "季度业绩公告"},
+      "planned_release": {"date": "2026-11-03", "time_text": "after market close", "timezone": "ET"},
+      "status": "待披露",
+      "last_checked_at": "2026-10-26",
+      "references": ["https://example.com/investors/results"],
+      "notes": "虚构示例。公告日期独立核定；配套演示及正式申报另建条目。"
+    }
+  ]
+}

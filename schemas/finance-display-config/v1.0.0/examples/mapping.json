@@ -1,0 +1,63 @@
+{
+  "bindings": {
+    "revenue_q1": {
+      "basis": "合成唯一收入行",
+      "candidates": [
+        {
+          "basis": "合成表收入起点",
+          "metadata": {
+            "column_role": "reported",
+            "currency": "USD",
+            "label": "revenue",
+            "locator": "虚构表/收入",
+            "scale": "1",
+            "sign_meaning": "原披露正收入",
+            "unit": "USD",
+            "measure_role": "reported_measure"
+          },
+          "record_id": "data_00000000-0000-4000-8000-000000000065",
+          "record_sha256": "bc757988ee0a309713347194ab74ecee1a8cd8cf8ed7ec91521f6f0bed07d945",
+          "source_id": "source_00000000-0000-4000-8000-000000000002"
+        }
+      ],
+      "metric": "revenue",
+      "period": {
+        "end": "2026-03-31",
+        "fiscal_year": 2026,
+        "kind": "quarter",
+        "label": "2026Q1",
+        "slot": 1,
+        "start": "2026-01-01"
+      },
+      "selected_record_id": "data_00000000-0000-4000-8000-000000000065",
+      "state": "bound_numeric",
+      "variant": "original"
+    }
+  },
+  "company": "TEST",
+  "kind": "finance_display_mapping",
+  "metrics": {
+    "revenue": {
+      "attribution": "合并",
+      "currency": "USD",
+      "definition_id": "revenue",
+      "kind": "flow",
+      "label": "收入",
+      "meaning": "公司合并销售收入",
+      "measurement": "公司原披露收入",
+      "scope": "合并",
+      "unit": "money"
+    }
+  },
+  "publication": {
+    "transaction_id": "45ab493951664ab7ab5569fb19a4c7b7"
+  },
+  "schema_version": "1.0.0",
+  "sources": {
+    "source_00000000-0000-4000-8000-000000000002": {
+      "identity_sha256": "2a6dc4649820c87d1d76d4dc9c15f5f4ae607c3770d24d6ae380fbd75626cfee",
+      "path": "TEST/fictional.json",
+      "sha256": "e2b7fa18a098433bd6b1ee4db916e32962baf943ca55b575545e49879c240ac2"
+    }
+  }
+}

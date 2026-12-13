@@ -1,0 +1,404 @@
+<div id="research-workbench-preview">
+  <style>
+    #research-workbench-preview .rw-app {
+      --rw-bg: light-dark(#f6f7f4, #171c19);
+      --rw-surface: light-dark(#ffffff, #202622);
+      --rw-soft: light-dark(#f0f3ee, #2a322c);
+      --rw-text: light-dark(#242e27, #e7eee7);
+      --rw-muted: light-dark(#68746b, #a8b6ab);
+      --rw-border: light-dark(#e4e8e1, #374239);
+      --rw-accent: light-dark(#2c644b, #a1d0b5);
+      --rw-selected: light-dark(#e8f0e7, #314536);
+      --rw-on-accent: light-dark(#ffffff, #172c1e);
+      --rw-danger: light-dark(#ac3e38, #f0aaa0);
+      --rw-row-padding: 18px;
+      --rw-reading-size: 15px;
+      font: 14px/1.6 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: var(--rw-text);
+      background: var(--rw-surface);
+      border: 1px solid var(--rw-border);
+      border-radius: 12px;
+      overflow: hidden;
+      min-height: 740px;
+      position: relative;
+      text-align: left;
+    }
+    #research-workbench-preview .rw-app * { box-sizing: border-box; }
+    #research-workbench-preview .rw-app [hidden] { display: none !important; }
+    #research-workbench-preview .rw-app button,
+    #research-workbench-preview .rw-app input,
+    #research-workbench-preview .rw-app select { font: inherit; }
+    #research-workbench-preview .rw-app button { color: inherit; }
+    #research-workbench-preview .rw-app button:disabled { opacity: .5; }
+    #research-workbench-preview .rw-top {
+      display: flex; align-items: center; justify-content: space-between; gap: 14px;
+      padding: 18px 24px; padding-right: 112px; min-height: 74px;
+      border-bottom: 1px solid var(--rw-border); background: var(--rw-surface);
+    }
+    #research-workbench-preview .rw-brand { display: flex; align-items: center; gap: 11px; font-size: 16px; font-weight: 500; white-space: nowrap; }
+    #research-workbench-preview .rw-brandmark { display: grid; place-items: center; width: 30px; height: 32px; border-radius: 7px; color: var(--rw-accent); background: var(--rw-selected); }
+    #research-workbench-preview .rw-topnote { color: var(--rw-muted); font-size: 12px; }
+    #research-workbench-preview .rw-shell { display: grid; grid-template-columns: 156px minmax(0, 1fr); min-height: 664px; }
+    #research-workbench-preview .rw-side { padding: 25px 12px; background: var(--rw-bg); border-right: 1px solid var(--rw-border); }
+    #research-workbench-preview .rw-side-label { padding: 0 13px 11px; font-size: 11px; color: var(--rw-muted); letter-spacing: .12em; }
+    #research-workbench-preview .rw-nav { display: grid; gap: 7px; }
+    #research-workbench-preview .rw-nav button { display: flex; align-items: center; gap: 11px; width: 100%; border: 0; background: transparent; padding: 11px 13px; border-radius: 6px; text-align: left; white-space: nowrap; }
+    #research-workbench-preview .rw-nav button[aria-current="page"] { background: var(--rw-selected); color: var(--rw-accent); font-weight: 500; }
+    #research-workbench-preview .rw-side-foot { padding: 26px 13px; margin-top: 28px; color: var(--rw-muted); font-size: 12px; border-top: 1px solid var(--rw-border); }
+    #research-workbench-preview .rw-main { min-width: 0; padding: 31px 30px 24px; }
+    #research-workbench-preview .rw-heading { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 23px; }
+    #research-workbench-preview .rw-heading h2 { font: inherit; font-weight: 500; font-size: 25px; letter-spacing: -.03em; margin: 0 0 5px; }
+    #research-workbench-preview .rw-sub { color: var(--rw-muted); margin: 0; font-size: 12px; }
+    #research-workbench-preview .rw-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 1px solid var(--rw-border); border-radius: 6px; padding: 8px 13px; background: var(--rw-surface); text-decoration: none; white-space: nowrap; }
+    #research-workbench-preview .rw-button-primary { background: var(--rw-accent); color: var(--rw-on-accent) !important; border-color: var(--rw-accent); }
+    #research-workbench-preview .rw-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; padding-bottom: 18px; }
+    #research-workbench-preview .rw-search { display: flex; align-items: center; gap: 8px; border: 1px solid var(--rw-border); border-radius: 6px; padding: 8px 11px; min-width: 170px; flex: 1; }
+    #research-workbench-preview .rw-search i { color: var(--rw-muted); }
+    #research-workbench-preview .rw-search input { min-width: 0; width: 100%; padding: 0; border: 0; color: var(--rw-text); background: transparent; }
+    #research-workbench-preview .rw-select { border: 1px solid var(--rw-border); border-radius: 6px; color: var(--rw-text); background: var(--rw-surface); padding: 8px 10px; max-width: 100%; }
+    #research-workbench-preview .rw-table { border-collapse: collapse; width: 100%; text-align: left; }
+    #research-workbench-preview .rw-table th { padding: 11px 10px; background: var(--rw-bg); color: var(--rw-muted); font-size: 12px; font-weight: 400; border-top: 1px solid var(--rw-border); border-bottom: 1px solid var(--rw-border); }
+    #research-workbench-preview .rw-table td { padding: var(--rw-row-padding) 10px; border-bottom: 1px solid var(--rw-border); vertical-align: middle; }
+    #research-workbench-preview .rw-table th:first-child,
+    #research-workbench-preview .rw-table td:first-child { padding-left: 12px; }
+    #research-workbench-preview .rw-company { font-weight: 500; }
+    #research-workbench-preview .rw-secondary { display: block; font-size: 12px; color: var(--rw-muted); margin-top: 2px; }
+    #research-workbench-preview .rw-symbol { font-family: ui-monospace, "SFMono-Regular", monospace; font-size: 12px; }
+    #research-workbench-preview .rw-status { color: var(--rw-muted); white-space: nowrap; font-size: 12px; }
+    #research-workbench-preview .rw-status::before { content: ""; display: inline-block; width: 5px; height: 5px; border-radius: 50%; margin-right: 6px; vertical-align: 2px; background: var(--rw-accent); }
+    #research-workbench-preview .rw-status.off::before { background: var(--rw-muted); }
+    #research-workbench-preview .rw-link { display: inline-flex; gap: 5px; align-items: center; border: 0; padding: 3px 0; text-decoration: none; background: transparent; color: var(--rw-accent) !important; font-size: 12px; white-space: nowrap; }
+    #research-workbench-preview .rw-edit { border: 0; padding: 5px; background: transparent; color: var(--rw-muted) !important; font-size: 12px; }
+    #research-workbench-preview .rw-foot { color: var(--rw-muted); font-size: 12px; padding-top: 17px; }
+    #research-workbench-preview .rw-empty { padding: 40px 10px; text-align: center; color: var(--rw-muted); }
+    #research-workbench-preview .rw-crumb { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; font-size: 12px; color: var(--rw-muted); margin-bottom: 24px; }
+    #research-workbench-preview .rw-crumb button { border: 0; background: transparent; padding: 0; color: var(--rw-accent); }
+    #research-workbench-preview .rw-document-head { padding-bottom: 21px; border-bottom: 1px solid var(--rw-border); margin-bottom: 24px; }
+    #research-workbench-preview .rw-eyebrow { color: var(--rw-accent); font-size: 11px; letter-spacing: .12em; margin-bottom: 8px; }
+    #research-workbench-preview .rw-document-title { font-size: 23px; font-weight: 500; line-height: 1.5; letter-spacing: -.02em; margin: 0 0 9px; }
+    #research-workbench-preview .rw-reading-grid { display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: 26px; }
+    #research-workbench-preview .rw-toc { color: var(--rw-muted); font-size: 12px; }
+    #research-workbench-preview .rw-toc-label { font-size: 11px; letter-spacing: .1em; margin-bottom: 11px; }
+    #research-workbench-preview .rw-toc button { display: block; border: 0; background: transparent; color: inherit; text-align: left; padding: 7px 0; }
+    #research-workbench-preview .rw-toc button:first-of-type { color: var(--rw-accent); }
+    #research-workbench-preview .rw-prose { min-width: 0; font-size: var(--rw-reading-size); line-height: 1.85; }
+    #research-workbench-preview .rw-prose h3 { font-weight: 500; font-size: 17px; margin: 0 0 12px; }
+    #research-workbench-preview .rw-prose p { margin: 0 0 18px; }
+    #research-workbench-preview .rw-prose section + section { margin-top: 25px; }
+    #research-workbench-preview .rw-quote { padding: 12px 16px; border-left: 2px solid var(--rw-accent); background: var(--rw-bg); font-size: 13px; color: var(--rw-muted); }
+    #research-workbench-preview .rw-quarter-links { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+    #research-workbench-preview .rw-mini-table { font-size: 12px; }
+    #research-workbench-preview .rw-mini-table td { padding: 11px 9px; }
+    #research-workbench-preview .rw-mini-table th { padding: 8px 9px; }
+    #research-workbench-preview .rw-split { display: grid; grid-template-columns: 195px minmax(0, 1fr); gap: 0; min-width: 0; }
+    #research-workbench-preview .rw-picker { background: var(--rw-surface); border-right: 1px solid var(--rw-border); padding: 24px 13px; min-width: 0; }
+    #research-workbench-preview .rw-picker-title { font-size: 15px; font-weight: 500; padding: 0 8px; margin-bottom: 15px; }
+    #research-workbench-preview .rw-picker .rw-search { min-width: 0; margin-bottom: 16px; }
+    #research-workbench-preview .rw-pick { display: block; width: 100%; border: 0; background: transparent; border-radius: 6px; padding: 12px 10px; margin-bottom: 4px; text-align: left; }
+    #research-workbench-preview .rw-pick[aria-pressed="true"] { background: var(--rw-selected); }
+    #research-workbench-preview .rw-pick span { display: block; }
+    #research-workbench-preview .rw-pick em { font-style: normal; color: var(--rw-accent); font-size: 11px; }
+    #research-workbench-preview .rw-split-main { padding: 27px 25px 24px; min-width: 0; }
+    #research-workbench-preview .rw-split-main .rw-reading-grid { display: block; }
+    #research-workbench-preview .rw-split-main .rw-toc { display: flex; gap: 12px; flex-wrap: wrap; padding-bottom: 16px; margin-bottom: 20px; border-bottom: 1px solid var(--rw-border); }
+    #research-workbench-preview .rw-split-main .rw-toc-label { display: none; }
+    #research-workbench-preview .rw-news-heading { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: 13px; color: var(--rw-muted); margin-bottom: 22px; }
+    #research-workbench-preview .rw-news-item { padding: 20px 0; border-top: 1px solid var(--rw-border); }
+    #research-workbench-preview .rw-news-item h3 { font-size: 17px; font-weight: 500; margin: 6px 0 11px; }
+    #research-workbench-preview .rw-news-item p { color: var(--rw-muted); font-size: 13px; margin: 8px 0; }
+    #research-workbench-preview .rw-news-item strong { font-weight: 500; color: var(--rw-text); }
+    #research-workbench-preview .rw-tag { display: inline-block; font-size: 11px; padding: 3px 7px; border-radius: 4px; background: var(--rw-soft); color: var(--rw-muted); }
+    #research-workbench-preview .rw-report { display: flex; gap: 13px; align-items: flex-start; padding: 24px 0; border-top: 1px solid var(--rw-border); }
+    #research-workbench-preview .rw-report-icon { padding: 10px; color: var(--rw-accent); background: var(--rw-selected); border-radius: 6px; }
+    #research-workbench-preview .rw-report h3 { font-weight: 500; font-size: 17px; margin: 0 0 5px; }
+    #research-workbench-preview .rw-report-content { flex: 1; }
+    #research-workbench-preview .rw-plan-wrap { overflow-x: auto; }
+    #research-workbench-preview .rw-plan { min-width: 565px; font-size: 12px; }
+    #research-workbench-preview .rw-plan td { padding: 17px 10px; }
+    #research-workbench-preview .rw-plan-separator { font-size: 12px; color: var(--rw-muted); padding: 22px 0 12px; }
+    #research-workbench-preview .rw-overlay { position: absolute; z-index: 10; inset: 0; padding: 85px 20px 30px; background: color-mix(in srgb, var(--rw-text) 28%, transparent); }
+    #research-workbench-preview .rw-dialog { background: var(--rw-surface); padding: 25px; border-radius: 10px; border: 1px solid var(--rw-border); max-width: 430px; margin: auto; }
+    #research-workbench-preview .rw-dialog h3 { font-size: 20px; font-weight: 500; margin: 0 0 5px; }
+    #research-workbench-preview .rw-fields { display: grid; gap: 14px; margin-top: 22px; }
+    #research-workbench-preview .rw-field { display: grid; gap: 6px; font-size: 12px; color: var(--rw-muted); }
+    #research-workbench-preview .rw-field input { padding: 9px 11px; width: 100%; border: 1px solid var(--rw-border); border-radius: 5px; color: var(--rw-text); background: var(--rw-surface); }
+    #research-workbench-preview .rw-dialog-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 9px; margin-top: 24px; }
+    #research-workbench-preview .rw-delete { margin-right: auto; border: 0; background: transparent; color: var(--rw-danger) !important; padding: 5px 0; font-size: 12px; }
+    #research-workbench-preview .rw-check { display: flex; align-items: center; gap: 8px; color: var(--rw-text); }
+    #research-workbench-preview .rw-app .rw-icon { width: 16px; height: 16px; flex: 0 0 auto; }
+    #research-workbench-preview .rw-app[data-density="紧凑"] { --rw-row-padding: 11px; }
+    @media (max-width: 900px) {
+      #research-workbench-preview .rw-main { padding: 27px 22px; }
+      #research-workbench-preview .rw-shell { grid-template-columns: 140px minmax(0, 1fr); }
+      #research-workbench-preview .rw-split { grid-template-columns: 165px minmax(0, 1fr); }
+      #research-workbench-preview .rw-split-main { padding: 25px 20px; }
+      #research-workbench-preview .rw-reading-grid { grid-template-columns: 100px minmax(0, 1fr); gap: 19px; }
+    }
+    @media (max-width: 700px) {
+      #research-workbench-preview .rw-top { padding-left: 16px; padding-right: 104px; gap: 8px; }
+      #research-workbench-preview .rw-topnote { display: none; }
+      #research-workbench-preview .rw-shell { grid-template-columns: 1fr; }
+      #research-workbench-preview .rw-side { border-right: 0; border-bottom: 1px solid var(--rw-border); padding: 10px; }
+      #research-workbench-preview .rw-side-label,
+      #research-workbench-preview .rw-side-foot { display: none; }
+      #research-workbench-preview .rw-nav { display: flex; flex-wrap: wrap; gap: 5px; }
+      #research-workbench-preview .rw-nav button { width: auto; padding: 9px 11px; gap: 6px; font-size: 12px; }
+      #research-workbench-preview .rw-main { padding: 25px 17px; }
+      #research-workbench-preview .rw-heading { align-items: flex-start; gap: 11px; }
+      #research-workbench-preview .rw-heading h2 { font-size: 23px; }
+      #research-workbench-preview .rw-heading .rw-button { font-size: 12px; padding: 7px 9px; }
+      #research-workbench-preview .rw-stock-table thead { display: none; }
+      #research-workbench-preview .rw-stock-table,
+      #research-workbench-preview .rw-stock-table tbody { display: block; }
+      #research-workbench-preview .rw-stock-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; padding: 14px 0; border-bottom: 1px solid var(--rw-border); gap: 5px 10px; }
+      #research-workbench-preview .rw-stock-table td { border: 0; padding: 0 !important; }
+      #research-workbench-preview .rw-stock-table td:nth-child(2) { grid-row: 2; grid-column: 1; }
+      #research-workbench-preview .rw-stock-table td:nth-child(3) { grid-row: 2; grid-column: 2; text-align: right; }
+      #research-workbench-preview .rw-stock-table td:nth-child(4) { grid-row: 3; grid-column: 1; }
+      #research-workbench-preview .rw-stock-table td:nth-child(5) { grid-row: 1; grid-column: 2; text-align: right; }
+      #research-workbench-preview .rw-reading-grid { display: block; }
+      #research-workbench-preview .rw-toc { display: flex; flex-wrap: wrap; gap: 5px 16px; margin-bottom: 20px; }
+      #research-workbench-preview .rw-toc-label { display: none; }
+      #research-workbench-preview .rw-document-title { font-size: 21px; }
+      #research-workbench-preview .rw-split { display: block; }
+      #research-workbench-preview .rw-picker { border-right: 0; border-bottom: 1px solid var(--rw-border); padding: 16px; }
+      #research-workbench-preview .rw-picker-title { margin-bottom: 10px; }
+      #research-workbench-preview .rw-picks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+      #research-workbench-preview .rw-pick { padding: 8px; }
+      #research-workbench-preview .rw-pick em { display: none; }
+      #research-workbench-preview .rw-overlay { padding: 100px 12px 30px; }
+    }
+    @media (pointer: coarse) {
+      #research-workbench-preview .rw-app button { min-height: 44px; }
+      #research-workbench-preview .rw-app input,
+      #research-workbench-preview .rw-app select { font-size: 16px; }
+    }
+  </style>
+
+  <div class="viz-carousel" aria-label="投资研究网站布局草图" data-previous-label="上一种布局" data-next-label="下一种布局">
+    <section data-variant="列表工作台" aria-label="列表工作台布局">
+      <div class="rw-app" data-layout="list" aria-label="列表工作台">
+        <header class="rw-top">
+          <div class="rw-brand"><span class="rw-brandmark"><i class="rw-icon" data-lucide="book-open" aria-hidden="true"></i></span>研究工作台</div>
+          <span class="rw-topnote">界面草图 · 示例内容</span>
+        </header>
+        <div class="rw-shell">
+          <aside class="rw-side">
+            <div class="rw-side-label">我的研究</div>
+            <nav class="rw-nav" aria-label="工作台导航">
+              <button class="cursor-interaction" type="button" data-nav="stocks" aria-current="page"><i class="rw-icon" data-lucide="list" aria-hidden="true"></i>股票列表</button>
+              <button class="cursor-interaction" type="button" data-nav="news"><i class="rw-icon" data-lucide="newspaper" aria-hidden="true"></i>自选股新闻</button>
+              <button class="cursor-interaction" type="button" data-nav="reports"><i class="rw-icon" data-lucide="files" aria-hidden="true"></i>研究报告</button>
+              <button class="cursor-interaction" type="button" data-nav="plan"><i class="rw-icon" data-lucide="calendar-days" aria-hidden="true"></i>披露计划</button>
+            </nav>
+            <div class="rw-side-foot">个人投资研究<br>界面讨论草图</div>
+          </aside>
+          <main class="rw-main" data-main aria-live="polite"><h2>股票列表</h2></main>
+        </div>
+        <div class="rw-overlay" data-overlay hidden></div>
+      </div>
+    </section>
+    <section data-variant="分栏阅读" aria-label="分栏阅读布局" hidden>
+      <div class="rw-app" data-layout="split" aria-label="分栏阅读工作台">
+        <header class="rw-top">
+          <div class="rw-brand"><span class="rw-brandmark"><i class="rw-icon" data-lucide="book-open" aria-hidden="true"></i></span>研究工作台</div>
+          <span class="rw-topnote">界面草图 · 示例内容</span>
+        </header>
+        <div class="rw-shell">
+          <aside class="rw-side">
+            <div class="rw-side-label">我的研究</div>
+            <nav class="rw-nav" aria-label="分栏工作台导航">
+              <button class="cursor-interaction" type="button" data-nav="stocks" aria-current="page"><i class="rw-icon" data-lucide="list" aria-hidden="true"></i>股票列表</button>
+              <button class="cursor-interaction" type="button" data-nav="news"><i class="rw-icon" data-lucide="newspaper" aria-hidden="true"></i>自选股新闻</button>
+              <button class="cursor-interaction" type="button" data-nav="reports"><i class="rw-icon" data-lucide="files" aria-hidden="true"></i>研究报告</button>
+              <button class="cursor-interaction" type="button" data-nav="plan"><i class="rw-icon" data-lucide="calendar-days" aria-hidden="true"></i>披露计划</button>
+            </nav>
+            <div class="rw-side-foot">个人投资研究<br>界面讨论草图</div>
+          </aside>
+          <main data-main aria-live="polite"><h2>股票列表与阅读</h2></main>
+        </div>
+        <div class="rw-overlay" data-overlay hidden></div>
+      </div>
+    </section>
+  </div>
+  <script>
+    (() => {
+      const root = document.getElementById('research-workbench-preview');
+      const baseCompanies = [
+        { id: 'meta', name: 'Meta', code: 'META', market: 'US', enabled: true, range: '2025Q1—2026Q3' },
+        { id: 'tencent', name: '腾讯控股', code: '00700', market: 'HK', enabled: true, range: '2025Q1—2026Q2' },
+        { id: 'tsm', name: '台积电', code: 'TSM', market: 'US', enabled: true, range: '2025Q1—2026Q3' },
+        { id: 'msft', name: '微软', code: 'MSFT', market: 'US', enabled: true, range: '2025Q1—2026Q2' },
+        { id: 'bkng', name: 'Booking Holdings', code: 'BKNG', market: 'US', enabled: true, range: '2025Q1—2026Q3' },
+        { id: 'axon', name: 'Axon Enterprise', code: 'AXON', market: 'US', enabled: true, range: '' }
+      ];
+      const screens = {};
+      const savedScreens = window.openai?.widgetState?.privateContent?.screens || {};
+      function escape(value) {
+        return String(value).replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]));
+      }
+      function icon(name) { return `<i class="rw-icon" data-lucide="${name}" aria-hidden="true"></i>`; }
+      function refreshIcons() { if (globalThis.lucide) globalThis.lucide.createIcons({ attrs: { width: 16, height: 16 } }); }
+      function remember(layout, state) {
+        const api = window.openai;
+        if (!api?.setWidgetState) return;
+        api.setWidgetState({
+          modelContent: { websiteMockup: { layout, view: state.view, company: state.company, mockupOnly: true } },
+          privateContent: { screens }
+        }).catch(() => {});
+      }
+      const controllers = [];
+
+      root.querySelectorAll('.rw-app').forEach(app => {
+        const layout = app.dataset.layout;
+        const main = app.querySelector('[data-main]');
+        const overlay = app.querySelector('[data-overlay]');
+        const companies = baseCompanies.map(company => ({ ...company }));
+        const state = { view: 'stocks', company: 'meta', query: '', market: 'ALL', quarter: null, edition: 'morning', ...savedScreens[layout] };
+        const design = { density: '舒展', readingSize: 15 };
+        screens[layout] = state;
+
+        function currentCompany() { return companies.find(company => company.id === state.company) || companies[0] || baseCompanies[0]; }
+        function filtered() {
+          const query = state.query.trim().toLowerCase();
+          return companies.filter(company => (!query || `${company.name} ${company.code}`.toLowerCase().includes(query)) && (state.market === 'ALL' || company.market === state.market));
+        }
+        function rowMarkup(company) {
+          return `<tr><td><span class="rw-company">${escape(company.name)}</span></td><td><span class="rw-symbol">${escape(company.market)} · ${escape(company.code)}</span></td><td><span class="rw-status ${company.enabled ? '' : 'off'}">${company.enabled ? '启用' : '停用'}</span></td><td>${company.range ? `<button type="button" class="rw-link cursor-interaction" data-open="${escape(company.id)}">跨季度脉络 ${icon('arrow-up-right')}</button>` : '<span class="rw-secondary">暂无文档</span>'}</td><td><button type="button" class="rw-edit cursor-interaction" data-edit="${escape(company.id)}" aria-label="编辑${escape(company.name)}">编辑</button></td></tr>`;
+        }
+        function tableMarkup() {
+          return `<table class="rw-table rw-stock-table"><thead><tr><th>公司</th><th>证券</th><th>状态</th><th>研究</th><th>操作</th></tr></thead><tbody data-company-rows>${filtered().map(rowMarkup).join('')}</tbody></table><div class="rw-empty" data-no-results ${filtered().length ? 'hidden' : ''}>没有匹配的公司</div>`;
+        }
+        function stocksMarkup() {
+          return `<div class="rw-heading"><div><h2>股票列表</h2><p class="rw-sub">维护自选股，阅读公司的跨季度脉络。</p></div><button type="button" class="rw-button rw-button-primary cursor-interaction" data-add>${icon('plus')} 添加股票</button></div><div class="rw-toolbar"><label class="rw-search">${icon('search')}<input data-search type="search" aria-label="搜索公司或代码" placeholder="搜索公司或代码" value="${escape(state.query)}"></label><select class="rw-select" data-market aria-label="市场筛选"><option value="ALL">全部市场</option><option value="US" ${state.market === 'US' ? 'selected' : ''}>美股</option><option value="HK" ${state.market === 'HK' ? 'selected' : ''}>港股</option></select></div>${tableMarkup()}<div class="rw-foot">按自选股顺序排列 · 示例列表</div>`;
+        }
+        function articleMarkup(company) {
+          if (state.quarter) {
+            return `<div class="rw-crumb"><button type="button" class="cursor-interaction" data-back-cross>${icon('arrow-left')} 返回跨季度脉络</button></div><header class="rw-document-head"><div class="rw-eyebrow">季度总结 · 排版示意</div><h2 class="rw-document-title">${escape(company.name)} · ${escape(state.quarter)}</h2><p class="rw-sub">主会陈述与问答 · 资料口径与缺口</p></header><article class="rw-prose"><section><h3>当季核心结论</h3><p>这一页承接跨季度脉络中的季度链接，呈现当季总结。结论、条件和来源定位在正文中一起阅读。</p></section><section><h3>主会与会后问答</h3><p>分别保留准备发言、主会问答和独立会后问答的内容，以及它们之间的补充和限定。</p></section><section><h3>下一次核验点</h3><div class="rw-quote">把管理层当时的判断，与后续实际进展连接起来。</div></section></article>`;
+          }
+          return `<header class="rw-document-head"><div class="rw-eyebrow">跨季度脉络 · 排版示意</div><h2 class="rw-document-title">${escape(company.name)} · 电话会说法脉络</h2><p class="rw-sub">观察区间 ${escape(company.range || '待选择文档')}　·　研究归纳</p></header><div class="rw-reading-grid"><nav class="rw-toc" aria-label="文档目录"><div class="rw-toc-label">本文目录</div><button class="cursor-interaction" data-section="thread" type="button">主线归纳</button><button class="cursor-interaction" data-section="quarters" type="button">季度入口</button><button class="cursor-interaction" data-section="themes" type="button">按主题追踪</button><button class="cursor-interaction" data-section="sources" type="button">来源与缺口</button></nav><article class="rw-prose"><section data-anchor="thread"><h3>先看主线，再看变化</h3><p>按相同主题连读各个季度，关注管理层说法的延续、强化与变化。每一项结论都保留当时的条件，并连接到对应季度的材料。</p><div class="rw-quote">计划、进展与已实现结果分开阅读。</div></section><section data-anchor="quarters"><h3>阅读方法与季度入口</h3><div class="rw-quarter-links">${['2025Q1', '2025Q2', '2025Q3'].map(quarter => `<button class="rw-link cursor-interaction" type="button" data-quarter="${quarter}">${quarter} 总结 ${icon('arrow-up-right')}</button>`).join('')}</div></section><section data-anchor="themes"><h3>按主题逐季追踪</h3><table class="rw-table rw-mini-table"><thead><tr><th>主题</th><th>当时的说法</th><th>后续观察</th></tr></thead><tbody><tr><td>业务进展</td><td>目标、条件与投入</td><td>进度与适用边界</td></tr><tr><td>资源取舍</td><td>优先事项与安排</td><td>执行与后续验证</td></tr></tbody></table></section><section data-anchor="sources"><h3>来源与已知缺口</h3><p class="rw-sub">原文身份、引用定位及资料缺口随正文呈现。</p></section></article></div>`;
+        }
+        function pickerMarkup() {
+          return `<aside class="rw-picker"><div class="rw-picker-title">股票列表</div><label class="rw-search">${icon('search')}<input data-picker-search aria-label="搜索股票" placeholder="搜索公司" value="${escape(state.query)}"></label><div class="rw-picks" data-picks>${pickRows()}</div><button class="rw-link cursor-interaction" type="button" data-manage>${icon('sliders-horizontal')} 管理自选股</button></aside>`;
+        }
+        function pickRows() {
+          return filtered().map(company => `<button type="button" class="rw-pick cursor-interaction" data-pick="${escape(company.id)}" aria-pressed="${company.id === state.company}"><span class="rw-company">${escape(company.name)}</span><span class="rw-secondary rw-symbol">${escape(company.market)} · ${escape(company.code)}</span><em>${company.range ? '跨季度脉络 ↗' : '暂无脉络文档'}</em></button>`).join('') || '<div class="rw-empty">未找到公司</div>';
+        }
+        function splitMarkup() {
+          const company = currentCompany();
+          return `<div class="rw-split">${pickerMarkup()}<div class="rw-split-main" data-reader>${company.range ? articleMarkup(company) : '<div class="rw-empty">该公司暂无跨季度脉络文档。</div>'}</div></div>`;
+        }
+        function newsMarkup() {
+          const edition = state.edition === 'morning' ? '10月26日 · 早报' : '10月25日 · 晚报';
+          return `<div class="rw-heading"><div><h2>自选股新闻</h2><p class="rw-sub">按期阅读，保留原文与覆盖范围。</p></div></div><div class="rw-news-heading"><select data-edition class="rw-select" aria-label="选择新闻批次"><option value="morning" ${state.edition === 'morning' ? 'selected' : ''}>10月26日 · 早报</option><option value="evening" ${state.edition === 'evening' ? 'selected' : ''}>10月25日 · 晚报</option></select><span>${edition}</span><span class="rw-tag">内容示意</span></div>${['Meta', '台积电'].map((name, index) => `<section class="rw-news-item"><span class="rw-eyebrow">${name}</span><h3>${index === 0 ? '公司进展与重要事项的标题示例' : '产业及投资相关新闻的标题示例'}</h3><p><strong>摘要</strong>　事实、背景及适用范围放在一起，保留报道提供方及未核实事项的归属。</p><p><strong>投资关联</strong>　单独呈现研究判断，与已披露事实区分。</p><p><strong>下一核查点</strong>　持续跟踪的具体问题。</p><span class="rw-secondary">原文链接 · 覆盖范围与审核入口</span></section>`).join('')}`;
+        }
+        function reportsMarkup() {
+          return `<div class="rw-heading"><div><h2>研究报告</h2><p class="rw-sub">已生成的公司研究，集中阅读。</p></div></div><section class="rw-report"><span class="rw-report-icon">${icon('file-text')}</span><div class="rw-report-content"><h3>AXON · 公司定性分析</h3><p class="rw-sub">公司研究　·　2026-10-24</p><button class="rw-link cursor-interaction" type="button" data-report>阅读报告 ${icon('arrow-up-right')}</button></div></section><p class="rw-foot">跨季度脉络从股票列表进入。</p>`;
+        }
+        function reportMarkup() {
+          return `<div class="rw-crumb"><button class="cursor-interaction" type="button" data-nav="reports">研究报告</button><span>/</span><span>AXON</span></div><header class="rw-document-head"><div class="rw-eyebrow">公司定性分析 · 排版示意</div><h2 class="rw-document-title">AXON · 公司定性分析</h2><p class="rw-sub">2026-10-24　·　公司研究</p></header><article class="rw-prose"><section><h3>核心判断</h3><p>开篇呈现报告主线，随后展开业务定位、竞争位置、经营表现和财务质量。</p></section><section><h3>业务定位与收入结构</h3><div class="rw-quote">正文、表格和来源引用在统一阅读版式中呈现。</div></section><section><h3>来源与研究边界</h3><p>保留原报告的证据入口、数据口径与已知缺口。</p></section></article>`;
+        }
+        function planMarkup() {
+          const rows = [
+            ['微软', 'FY2027Q1', '主电话会', '2026-10-28', '14:30 PT', '待披露'],
+            ['美的集团', '2026Q3', 'A股正式三季报', '2026-10-30', '仅日期', '待披露'],
+            ['Booking Holdings', '2026Q3', '业绩公告', '2026-11-03', '约16:00 ET', '待披露'],
+            ['腾讯控股', '2026Q3', '业绩发布活动', '2026-11-18', '20:00 HKT', '待披露']
+          ];
+          return `<div class="rw-heading"><div><h2>披露计划</h2><p class="rw-sub">各公司披露事项，一张汇总表查看。</p></div><span class="rw-tag">示例记录</span></div><div class="rw-plan-wrap"><table class="rw-table rw-plan"><thead><tr><th>公司 / 期间</th><th>资料或事件</th><th>官方计划日期</th><th>原时间 / 时区</th><th>跟进状态</th></tr></thead><tbody>${rows.map(row => `<tr><td><span class="rw-company">${row[0]}</span><span class="rw-secondary">${row[1]}</span></td><td>${row[2]}</td><td class="rw-symbol">${row[3]}</td><td>${row[4]}</td><td>${row[5]}</td></tr>`).join('')}</tbody></table></div><div class="rw-plan-separator">日期待确认</div><div class="rw-plan-wrap"><table class="rw-table rw-plan"><tbody><tr><td><span class="rw-company">Booking Holdings</span><span class="rw-secondary">2026Q3</span></td><td>官方文字稿</td><td>未知</td><td>未知</td><td>待确认日期</td></tr></tbody></table></div><p class="rw-foot">官方时间与文件发布日期分别保留，来源入口随记录展示。</p>`;
+        }
+        function render() {
+          let content = '';
+          const isSplitStocks = layout === 'split' && state.view === 'stocks';
+          main.className = isSplitStocks ? '' : 'rw-main';
+          if (state.view === 'stocks') content = isSplitStocks ? splitMarkup() : stocksMarkup();
+          else if (state.view === 'manage') content = stocksMarkup();
+          else if (state.view === 'reader') content = `<div class="rw-crumb"><button class="cursor-interaction" type="button" data-nav="stocks">股票列表</button><span>/</span><span>${escape(currentCompany().name)}</span><span>/</span><span>跨季度脉络</span></div>${articleMarkup(currentCompany())}`;
+          else if (state.view === 'news') content = newsMarkup();
+          else if (state.view === 'reports') content = reportsMarkup();
+          else if (state.view === 'report') content = reportMarkup();
+          else if (state.view === 'plan') content = planMarkup();
+          else { state.view = 'stocks'; render(); return; }
+          main.innerHTML = content;
+          const activeNav = ['reader', 'manage'].includes(state.view) ? 'stocks' : state.view === 'report' ? 'reports' : state.view;
+          app.querySelectorAll('.rw-nav [data-nav]').forEach(button => {
+            if (button.dataset.nav === activeNav) button.setAttribute('aria-current', 'page');
+            else button.removeAttribute('aria-current');
+          });
+          refreshIcons();
+        }
+        function openDialog(id) {
+          const company = companies.find(item => item.id === id);
+          overlay.hidden = false;
+          overlay.innerHTML = `<form class="rw-dialog" data-form role="dialog" aria-modal="true" aria-label="${company ? '编辑股票' : '添加股票'}"><h3>${company ? '编辑股票' : '添加股票'}</h3><p class="rw-sub">调整仅作用于当前草图。</p><div class="rw-fields"><label class="rw-field">公司名称<input name="name" value="${escape(company?.name || '')}" required></label><label class="rw-field">市场<select name="market" class="rw-select"><option value="US" ${company?.market !== 'HK' ? 'selected' : ''}>US · 美国</option><option value="HK" ${company?.market === 'HK' ? 'selected' : ''}>HK · 香港</option></select></label><label class="rw-field">证券代码<input name="code" value="${escape(company?.code || '')}" required></label><label class="rw-check"><input name="enabled" type="checkbox" ${company?.enabled !== false ? 'checked' : ''}> 启用</label></div><div class="rw-dialog-actions">${company ? '<button class="rw-delete cursor-interaction" type="button" data-remove>移出列表</button>' : ''}<button type="button" class="rw-button cursor-interaction" data-cancel>取消</button><button type="submit" class="rw-button rw-button-primary cursor-interaction">保存</button></div></form>`;
+          overlay.querySelector('[name="name"]').focus();
+          overlay.querySelector('[data-cancel]').addEventListener('click', () => closeDialog());
+          overlay.querySelector('[data-remove]')?.addEventListener('click', () => {
+            companies.splice(companies.findIndex(item => item.id === id), 1);
+            closeDialog(); render();
+          });
+          overlay.querySelector('form').addEventListener('submit', event => {
+            event.preventDefault();
+            const form = event.currentTarget;
+            const values = { name: form.elements.name.value.trim(), market: form.elements.market.value, code: form.elements.code.value.trim(), enabled: form.elements.enabled.checked };
+            if (!values.name || !values.code) return;
+            if (company) Object.assign(company, values);
+            else companies.push({ id: `sample-${companies.length + 1}`, range: '', ...values });
+            closeDialog(); render();
+          });
+        }
+        function closeDialog() {
+          overlay.hidden = true; overlay.innerHTML = '';
+          (main.querySelector('[data-add]') || app.querySelector('.rw-nav button')).focus();
+        }
+        app.addEventListener('click', event => {
+          const button = event.target.closest('button');
+          if (!button || !app.contains(button) || overlay.contains(button)) return;
+          if (button.hasAttribute('data-nav')) { state.view = button.dataset.nav; state.quarter = null; state.query = ''; state.market = 'ALL'; render(); remember(layout, state); }
+          else if (button.hasAttribute('data-open')) { state.company = button.dataset.open; state.view = 'reader'; state.quarter = null; render(); remember(layout, state); }
+          else if (button.hasAttribute('data-pick')) { state.company = button.dataset.pick; state.quarter = null; render(); remember(layout, state); }
+          else if (button.hasAttribute('data-quarter')) { state.quarter = button.dataset.quarter; render(); remember(layout, state); }
+          else if (button.hasAttribute('data-back-cross')) { state.quarter = null; render(); remember(layout, state); }
+          else if (button.hasAttribute('data-manage')) { state.view = 'manage'; state.query = ''; render(); remember(layout, state); }
+          else if (button.hasAttribute('data-add')) openDialog(null);
+          else if (button.hasAttribute('data-edit')) openDialog(button.dataset.edit);
+          else if (button.hasAttribute('data-report')) { state.view = 'report'; render(); remember(layout, state); }
+          else if (button.hasAttribute('data-section')) main.querySelector(`[data-anchor="${button.dataset.section}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+        });
+        app.addEventListener('input', event => {
+          if (event.target.matches('[data-search]')) {
+            state.query = event.target.value;
+            main.querySelector('[data-company-rows]').innerHTML = filtered().map(rowMarkup).join('');
+            main.querySelector('[data-no-results]').hidden = filtered().length > 0;
+            refreshIcons(); remember(layout, state);
+          } else if (event.target.matches('[data-picker-search]')) {
+            state.query = event.target.value; main.querySelector('[data-picks]').innerHTML = pickRows(); remember(layout, state);
+          }
+        });
+        app.addEventListener('change', event => {
+          if (event.target.matches('[data-market]')) { state.market = event.target.value; render(); remember(layout, state); }
+          else if (event.target.matches('[data-edition]')) { state.edition = event.target.value; render(); remember(layout, state); }
+        });
+        app.addEventListener('keydown', event => { if (event.key === 'Escape' && !overlay.hidden) closeDialog(); });
+        function applyDesign() {
+          app.dataset.density = design.density;
+          app.style.setProperty('--rw-reading-size', `${design.readingSize}px`);
+        }
+        applyDesign(); render();
+        if (globalThis.Tweak) {
+          const tweak = new Tweak({ container: app, onChange: applyDesign });
+          tweak.addSelect(design, 'density', { label: '列表间距', options: ['舒展', '紧凑'] });
+          tweak.addSlider(design, 'readingSize', { label: '正文字号', min: 14, max: 18, step: 1, unit: 'px' });
+        }
+        controllers.push({ layout, state, render });
+      });
+      window.addEventListener('openai:set_globals', event => {
+        const next = event.detail?.globals?.widgetState?.privateContent?.screens;
+        if (!next) return;
+        for (const controller of controllers) {
+          if (next[controller.layout]) { Object.assign(controller.state, next[controller.layout]); controller.render(); }
+        }
+      });
+    })();
+  </script>
+</div>

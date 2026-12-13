@@ -1,0 +1,12 @@
+{
+  "SEC_USER_AGENT": "",
+  "WEBCAST_REGISTRATION": {
+    "salutation": "",
+    "first_name": "",
+    "last_name": "",
+    "email": "",
+    "organization": "",
+    "role": "",
+    "country": ""
+  }
+}

@@ -1,0 +1,373 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:investment:normalize-read:0.2.0",
+  "title": "目标级Normalize读取结果",
+  "description": "读取阶段已核目标的处理回执；衍生计算保留为输入溯源，金额不代表最终指标的贡献。",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "kind": {
+      "const": "normalize_read"
+    },
+    "target_record_id": {
+      "type": "string",
+      "pattern": "^data_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "period": {
+      "type": "object",
+      "minProperties": 1
+    },
+    "unit": {
+      "enum": [
+        "money",
+        "ratio",
+        "shares",
+        "per_share",
+        "days",
+        "number"
+      ]
+    },
+    "currency": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "base_value": {
+      "type": "string",
+      "pattern": "^[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?$"
+    },
+    "result_value": {
+      "type": "string",
+      "pattern": "^[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?$"
+    },
+    "coverage_basis": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "decisions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^adjustment_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
+          "category": {
+            "enum": [
+              "adjust_complete",
+              "retain_complete",
+              "adjust_gap",
+              "retain_gap"
+            ]
+          },
+          "treatment": {
+            "enum": [
+              "applied",
+              "partial",
+              "unavailable",
+              "retained",
+              "omitted"
+            ]
+          },
+          "effect_key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "applied_delta": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "limitation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source_ids": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^source_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "category",
+          "treatment",
+          "effect_key",
+          "applied_delta",
+          "reason",
+          "limitation",
+          "source_ids"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "treatment": {
+                  "enum": [
+                    "applied",
+                    "partial"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "category": {
+                  "enum": [
+                    "adjust_complete",
+                    "adjust_gap"
+                  ]
+                },
+                "applied_delta": {
+                  "type": "string",
+                  "pattern": "^[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?$"
+                },
+                "effect_key": {
+                  "type": "string",
+                  "pattern": "\\S"
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "applied_delta": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "treatment": {
+                  "enum": [
+                    "partial",
+                    "unavailable"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "category": {
+                  "const": "adjust_gap"
+                },
+                "effect_key": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "limitation": {
+                  "type": "string",
+                  "pattern": "\\S"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "treatment": {
+                  "const": "retained"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "category": {
+                  "enum": [
+                    "retain_complete",
+                    "retain_gap"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "treatment": {
+                  "const": "omitted"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "effect_key": {
+                  "type": "null"
+                },
+                "limitation": {
+                  "type": "null"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "category": {
+                  "enum": [
+                    "adjust_gap",
+                    "retain_gap"
+                  ]
+                },
+                "treatment": {
+                  "not": {
+                    "const": "omitted"
+                  }
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "limitation": {
+                  "type": "string",
+                  "pattern": "\\S"
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "limitation": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "required": [
+    "kind",
+    "target_record_id",
+    "period",
+    "unit",
+    "currency",
+    "base_value",
+    "result_value",
+    "coverage_basis",
+    "decisions"
+  ],
+  "$defs": {
+    "controlled_transfer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "component",
+        "effect_key",
+        "target_record_id",
+        "adjustment_id",
+        "basis",
+        "treatment",
+        "known_component_impact",
+        "untransferred_impact",
+        "target_applied_delta"
+      ],
+      "properties": {
+        "component": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "effect_key": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "target_record_id": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "adjustment_id": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "basis": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "treatment": {
+          "enum": [
+            "partial",
+            "unavailable",
+            "retained"
+          ]
+        },
+        "known_component_impact": {
+          "type": "string",
+          "pattern": "^[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?$"
+        },
+        "untransferred_impact": {
+          "type": "string",
+          "pattern": "^[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?$"
+        },
+        "target_applied_delta": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "treatment": {
+                "const": "partial"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "target_applied_delta": {
+                "type": "string",
+                "pattern": "^[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?$"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "target_applied_delta": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "company": "TEST",
+  "formal_normalize": {
+    "path": "normalize/TEST.json",
+    "sha256": "9de12563a68e17c70f33c9da0fc86aa02da69017cba05f171f0b801cf38fd9c5"
+  },
+  "kind": "finance_display_normalization",
+  "publication": {
+    "transaction_id": "45ab493951664ab7ab5569fb19a4c7b7"
+  },
+  "relationships": {},
+  "schema_version": "1.0.0",
+  "targets": {
+    "income": {
+      "basis": "合成无自身判断",
+      "coverage": "no_target_judgments",
+      "judgments": [],
+      "layer": "revenue",
+      "mapping": {
+        "binding_id": "revenue_q1",
+        "identity_sha256": "7af14deaabc8de9b2ddc74b449d35cd8bfd4a2f15ed87908b255d678438a7a97"
+      },
+      "scope": "本目标",
+      "state": "ready"
+    }
+  },
+  "timezone": "Asia/Shanghai"
+}

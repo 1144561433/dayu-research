@@ -1,0 +1,131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://local.investment/schemas/company-registry/v0.1.0/schema.json",
+  "title": "公司当前操作登记",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "company",
+    "operations"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0"
+    },
+    "company": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "identifiers"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^\\S(?:.*\\S)?$",
+          "not": {"pattern": "[\\r\\n/]"}
+        },
+        "identifiers": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "operations": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "下载",
+        "业绩摘要",
+        "定性分析",
+        "电话会梳理",
+        "数据提取",
+        "展示",
+        "估值"
+      ],
+      "properties": {
+        "下载": {
+          "$ref": "#/$defs/operation"
+        },
+        "业绩摘要": {
+          "$ref": "#/$defs/operation"
+        },
+        "定性分析": {
+          "$ref": "#/$defs/operation"
+        },
+        "电话会梳理": {
+          "$ref": "#/$defs/operation"
+        },
+        "数据提取": {
+          "$ref": "#/$defs/operation"
+        },
+        "展示": {
+          "$ref": "#/$defs/operation"
+        },
+        "估值": {
+          "$ref": "#/$defs/operation"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "operation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "date",
+        "gap",
+        "reference"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "未执行",
+            "执行中",
+            "部分完成",
+            "已交审待用户审核",
+            "已批准待保存",
+            "已写入待核查",
+            "已保存且核查完成",
+            "已发布",
+            "已冻结",
+            "已完成",
+            "阻塞",
+            "暂停",
+            "待核实",
+            "不适用"
+          ]
+        },
+        "date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "gap": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "reference": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^(?!.*(?:^|/)\\.\\.(?:/|$))(?:records/|output/|data/|1财报/)[^\\r\\n]+$"
+        }
+      }
+    }
+  }
+}

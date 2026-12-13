@@ -1,0 +1,283 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>财务数据</title>
+<style>
+:root{--paper:#f5f6f3;--ink:#18332e;--muted:#667870;--line:#dce4de;--accent:#126953;--panel:#fff;--zero:#8a6600;--negative:#a3355a;--missing:#697780}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif}button,select,input{font:inherit}button,select{cursor:pointer}button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #d8ad4b;outline-offset:3px}button{border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink);padding:7px 12px}button:hover{background:#eaf3ee}.shell{display:grid;grid-template-columns:215px minmax(0,1fr);min-height:100vh}aside{min-width:0;border-right:1px solid var(--line);padding:30px 18px;position:sticky;top:0;height:100vh;background:#edf1eb;display:flex;flex-direction:column}.brand{font-size:11px;letter-spacing:3px;color:var(--muted);margin:0 10px 10px}.company{font-size:23px;font-weight:650;margin:0 10px 27px;overflow-wrap:anywhere}.nav{display:grid;gap:5px}.nav button{text-align:left;border:0;background:transparent;padding:10px 12px;border-radius:6px}.nav button.active{background:var(--ink);color:#fff}.nav small{display:inline-block;width:24px;opacity:.55;font-size:10px}.aside-bottom{margin-top:auto;font-size:12px;padding:24px 10px 0;color:var(--muted)}main{padding:30px 32px;min-width:0;max-width:1900px}.eyebrow{font-size:11px;letter-spacing:2px;color:var(--muted)}h1{font-size:29px;font-weight:600;margin:6px 0 4px}p{margin:7px 0}.sub{color:var(--muted);font-size:12px}.header{display:flex;justify-content:space-between;align-items:center;gap:20px}.tag{display:inline-block;border:1px solid #c7dbcf;background:#edf7f0;border-radius:20px;padding:4px 10px;font-size:11px;color:#32674b}.toolbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:23px 0 14px}.modes{display:flex;gap:3px;background:#e5ebe4;padding:3px;border-radius:9px}.modes button{border:0;background:transparent;padding:6px 12px}.modes button.active{background:#fff;box-shadow:0 1px 3px #0001}.filters{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.filters label{font-size:12px;color:var(--muted)}select,input{border:1px solid var(--line);border-radius:6px;background:#fff;padding:6px 9px;color:var(--ink)}input{max-width:190px}.table-wrap{background:#fff;border:1px solid var(--line);border-radius:10px;overflow:auto;max-height:61vh}table{border-collapse:separate;border-spacing:0;min-width:100%;font-variant-numeric:tabular-nums;font-size:12px}th,td{padding:10px 13px;border-bottom:1px solid #edf0ec;text-align:right;white-space:nowrap}thead th{position:sticky;top:0;z-index:3;background:#f1f5ef;color:var(--muted);font-weight:500;font-size:11px}th:first-child,td:first-child{position:sticky;left:0;text-align:left;min-width:255px;max-width:380px;background:#fff;z-index:2}thead th:first-child{z-index:4;background:#f1f5ef}tbody tr:hover td{background:#f7faf6}.metric{font-weight:500}.metric,.unit{white-space:normal;overflow-wrap:anywhere}.unit{color:var(--muted);font-weight:400;font-size:10px;display:block}.number{border:0;padding:0;background:none!important;border-radius:0;font:inherit;color:inherit}.number.has-notes{border-bottom:1px dotted #98b4a5}.gap{font-size:10px;color:var(--missing)}.zero_denominator,.zero_base,.zero_endpoint{color:var(--zero)}.negative_denominator,.negative_base,.negative_endpoint{color:var(--negative)}.group td{background:#f2f5f0!important;font-size:10px;color:var(--muted);font-weight:600;letter-spacing:1px}.group td:first-child{white-space:normal;overflow-wrap:anywhere}.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:11px;color:var(--muted);margin:9px 2px}.legend span:before{content:'●';margin-right:5px}.legend .zero{color:var(--zero)}.legend .negative{color:var(--negative)}.charts{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:24px 0}.chart{background:#fff;border:1px solid var(--line);border-radius:10px;padding:18px;min-width:0}.chart-export{float:right;font-size:12px;margin-bottom:8px}#annual-disclosures{margin:10px 2px}#annual-table{font-size:12px;max-height:25vh;overflow:auto}.chart h2{font-size:13px;font-weight:500;margin:0 0 5px}.chart svg{width:100%;height:auto;display:block}.chart-note{font-size:10px;color:var(--muted)}.chart-picker{display:flex;align-items:center;gap:10px;margin-top:24px}.chart-picker label{flex:0 0 auto;white-space:nowrap}.chart-picker select{max-width:100%;min-width:0;flex:1 1 0}footer{margin:20px 0;color:var(--muted);font-size:11px}dialog{border:1px solid var(--line);border-radius:12px;padding:24px;width:min(850px,92vw);max-height:85vh;box-shadow:0 20px 90px #0003}dialog::backdrop{background:#172f2855}dialog header{display:flex;justify-content:space-between;align-items:center;gap:10px}dialog h2{font-size:19px;margin:0}.detail-block{margin-top:17px;padding-top:12px;border-top:1px solid var(--line);overflow-wrap:anywhere}.detail-block h3{font-size:13px}.detail-block pre{white-space:pre-wrap;font-size:12px;background:#f6f8f4;padding:12px;border-radius:6px}a{color:var(--accent)}.empty{padding:25px;color:var(--muted)}.note-badge{font-size:10px;color:#937746;margin-left:6px}
+@media(max-width:850px){.shell{grid-template-columns:1fr}aside{height:auto;position:static;padding:18px}.company{margin-bottom:12px}.nav{display:flex;overflow:auto}.nav button{white-space:nowrap}.aside-bottom{display:none}main{padding:20px 14px}.charts{grid-template-columns:1fr}.header{align-items:flex-start}.filters{margin-left:0}th:first-child,td:first-child{min-width:200px;max-width:250px}.table-wrap{max-height:65vh}}@media print{aside,.toolbar,.chart-picker{display:none}.shell{display:block}main{padding:0}.table-wrap{max-height:none;overflow:visible}th:first-child,td:first-child{position:static}.charts{break-inside:avoid}body{background:#fff}}
+.number.value-zero{color:var(--zero)}.number.value-negative{color:var(--negative)}.chart circle.value-zero{fill:var(--zero)}.chart circle.value-negative{fill:var(--negative)}
+.number.limited{background:#fff2cc!important;box-shadow:0 0 0 3px #fff2cc}.limit-mark{color:#825900;font-weight:700}
+.adjustment-totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;background:#f6f8f4;padding:12px;border-radius:6px}.adjustment-totals dt{font-size:12px;color:var(--muted)}.adjustment-totals dd{margin:4px 0 0;font-weight:600;font-variant-numeric:tabular-nums}.adjustment-items{list-style:none;padding:0;margin:12px 0}.adjustment-items li{padding:10px 0;border-bottom:1px solid var(--line)}.adjustment-item-heading{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px}.adjustment-contribution{font-variant-numeric:tabular-nums}.adjustment-reason{font-size:12px;color:var(--muted);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.adjustment-full{font-size:12px}.adjustment-bridge .value-negative{color:var(--negative)}.adjustment-bridge .value-zero{color:var(--zero)}@media(max-width:600px){.adjustment-totals{grid-template-columns:1fr;gap:8px}.adjustment-totals>div{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.adjustment-totals dd{margin:0}}
+.calculation-inputs details{margin:8px 0 8px 12px;padding:8px;border-left:2px solid var(--line);overflow-wrap:anywhere}.calculation-inputs summary{cursor:pointer;font-size:12px}.calculation-inputs p{font-size:12px;white-space:pre-wrap}
+
+#mode{display:none}.modes:empty{display:none}.number{color:inherit}.negative{color:var(--negative)}.zero{color:var(--zero)}td.limited .number{background:#fff2cc!important;box-shadow:0 0 0 3px #fff2cc}.metric{display:block}.chart-title{font-size:13px;font-weight:500;margin-bottom:8px}.chart-notes{display:block;font-size:11px;color:var(--muted)}.chart svg{height:auto;width:100%}.period-filter{display:flex;align-items:center;gap:6px}.detail-evidence{margin-top:16px}.detail-evidence summary{cursor:pointer;color:var(--accent)}#body>button{display:block;max-width:100%;text-align:left;margin:8px 0;overflow-wrap:anywhere}#body pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f6f8f4;padding:12px;border-radius:6px;font-size:12px}#body p{overflow-wrap:anywhere}.table-wrap td{min-width:110px}.table-wrap td:first-child,.table-wrap th:first-child{min-width:255px;max-width:300px;white-space:normal}.chart-picker{flex-wrap:wrap}#trend{min-width:160px}#body .detail-evidence pre{max-height:55vh;overflow:auto}
+@media(max-width:600px){aside{padding:16px 14px}.company{font-size:21px;margin:0 0 12px}.brand{margin-left:0}.nav{gap:2px}.nav button{padding:8px}.header{flex-wrap:wrap;gap:8px}main{padding:18px 10px}.toolbar{margin:18px 0 12px}.filters{gap:8px;width:100%}.period-filter{flex-wrap:wrap}.table-wrap td:first-child,.table-wrap th:first-child{min-width:140px;max-width:140px;width:140px}.table-wrap td,.table-wrap th{padding:9px 10px}.charts{gap:12px}.chart{padding:12px}.modes{flex-wrap:wrap}dialog{padding:16px}.tag{font-size:10px}}
+.table-wrap{overflow-x:scroll;scrollbar-gutter:stable}
+.table-wrap::-webkit-scrollbar{width:14px;height:14px}
+.table-wrap::-webkit-scrollbar-track,.table-wrap::-webkit-scrollbar-corner{background:#e5ebe4}
+.table-wrap::-webkit-scrollbar-thumb{background:#829b8e;border:3px solid #e5ebe4;border-radius:8px}
+.table-wrap::-webkit-scrollbar-thumb:hover{background:#526f60}
+@supports not selector(::-webkit-scrollbar){.table-wrap{scrollbar-width:auto;scrollbar-color:#829b8e #e5ebe4}}
+.group-row th:first-child{position:sticky;top:auto;left:0;z-index:2;text-align:left;background:#f0f4ee}.group-row td{background:#f0f4ee}
+</style>
+<div class="shell"><aside><div class="brand">FINANCIAL DATA</div><div class="company" id="company">正在读取…</div><nav class="nav" id="nav" aria-label="财务页面"></nav><div class="aside-bottom">原披露与研究口径分列<br>点击数值查看依据及批注</div></aside>
+<main><header class="header"><div><div class="eyebrow" id="page-number"></div><h1 id="title">财务数据</h1><p class="sub" id="subtitle"></p></div><span id="review-status"></span></header>
+<div class="toolbar"><select id="mode" aria-label="时间视图"></select><div class="modes" id="modes" aria-label="时间视图"></div><div class="filters"><label>显示 <select id="count"><option value="12">最近12期</option><option value="20">最近20期</option><option value="0">全部期间</option></select></label><input id="search" type="search" placeholder="筛选科目" aria-label="筛选科目"><label class="period-filter">期间 <select id="start" aria-label="起始期间"></select> — <select id="end" aria-label="结束期间"></select></label></div></div>
+<div class="table-wrap" id="scroll" tabindex="0" role="region" aria-label="财务数据表，可横向滚动"><table id="table"></table></div><div class="legend"><span class="zero">零值／零基数</span><span class="negative">负值／负基数</span><span>—：查看具体缺因</span></div><p class="sub">†及黄色底纹表示缺失或限制。点击数值查看公式、来源及已作处理；已核部分不代表完整值或上下界。</p><footer id="footer"></footer>
+<div class="chart-picker"><label for="trend">趋势科目</label><select id="trend"></select></div><section class="charts" id="charts" aria-label="趋势图"></section></main></div>
+<dialog id="detail"><header><h2 id="detail-title">数据依据</h2><button id="close" aria-label="关闭依据">关闭</button></header><div id="body"></div></dialog>
+<script>
+'use strict';
+(async()=>{
+ const bytes=Uint8Array.from(atob('__PAYLOAD__'),c=>c.charCodeAt(0));
+ const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+ const data=JSON.parse(await new Response(stream).text());
+ const $=id=>document.getElementById(id), el=(tag,text)=>{let x=document.createElement(tag);if(text!==undefined)x.textContent=text;return x};
+ $('company').textContent=data.display_name||data.company;
+ const reviewed=Boolean(data.financial_review && typeof data.financial_review==='object');
+ $('review-status').className=reviewed?'tag':'';
+ $('review-status').textContent=reviewed?'已审核':'待审核草稿';
+ $('subtitle').textContent=`固定信息截止 ${data.cutoff} · ${data.request.first}—${data.request.last} · ${reviewed?'已审核当前结果':'计算草稿：尚未完成财务审核'}`;
+ $('footer').textContent=`结果公司 ${data.company} · 页面不执行财务计算`;
+ const names={};for(const rows of Object.values(data.pages))for(const row of rows)for(const refs of Object.values(row.values))for(const ref of Object.values(refs))names[ref]??=row.label;
+ for(const row of data.series)names[row.reference]??=row.metric;
+ const limitCache=new Map();
+ function limits(ref,seen=new Set()){if(limitCache.has(ref))return limitCache.get(ref);if(seen.has(ref)||!data.cells[ref])return [];seen.add(ref);const c=data.cells[ref],out=[];
+  if(c.detail)out.push(c.detail);if(c.qualification?.state!=='comparable'&&c.qualification?.basis)out.push(c.qualification.basis);
+  for(const n of c.notes||[]){const e=data.evidence[n];if(['reading_limitation','fact_gap'].includes(e?.kind))out.push(e.text||e.detail||e.basis||'')}
+  for(const op of c.calculation?.operands||[]){const id=typeof op==='string'?op:op.reference;if(id&&data.cells[id]?.has_limitations)out.push(...limits(id,seen))}
+  const unique=[...new Set(out)];limitCache.set(ref,unique);return unique;
+ }
+ function salientLimits(ref,seen=new Set()){
+  if(seen.has(ref)||!data.cells[ref])return [];seen.add(ref);const c=data.cells[ref];
+  const notes=(c.notes||[]).map(id=>data.evidence[id]).filter(n=>n?.applies_to_result).map(n=>n.text);
+  for(const op of c.calculation?.operands||[]){const child=typeof op==='string'?op:op.reference;if(child&&data.cells[child]?.has_limitations)notes.push(...salientLimits(child,seen))}
+  return new Set(notes)
+ }
+ let page=data.request.modules[0], chartRow;
+ function options(select,items){select.replaceChildren();for(const [v,t] of items){let o=el('option',t);o.value=v;select.append(o)}}
+ function currentPeriods(){return data.periods_by_mode?.[$('mode').value]||data.periods}
+ function setPeriods(){const ps=currentPeriods();options($('start'),ps.map(p=>[p.end,p.label]));options($('end'),ps.map(p=>[p.end,p.label]));$('end').selectedIndex=ps.length-1;const n=Number($('count').value);$('start').selectedIndex=n?Math.max(0,ps.length-n):0;}
+ function modes(){const available=new Set(data.pages[page].flatMap(r=>Object.keys(r.values)));const old=$('mode').value;const choices=[['period',data.request.frequency===2?'半年':'单季'],['ltm','LTM / 长期'],['point','时点'],['native','原披露期间'],...(data.pages[page].some(r=>r.values.yoy&&!r.values.period)?[['yoy','同比']]:[]),...(data.pages[page].some(r=>r.values.ltm_yoy&&!r.values.ltm)?[['ltm_yoy','LTM同比']]:[])].filter(([v])=>available.has(v));options($('mode'),choices);if(choices.some(([v])=>v===old))$('mode').value=old;setPeriods();modeButtons();}
+ function modeButtons(){$('modes').replaceChildren();for(const o of $('mode').options){const b=el('button',o.textContent);b.classList.toggle('active',o.value===$('mode').value);b.onclick=()=>{$('mode').value=o.value;setPeriods();modeButtons();draw(true)};$('modes').append(b)}}
+ modes();
+ for(const [i,name] of data.request.modules.entries()){let b=el('button');b.dataset.page=name;b.append(el('small',String(i+1).padStart(2,'0')),document.createTextNode(name));b.onclick=()=>{page=name;modes();draw(true)};$('nav').append(b)}
+ function viewRow(row,view){return {...row,...row.view_formats?.[view]}}
+ const expanded = new Set();
+ function disclosureText(row) {
+  const d=row.disclosure;
+  if(!d)return '';
+  const status=d.resumed_on?'，恢复于 '+d.resumed_on:'，截至 '+data.cutoff+' 未恢复';
+  return '最后披露 '+d.last_disclosed+'，自 '+d.stopped_from+' 停止'+status+
+   (d.replacement?'。替代指标 '+d.replacement:'')+'。'+d.basis+'（'+d.source_ids.join('、')+'）'
+ }
+ function shownRows(){const mode=$('mode').value,rows=data.pages[page].filter(r=>r.label.toLowerCase().includes($('search').value.toLowerCase())&&r.values[mode]);let out=[];for(const r of rows){out.push(viewRow(r,mode));const child=mode==='period'?'yoy':mode==='ltm'?'ltm_yoy':mode==='native'?'native_yoy':null;if(child&&r.values[child])out.push({...viewRow(r,child),label:r.label+(child==='ltm_yoy'?' · LTM 同比':' · 同比'),scale:'1',unit_label:'%',values:{[mode]:r.values[child]}})}return out}
+ function periods(){const ps=currentPeriods(),lo=$('start').selectedIndex,hi=$('end').selectedIndex;return ps.slice(Math.min(lo,hi),Math.max(lo,hi)+1)}
+ function format(c,row){if(c.value===null){if(c.reason==='negative_base')return '负基数';if(c.reason==='zero_base')return '零基数';if(c.reason==='non_numeric')return c.detail.replace(/^保留原表达：/,'');if(c.reason==='reported_range')return c.detail;const known=c.available?.metric&&data.cells[c.available.metric];if(known?.value!=null)return format(known,row);return '—'}let n=Number(c.value);let scale=c.unit==='ratio'?0.01:Number(row.scale||1);return (n/scale).toLocaleString('zh-CN',{maximumFractionDigits:2})+(c.unit==='ratio'?'%':'')}
+ const units={money:'百万元',ratio:'',shares:'股',days:'天',number:'',text:''};
+ let detailFormat={};const prefixes={1:'',1000:'千',10000:'万',1000000:'百万',100000000:'亿',1000000000:'十亿',1000000000000:'万亿'};
+ function multiplier(u,currency){if(u==='money'){const scales=detailFormat.money_scales||{};return Number(data.request.money_scale||scales[currency]||data.statement_units?.[currency]?.scale||1)}return u==='shares'?Number(detailFormat.share_scale||1):u==='number'?Number(detailFormat.number_scale||1):u==='ratio'?.01:1}
+ function unit(c){const s=multiplier(c.unit,c.currency),prefix=prefixes[s]??('×'+s+' ');return c.unit==='per_share'?(c.currency==='CNY'?'元':c.currency||'货币单位')+'/股':c.unit==='money'?prefix+(c.currency==='CNY'?'元人民币':c.currency||'货币单位待核'):c.unit==='shares'?prefix+'股':c.unit==='number'?prefix:units[c.unit]??c.unit}
+ function num(value,u,currency){if(value==null)return '待核';const scale=multiplier(u,currency);
+  return (Number(value)/scale).toLocaleString('zh-CN',{maximumFractionDigits:6})+(u==='ratio'?'%':'')}
+ function period(p={}){if(!p.start)return (p.instant||p.end||'时点待核').slice(0,10);
+  const span=p.start+' 至 '+p.end;
+  const actual=!p.window_years&&data.periods.find(q=>q.start===p.start&&q.end===p.end);
+  if(actual)return actual.label+'（'+(data.request.frequency===2?'半年':'单季')+'） · '+span;
+  return (p.window_years===1?'LTM · ':p.window_years?p.window_years+'年 · ':'')+span}
+ function human(s){return String(s||'').replace(/adjustment_[a-f0-9-]+[：:]\s*/g,'').replace(/^研究判断[：:]/,'').trim()}
+ function children(c){return (c.calculation?.operands||[]).map((v,i)=>{const id=typeof v==='string'?v:v.reference;
+  return {id,c:data.cells[id]||v,weight:c.calculation.weights?.[i]??1}})}
+ function titleOf(x){return names[x.id]||x.c.label||'直接输入'}
+ function equation(c,xs){const op=c.calculation?.operation;
+  const n=xs.map(x=>num(x.c.value,x.c.unit,x.c.currency)),amount=num(c.value,c.unit,c.currency);
+  if(!xs.length||xs.some(x=>x.c.value==null)||c.value==null)return '';
+  let expr;
+  if(op==='sum'||op==='weighted'){
+   // The subtotal sits directly after gross profit in a readable P&L equation.
+   const ordered=[...xs],pos=ordered.findIndex(x=>x.c.label==='Normalized营业费用');
+   if(pos>1)ordered.splice(1,0,ordered.splice(pos,1)[0]);
+   const terms=ordered.filter(x=>!(x.c.label==='本层尚未承接净影响'&&Number(x.c.value)===0));
+   expr=(terms.length?terms:ordered).map((x,i)=>{const w=Number(x.weight),v=num(x.c.value,x.c.unit,x.c.currency);
+    return (w<0?'− ':i?' + ':'')+(w<0&&i?'':'')+(Math.abs(w)===1?'':Math.abs(w)+' × ')+(Number(x.c.value)<0?'('+v+')':v)
+   }).join(' ').replace(/\s+/g,' ').trim();
+   if(op==='weighted')expr='('+expr+') ÷ '+c.calculation.divisor;
+  }else if(op==='ratio'||op==='per_share')expr=n.join(' ÷ ');
+  else if(op==='growth')expr=n[0]+' ÷ '+n[1]+' − 1';
+  else if(op==='cagr')expr='('+n[0]+' ÷ '+n[1]+') ^ (1 / '+c.calculation.years+') − 1';
+  else if(op==='research_profit')expr=n[0]+' × (1 − '+n[1]+')';
+  else if(op==='scale')expr=n[0]+(c.calculation.divisor?' ÷ '+c.calculation.divisor:' × '+c.calculation.factor);
+  else if(op==='reference')expr=n[0];else return '';
+  // Per-share operands with different dimensions must retain base units.
+  if(op==='per_share')expr=Number(xs[0].c.value).toLocaleString('zh-CN')+' '+(xs[0].c.currency==='CNY'?'元人民币':xs[0].c.currency)+' ÷ '+Number(xs[1].c.value).toLocaleString('zh-CN')+' 股';
+  return expr+' = '+amount}
+ const statusNames={negative_base:'负基数',zero_base:'零基数',scope_pending:'口径待核',incomparable:'已核实口径不可比',input_pending:'必要输入待核',formal_unmatched:'正式数据缺项',endpoint_invalid:'增长端点不满足条件',denominator_invalid:'分母不满足条件',share_basis_gap:'股份口径待核',non_numeric:'公司原文',reported_range:'公司披露范围',segment_layer_scope_pending:'分部利润层级待核'};
+ function causes(c,seen=new Set()){
+  if(!c||c.value!=null||seen.has(c))return [];seen.add(c);
+  if(c.reason==='input_pending'&&c.blocked?.length)return c.blocked.flatMap(r=>causes(data.cells[r],seen));
+  return c.detail?[human(c.detail)]:[]}
+ function disclosure(node,c,ref,depth=0){
+  const xs=children(c),eq=equation(c,xs),add=(tag,txt)=>node.append(el(tag,txt));
+  if(c.value==null)add('p',(statusNames[c.reason]||'当前结果待核')+' · '+human(c.detail||'请查看必要输入'));
+  if(!depth&&c.reason==='input_pending'&&c.blocked?.length)for(const why of new Set(causes(c)))add('p',why);
+  if(!depth&&c.value!=null)for(const msg of salientLimits(ref))if(msg!==c.detail)add('p',human(msg));
+  if(c.value!=null&&c.result_kind==='known_part')add('p','本结果按已核部分计算，所含项目及范围见直接输入。');
+  if(c.comparison_period)add('p','比较期　'+period(c.comparison_period));
+  for(const r of c.scope_evidence||[]){const evidence=el('button','查看范围核定依据　'+(data.cells[r].label||period(data.cells[r].period)));evidence.onclick=()=>detail(r,'范围核定依据');node.append(evidence)}
+  if(c.issuer_growth_reference){
+   const source=data.cells[c.issuer_growth_reference];
+   const btn=el('button','公司原披露同比　'+format(source,{}));
+   btn.onclick=()=>detail(c.issuer_growth_reference,'公司原披露同比');node.append(btn);
+  }
+  if(c.share_conversion){
+    const s=c.share_conversion,f=s.factor;
+    add('p','股份口径统一至 '+s.share_basis_date+'，按已核股份事件将原披露股数乘以 '+f.numerator+' / '+f.denominator+'。依据 '+s.note_id+'。');
+  }
+  if(c.qualification)add('p','比较或期间依据　'+human(c.qualification.basis));
+  for(const t of c.qualification?.limits||[])add('p',human(t));
+  if(c.value!=null && c.detail)add('p',human(c.detail));
+  if(eq){add('strong','计算');add('pre',eq+(c.unit==='money'?'\n运算单位　'+unit(c):''))}
+  const bridge=c.amount_bridge;
+  if(bridge){
+   const base=data.cells[bridge.reported],diff=bridge.difference;
+   if(base?.value!=null&&c.value!=null&&diff!=null)add('p','原披露至研究值　'+num(base.value,c.unit,c.currency)+(Number(diff)<0?' − ':' + ')+num(String(diff).replace(/^-/,'') ,c.unit,c.currency)+' = '+num(c.value,c.unit,c.currency)+' '+unit(c));
+   for(const [key,v] of Object.entries(bridge.approved_effect_amounts||{})){
+    const info=(c.notes||[]).map(id=>data.evidence[id]).find(n=>n?.effect_key===key&&n.record);
+    add('p',(info?.record?.item||'已批准事项')+'　'+(Number(v)>0?'+':'')+num(v,c.unit,c.currency)+' '+unit(c));
+    if(info?.record?.sources?.[0]){const src=info.record.sources[0];add('p',[src.quote,src.name,src.locator?.split('；RawID')[0]].filter(Boolean).join(' · '))}
+   }
+   if(bridge.state!=='complete')add('p',bridge.unexplained==null?'当前金额条件不足，无法完整核对原披露与研究值。':'尚未解释的差额　'+num(bridge.unexplained,c.unit,c.currency)+' '+unit(c));
+  }
+  const notes=(c.notes||[]).map(n=>data.evidence[n]).filter(Boolean);
+  for(const receipt of notes.filter(n=>n.kind==='normalize_read'&&n.target_record_id&&(c.reference||'').startsWith('normalized|'))){
+   for(const x of receipt.decisions){
+    const info=notes.find(n=>n.record?.id===x.id)?.record;
+    const treatment={applied:'已调整',partial:'仅调整已核部分',retained:'按原披露保留',unavailable:'调整金额未量化',omitted:'已由其他事项覆盖'}[x.treatment]||x.treatment;
+    add('p',(info?.item||'批准事项')+' · '+treatment+(x.applied_delta==null?'':'　'+num(x.applied_delta,c.unit,c.currency)+' '+unit(c)));
+   }
+  }
+  if(xs.length){
+   const box=el('div');box.className='calculation-inputs';node.append(box);
+   for(const x of xs){
+    const item=el('details');item.append(el('summary',titleOf(x)+' · '+period(x.c.period)+' · '+(x.c.value==null?(statusNames[x.c.reason]||'待核'):num(x.c.value,x.c.unit,x.c.currency)+' '+unit(x.c))));
+    item.addEventListener('toggle',()=>{if(!item.open||item.dataset.loaded)return;item.dataset.loaded='1';
+      if(x.id)disclosure(item,x.c,x.id,depth+1);
+      else {addInline(item,x.c)}
+    });box.append(item);
+   }
+  }
+  for(const id of c.debt_comparisons||[]){
+   const other=data.cells[id],btn=el('button',other.label+' · '+(other.value==null?'范围待核':num(other.value,other.unit,other.currency)+' '+unit(other)));
+   btn.onclick=()=>detail(id,other.label);node.append(btn);
+  }
+  if(c.available?.metric){
+   const known=data.cells[c.available.metric];
+   add('p','已核部分　'+num(known.value,known.unit,known.currency)+' '+unit(known));
+   if(c.available.detail)add('p',human(c.available.detail));
+   if(known.detail)add('p',human(known.detail));
+   const terms=children(known);
+   if(terms.length)add('p','本格采用　'+terms.map(x=>titleOf(x)+' · '+period(x.c.period)+' · '+num(x.c.value,x.c.unit,x.c.currency)).join('；'));
+   const button=el('button','展开已核部分计算');button.onclick=()=>detail(c.available.metric);node.append(button);
+  }
+  const texts=limits(ref).map(human).filter(Boolean);
+  if(texts.length){const more=el('details');more.append(el('summary','查看适用限制'));for(const text of new Set(texts))more.append(el('p',text));node.append(more)}
+  const ids=[...(c.sources||[]),...(c.notes||[])];
+  if(ids.length){const more=el('details');more.append(el('summary','原始来源、批准判断与完整回执'));more.addEventListener('toggle',()=>{if(!more.open||more.dataset.loaded)return;more.dataset.loaded='1';for(const id of ids)more.append(el('pre',JSON.stringify(data.evidence[id],null,2)))});node.append(more)}
+ }
+ let inlineSources;
+ function addInline(parent,c){
+  if(!inlineSources){inlineSources=new Map();for(const e of Object.values(data.evidence)){
+   if(e.record?.id)inlineSources.set(e.record.id,e.record);
+   else if(e.record_id)inlineSources.set(e.record_id,e);
+  }}
+  parent.append(el('p',c.basis||'正式来源直接输入'));
+  for(const id of c.source_ids||[]){const s=inlineSources.get(id);
+   parent.append(el('p',[s?.item||s?.label,s?.sources?.[0]?.quote,s?.sources?.[0]?.locator||s?.locator,id].filter(Boolean).join(' · ')))}
+ }
+ function detail(ref,label,row,end){if(row) detailFormat=row;const c=data.cells[ref];$('detail-title').textContent=label||names[ref]||c.label||'数值与依据';const body=$('body');body.replaceChildren();
+  body.append(el('p',period(c.period)+(c.value==null?'':' · '+num(c.value,c.unit,c.currency)+' '+unit(c))));
+  if(ref.startsWith('reported|')&&label?.includes('Normalized'))body.append(el('p','本期沿用原披露金额。'));
+  disclosure(body,c,ref);if(row&&end)nativeDetails(body,row,end);if(!$('detail').open)$('detail').showModal()}
+ function nativeDetails(body,row,end){
+  const entries=['native','native_yoy'].flatMap(mode=>Object.entries(row.values[mode]||{}).filter(([,ref])=>{
+   const p=data.cells[ref].period;return (p.end||p.instant||'').slice(0,10)===end;
+  }).map(([key,ref])=>({mode,key,ref})));
+  if(!entries.length)return;
+  const box=el('details');box.append(el('summary','该期末的原表列及累计金额'));
+  for(const {mode,key,ref} of entries){
+   const f=viewRow(row,mode),c=data.cells[ref],btn=el('button',(mode==='native_yoy'?'同比 · ':'')+period(c.period)+' · '+key.split('|').at(-1)+' · '+format(c,f)+' '+f.unit_label);
+   btn.onclick=()=>detail(ref,row.label,f);const line=el('p');line.append(btn);box.append(line);
+  }
+  body.append(box);
+ }
+ function draw(reset=false){for(let b of $('nav').children)b.classList.toggle('active',b.dataset.page===page);$('title').textContent=page;document.title=(data.display_name||data.company)+' · '+page;$('page-number').textContent=String(data.request.modules.indexOf(page)+1).padStart(2,'0')+' / '+String(data.request.modules.length).padStart(2,'0');const rows=shownRows(),ps=periods();$('table').replaceChildren();let head=el('tr');head.append(el('th','指标 / 单位'));for(let p of ps)head.append(el('th',p.label));const thead=el('thead');thead.append(head);$('table').append(thead);
+  let group=null;
+  const historical=rows.filter(row=>row.disclosure?.historical);
+  const visible=rows.filter(row=>!row.disclosure?.historical);
+  if(historical.length)visible.push(null,...historical);
+  const searching=!!$('search').value.trim();
+  const open=expanded.has(page)||searching;
+  for(let row of visible){
+   if(!row){
+    const tr=el('tr'),th=el('th'),space=el('td'),button=el('button','已停止披露（超过1年）'+(open?' ▾':' ▸'));
+    button.setAttribute('aria-expanded',String(open));
+    button.disabled=searching;
+    button.onclick=()=>{open?expanded.delete(page):expanded.add(page);draw()};
+    space.colSpan=Math.max(1,ps.length);tr.className='group-row';th.append(button);tr.append(th,space);$('table').append(tr);
+    if(!open)break;
+    group=null;continue;
+   }
+   if(row.group&&row.group!==group){const section=el('tr'),heading=el('th',row.group);heading.scope='row';section.className='group-row';section.append(heading);const fill=el('td');fill.colSpan=Math.max(1,ps.length);section.append(fill);$('table').append(section)}group=row.group;let tr=el('tr');const name=el('td');const label=el('span',row.label),unit=el('span',row.unit_label||'');label.className='metric';unit.className='unit';name.append(label,unit);
+   if(row.disclosure)name.append(el('small',disclosureText(row)));
+   if(!Object.keys(row.values[$('mode').value]).length&&row.values.native)name.append(el('small','见“原披露期间”'));
+   tr.append(name);for(let p of ps){let td=el('td'),ref=row.values[$('mode').value][p.end];if(!ref){const b=el('button','—');b.className='number';b.title='此列与本行没有对应的展示位置';b.onclick=()=>{$('detail-title').textContent=row.label;$('body').replaceChildren(el('p',p.label+' · 此列没有本行的结果引用。'));nativeDetails($('body'),row,p.end);$('detail').showModal()};td.append(b)}else{let c=data.cells[ref],b=el('button',format(c,row)+(c.has_limitations?' †':''));b.className='number';b.onclick=()=>detail(ref,row.label,row,p.end);td.append(b);td.classList.toggle('limited',!!c.has_limitations||(c.value===null&&!['negative_base','zero_base'].includes(c.reason)));const shown=c.value!==null?c:(data.cells[c.available?.metric]||c);td.classList.toggle('negative',shown.reason==='negative_base'||Number(shown.value)<0);td.classList.toggle('zero',shown.reason==='zero_base'||(shown.value!==null&&Number(shown.value)===0))}tr.append(td)}$('table').append(tr)}
+  const baseRows=data.pages[page].filter(r=>r.label.toLowerCase().includes($('search').value.toLowerCase())&&r.values[$('mode').value]);options($('trend'),baseRows.map((r,i)=>[String(i),r.label]));chartRow=baseRows[0];charts();if(reset)$('scroll').scrollLeft=$('scroll').scrollWidth;
+ }
+ function charts(){$('charts').replaceChildren();if(!chartRow)return;const labels={period:data.request.frequency===2?'半年':'单季',ltm:'LTM / 长期',yoy:'同比',ltm_yoy:'LTM同比',native:'实际期间',native_yoy:'实际期间同比'};for(const view of ($('mode').value==='native'?['native','native_yoy']:['period','ltm','yoy','ltm_yoy'])){if(!chartRow.values[view])continue;const panel=el('div');panel.className='chart';const save=el('button','保存图片');save.className='chart-export';const title=el('h2');title.className='chart-title';const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 1000 300');svg.setAttribute('role','img');svg.setAttribute('aria-label',chartRow.label+' · '+labels[view]);const note=el('small');note.className='chart-notes';panel.append(save,title,svg,note);$('charts').append(panel);const row=viewRow(chartRow,view);chart(panel,row,view,labels[view]);save.onclick=()=>exportChart(panel)}}
+ function chartTicks(ps,width){
+  if(!ps.length)return [];
+  const slots=Math.max(1,Math.floor(width/100));
+  const years=ps.map(p=>p.slot===1?p.fiscal_year:null);
+  let step=1;
+  while(years.filter(y=>y!=null&&y%step===0).length>slots){
+   const decade=10**Math.floor(Math.log10(step));
+   step=step<2*decade?2*decade:step<5*decade?5*decade:10*decade;
+  }
+  const ticks=[];
+  years.forEach((y,i)=>{if(y!=null&&y%step===0)ticks.push(i)});
+  return ticks.length?ticks:[ps.length-1];
+ }
+ function chart(panel,row,view,label){const svg=panel.querySelector('svg');const get=id=>panel.querySelector('.'+id);const ps=periods();const points=ps.map(p=>{const full=data.cells[row.values[view][p.end]];return full?.value!=null?full:data.cells[full?.available?.metric]});const vals=points.map(c=>c?.value!=null?Number(c.value)/(c.unit==='ratio'?.01:Number(row.scale||1)):null);const valid=vals.filter(x=>x!==null);get('chart-title').textContent=row.label+' · '+label+' · '+(row.unit_label||'');if(!valid.length){get('chart-notes').textContent='本视图暂无完整点值，缺因及已核部分见表格。';return;}
+  let lo=Math.min(0,...valid),hi=Math.max(0,...valid);if(lo===hi)hi=lo+1;const svgText=(x,y,text)=>{let e=document.createElementNS(svg.namespaceURI,'text');e.setAttribute('x',x);e.setAttribute('y',y);e.setAttribute('font-size','18');e.textContent=text;svg.append(e)};
+  for(let i=0;i<5;i++){let value=lo+(hi-lo)*i/4,y=255-i*55;svgText(3,y,value.toLocaleString('zh-CN',{maximumFractionDigits:1}));let grid=document.createElementNS(svg.namespaceURI,'line');grid.setAttribute('x1','110');grid.setAttribute('x2','955');grid.setAttribute('y1',y);grid.setAttribute('y2',y);grid.setAttribute('stroke','#e3e9ed');svg.append(grid)}
+  for(const i of chartTicks(ps,svg.getBoundingClientRect().width)){
+   const label=ps[i].date||ps[i].label;
+   svgText(Math.min(875,80+i*845/Math.max(1,ps.length-1)),285,label);
+  }
+  const partial=points.map(c=>c?.result_kind==='known_part');
+  for(const part of [false,true]){
+   let path='',join=false;
+   vals.forEach((v,i)=>{if(v===null||partial[i]!==part){join=false;return}
+    const x=110+i*845/Math.max(1,vals.length-1),y=255-(v-lo)*220/(hi-lo);
+    path+=(join?'L':'M')+x+','+y+' ';join=true});
+   if(!path)continue;
+   const line=document.createElementNS(svg.namespaceURI,'path');line.setAttribute('d',path);line.setAttribute('fill','none');line.setAttribute('stroke',part?'#855e23':'#126953');line.setAttribute('stroke-width','2');
+   svg.append(line);
+  }
+  vals.forEach((v,i)=>{if(v===null)return;let dot=document.createElementNS(svg.namespaceURI,'circle');dot.setAttribute('cx',110+i*845/Math.max(1,vals.length-1));dot.setAttribute('cy',255-(v-lo)*220/(hi-lo));dot.setAttribute('r','3');dot.setAttribute('fill',partial[i]?'#855e23':v<0?'#a3355a':'#126947');svg.append(dot)});
+  const limited=ps.filter(p=>data.cells[row.values[view][p.end]]?.has_limitations).map(p=>p.label);
+  const windows=[...new Set(ps.map(p=>data.cells[row.values[view][p.end]]?.period?.window_years).filter(Boolean))];
+  const reasons=[...new Set(ps.flatMap(p=>limits(row.values[view][p.end])).filter(t=>!/(正式Normalize包SHA|同实际槽另有自有判断候选|必要输入尚无完整点值)/.test(t)).map(t=>t.replace(/^adjustment_[^：]+：/,'')))];
+  const horizons=[...new Set(ps.map(p=>data.cells[row.values[view][p.end]]?.calculation?.years).filter(Boolean))];
+  get('chart-notes').textContent=disclosureText(row)+`${ps[0]?.label||''}—${ps.at(-1)?.label||''}；${horizons.length?'相隔 '+horizons.join('/')+' 年的LTM端点；':windows.length?'实际窗口 '+windows.join('/')+' 年；':''}${partial.some((p,i)=>p&&vals[i]!==null)?'棕色曲线表示按已核部分计算的结果。':''}图线在缺值处断开。${limited.length?'含限制 '+limited.length+' 期（'+limited[0]+'—'+limited.at(-1)+'），逐期见表格。':''}金额、口径及逐项依据可点击表格查阅。`+(reasons.length?' 具体限制：'+reasons.slice(0,4).join('；')+(reasons.length>4?'；其余逐项见数值说明。':''):'');
+
+ }
+ $('trend').onchange=()=>{chartRow=data.pages[page].filter(r=>r.label.toLowerCase().includes($('search').value.toLowerCase())&&r.values[$('mode').value])[Number($('trend').value)];charts()};$('count').onchange=()=>{setPeriods();draw(true)};
+ for(let id of ['search','start','end'])$(id).oninput=()=>draw(id!=='search');$('mode').onchange=()=>{setPeriods();modeButtons();draw(true)};$('close').onclick=()=>$('detail').close();
+ function exportChart(panel){let copy=panel.querySelector('svg').cloneNode(true);const text=panel.querySelector('.chart-title').textContent+'；'+panel.querySelector('.chart-notes').textContent;
+  const lines=text.match(/.{1,70}/gu)||[];copy.setAttribute('viewBox',`0 0 1000 ${310+lines.length*20}`);
+  copy.setAttribute('width','1000');copy.setAttribute('height',String(310+lines.length*20));
+  lines.forEach((line,i)=>{let note=document.createElementNS(copy.namespaceURI,'text');note.setAttribute('x','15');note.setAttribute('y',String(300+i*20));note.setAttribute('font-size','13');note.textContent=line;copy.append(note)});
+  let url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)],{type:'image/svg+xml'})),a=el('a');a.href=url;a.download='财务趋势.svg';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+
+ draw(true);
+})().catch(e=>{document.getElementById('title').textContent='结果加载失败';document.getElementById('subtitle').textContent=e.message});
+</script></html>

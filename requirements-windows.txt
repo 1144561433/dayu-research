@@ -1,0 +1,6 @@
+# Windows：通用 Python 处理与 Tesseract OCR 的依赖入口。
+-r requirements.txt
+# FFmpeg、Tesseract 及语言包须安装并加入 PATH；预览组件的系统依赖另按上游安装。
+# Whisper/Qwen 推理须另备已接入 ASRRuntime 的实现及其依赖。
+# 不包含 MLX、Apple Vision、iMessage 或 Seatbelt；使用 fcntl 的任务入口尚未移植。
+# 本清单不代表全项目 Windows 验收通过。

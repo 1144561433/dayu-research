@@ -1,0 +1,86 @@
+{
+  "schema_version": "0.1.0",
+  "kind": "reading_notes",
+  "subject": {
+    "id": "entity_00000000-0000-4000-8000-000000000002",
+    "name": "虚构示例公司"
+  },
+  "covered_sources": [
+    {
+      "source_id": "source_00000000-0000-4000-8000-000000000003",
+      "content_sha256": "7ff4802bd0c119e953905d5815871de154df46df44024b38717919ab28b58a96"
+    },
+    {
+      "source_id": "source_00000000-0000-4000-8000-000000000004",
+      "content_sha256": "728d65435a87014803716cf398eac4204d4f7185442c813292619e6cfc72eecd"
+    }
+  ],
+  "notes": [
+    {
+      "id": "example-unexplained",
+      "category": "其它未解释披露差异",
+      "record_ids": [
+        "data_00000000-0000-4000-8000-000000000008",
+        "data_00000000-0000-4000-8000-000000000009"
+      ],
+      "source_ids": [],
+      "summary": "虚构FY2023营业利润原列100、后报比较列101，差异尚未解释。按用户意见采用原列100，保留另一原值。",
+      "scope": "仅虚构公司FY2023合并营业利润，百万美元；不适用于其他期间。",
+      "basis": [
+        {
+          "kind": "review_conclusion",
+          "text": "两份来源各自取数已核实，未取得公司解释；用户选值不等于原因已解释。",
+          "reference": "虚构公司FY2023公告及FY2024公告，合并损益表营业利润行。"
+        },
+        {
+          "kind": "user_instruction",
+          "text": "FY2023营业利润采用当期公告的100，两个来源都保留。",
+          "reference": "示例用户；虚构审核意见，2026-10-28。"
+        }
+      ],
+      "selection": {
+        "preferred_record_ids": [
+          "data_00000000-0000-4000-8000-000000000008"
+        ],
+        "explanation": "用户明确指定本期间当期公告；仅选值，不改动其他来源。"
+      }
+    },
+    {
+      "id": "example-basis",
+      "category": "其他使用限制",
+      "record_ids": [
+        "data_00000000-0000-4000-8000-000000000009"
+      ],
+      "source_ids": [],
+      "summary": "虚构列报口径说明示例；本条仅示范未知信息的保存，不把它当作100与101差异的公司解释。",
+      "scope": "虚构FY2024公告中的FY2023比较列。",
+      "basis": [
+        {
+          "kind": "review_conclusion",
+          "text": "示例未核定变更生效期间或是否重列，按未知保存。",
+          "reference": "虚构示例说明，不是实际财报事实。"
+        }
+      ],
+      "basis_change": {
+        "before": "旧口径具体范围未知",
+        "after": "新口径具体范围未知",
+        "effective_period": null,
+        "historical_recast": "unknown",
+        "comparability": "尚不能据此拼接同口径序列或解释数值差异。"
+      }
+    }
+  ],
+  "source_availability": [
+    {
+      "source_id": "source_00000000-0000-4000-8000-000000000003",
+      "public_by": "2026-10-26",
+      "basis": [
+        {
+          "kind": "review_conclusion",
+          "text": "虚构示例：2026-10-26从公司官方公开链接取得此来源；准确发布日期未知。",
+          "reference": "虚构公司FY2023公告；https://example.com/reports/2023；示例取得日2026-10-26。"
+        }
+      ]
+    }
+  ]
+}

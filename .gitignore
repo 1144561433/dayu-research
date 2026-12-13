@@ -1,0 +1,65 @@
+# 默认忽略项目根目录中的其他内容；新增跟踪范围时显式放行。
+/*
+!/.gitignore
+!/CONTRIBUTING.md
+!/SECURITY.md
+!/.github/
+/.github/*
+!/.github/workflows/
+/.github/workflows/*
+!/.github/workflows/ci.yml
+!/AGENTS.md
+!/requirements.txt
+!/requirements-*.txt
+!/LICENSE
+!/NOTICE
+!/THIRD_PARTY_NOTICES.md
+!/licenses/
+!/README.md
+!/README.en.md
+!/handbook/
+!/schemas/
+!/config/
+!/src/
+!/docs/
+/docs/*
+
+# 第一版数据、审核包和展示产物备份。
+/v1_bak/
+
+# 本机配置；示例保留在 config/setting.sample.json。
+/config/setting.json
+/config/website.json
+/config/web_transcript.json
+/config/.web_transcript.json.*
+
+# 本机自选股、通知设置及各公司展示配置。
+/config/portfolio/
+/config/watchlist.json
+/config/schedule/news_notifications.json
+/config/finance_display/*.mapping.json
+/config/finance_display/*.normalization.json
+/config/.setting-*
+/config/.website.json.*
+/config/finance_display/.*.mapping.json.*
+/config/finance_display/.*.normalization.json.*
+/config/.watchlist.json.*
+/src/tasks/watchlist_news/sources.json
+/src/tasks/watchlist_news/.sources.json.*
+/config/schedule/.news_notifications.json.*
+
+# 系统、编辑器和运行时文件，即使位于已放行目录也忽略。
+/config/finance_display/.*.configs.lock
+.DS_Store
+._*
+__pycache__/
+.venv/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+node_modules/
+.env
+.env.*
+*.swp
+*.swo
+~$*

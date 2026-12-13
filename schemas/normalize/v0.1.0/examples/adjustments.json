@@ -1,0 +1,81 @@
+{
+  "schema_version": "0.1.0",
+  "kind": "normalize",
+  "subject": {
+    "id": "entity_00000000-0000-4000-8000-000000000001",
+    "name": "示例公司（全部内容虚构）"
+  },
+  "records": [
+    {
+      "id": "adjustment_00000000-0000-4000-8000-000000000101",
+      "item": "管理费用中的诉讼费",
+      "period": {"label": "2024FY", "start": "2024-01-01", "end": "2024-12-31", "basis": "cumulative"},
+      "adjust": true,
+      "target_record_id": "data_00000000-0000-4000-8000-000000000201",
+      "amount": {"value": "30", "unit": "亿元", "scale": "100000000", "currency": "CNY", "origin": "source"},
+      "direction": "subtract",
+      "sources": [{
+        "source_id": "source_00000000-0000-4000-8000-000000000301",
+        "name": "示例公司2025年报（虚构）",
+        "locator": "附注：2024年度管理费用",
+        "quote": "2024年度管理费用40亿元，其中诉讼费用30亿元。（虚构示例）"
+      }],
+      "note": "假设用户确认将其中30亿元诉讼费按一次性处理；目标管理费用按正数40亿元列示。",
+      "review_ref": "orch/workpapers/example/Normalize审核稿.md#n1"
+    },
+    {
+      "id": "adjustment_00000000-0000-4000-8000-000000000102",
+      "item": "其他收入整项",
+      "period": {"label": "2024FY", "start": "2024-01-01", "end": "2024-12-31", "basis": "cumulative"},
+      "adjust": true,
+      "target_record_id": "data_00000000-0000-4000-8000-000000000202",
+      "amount": {"value": "10", "unit": "亿元", "scale": "100000000", "currency": "CNY", "origin": "source"},
+      "direction": "subtract",
+      "sources": [{
+        "source_id": "source_00000000-0000-4000-8000-000000000301",
+        "name": "示例公司2025年报（虚构）",
+        "locator": "2024年度比较列：其他收入及说明",
+        "quote": "其他收入10亿元，全部为本年收到并确认的合同终止补偿。（虚构示例）"
+      }],
+      "note": "假设用户确认整项调整；未来默认结果为0，原披露仍为10亿元。",
+      "review_ref": "orch/workpapers/example/Normalize审核稿.md#n2"
+    },
+    {
+      "id": "adjustment_00000000-0000-4000-8000-000000000103",
+      "item": "AI预付款的当期现金影响",
+      "period": {"label": "2026Q2", "start": "2026-04-01", "end": "2026-06-30", "basis": "single_quarter"},
+      "adjust": true,
+      "target_record_id": "data_00000000-0000-4000-8000-000000000203",
+      "amount": {
+        "value": "514", "unit": "亿元", "scale": "100000000", "currency": "CNY", "origin": "derived",
+        "note": "根据同页FCF摘要推算：376 - (-138) = 514亿元；输入已舍入，影响为约数。输入原文及核对见本记录review_ref。"
+      },
+      "direction": "add",
+      "sources": [{
+        "source_id": "source_00000000-0000-4000-8000-000000000302",
+        "name": "示例公司2026Q2公告（虚构）",
+        "locator": "本季度现金流说明",
+        "quote": "本季经营现金流含AI预付款，自由现金流为负138亿元；剔除该项预付款后为376亿元。（虚构示例）"
+      }],
+      "note": "假设用户确认本期经营现金流加回约514亿元，保留推算性质；未来分摊由用户在Sheet中决定。",
+      "review_ref": "orch/workpapers/example/Normalize审核稿.md#n3"
+    },
+    {
+      "id": "adjustment_00000000-0000-4000-8000-000000000104",
+      "item": "正常运营维护费用",
+      "period": {"label": "2024FY", "start": "2024-01-01", "end": "2024-12-31", "basis": "cumulative"},
+      "adjust": false,
+      "target_record_id": "data_00000000-0000-4000-8000-000000000204",
+      "amount": null,
+      "direction": null,
+      "sources": [{
+        "source_id": "source_00000000-0000-4000-8000-000000000301",
+        "name": "示例公司2025年报（虚构）",
+        "locator": "2024年度运营费用说明",
+        "quote": "设备例行维护费用计入本年运营费用，未单独量化。（虚构示例）"
+      }],
+      "note": "假设用户确认属于正常经营费用，保留；金额未知不是零。",
+      "review_ref": "orch/workpapers/example/Normalize审核稿.md#n4"
+    }
+  ]
+}

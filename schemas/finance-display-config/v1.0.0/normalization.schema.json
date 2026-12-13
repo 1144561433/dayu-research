@@ -1,0 +1,618 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:investment-research:finance-display-config:1.0.0:normalization",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "kind": {
+      "const": "finance_display_normalization"
+    },
+    "company": {
+      "$ref": "urn:investment-research:finance-display-config:1.0.0:common#/$defs/company"
+    },
+    "publication": {
+      "$ref": "urn:investment-research:finance-display-config:1.0.0:common#/$defs/publication"
+    },
+    "formal_normalize": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "path": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          "required": [
+            "path",
+            "sha256"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "targets": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "\\S"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "mapping": {
+            "$ref": "urn:investment-research:finance-display-config:1.0.0:common#/$defs/mapping_ref"
+          },
+          "state": {
+            "enum": [
+              "ready",
+              "pending",
+              "coverage_gap"
+            ]
+          },
+          "coverage": {
+            "enum": [
+              "all_target_judgments",
+              "no_target_judgments",
+              "unchecked",
+              "not_published"
+            ],
+            "description": "no_target_judgments表示无直接适用判断，原值沿用Reported，不是覆盖缺口，也不要求额外保留判断。已存在的调整事项及其未决范围仍须明确列出。"
+          },
+          "layer": {
+            "enum": [
+              "revenue",
+              "cost",
+              "expense",
+              "gross_profit",
+              "operating_profit",
+              "pretax",
+              "tax",
+              "group_net_income",
+              "parent_net_income",
+              "cash_flow",
+              "balance",
+              "other"
+            ]
+          },
+          "scope": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "basis": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "judgments": {
+            "type": "array",
+            "items": {
+              "$ref": "urn:investment-research:finance-display-config:1.0.0:common#/$defs/judgment"
+            }
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            }
+          },
+          "note_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            }
+          }
+        },
+        "required": [
+          "mapping",
+          "state",
+          "coverage",
+          "layer",
+          "scope",
+          "basis",
+          "judgments"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "coverage": {
+                  "const": "no_target_judgments"
+                }
+              },
+              "required": [
+                "coverage"
+              ]
+            },
+            "then": {
+              "properties": {
+                "judgments": {
+                  "maxItems": 0
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "relationships": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "\\S"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "includes",
+              "alternative",
+              "same_effect",
+              "component_of",
+              "period_correspondence",
+              "already_excluded",
+              "retained"
+            ]
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "minItems": 2
+          },
+          "effect_key": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "state": {
+            "enum": [
+              "ready",
+              "pending"
+            ]
+          },
+          "scope": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "basis": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "application": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "parent_target": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "parent_judgment_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "minItems": 1,
+                "uniqueItems": true
+              },
+              "children": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "target_id": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    },
+                    "judgment_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "\\S"
+                      },
+                      "minItems": 1,
+                      "uniqueItems": true
+                    }
+                  },
+                  "required": [
+                    "target_id",
+                    "judgment_ids"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "parent_target",
+              "parent_judgment_ids",
+              "children"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "targets",
+          "state",
+          "scope",
+          "basis"
+        ]
+      }
+    },
+    "timezone": {
+      "type": "string",
+      "minLength": 1
+    },
+    "period_applications": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "\\S"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "enum": [
+              "ready",
+              "pending"
+            ]
+          },
+          "target": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "role": {
+            "enum": [
+              "component",
+              "layer_control",
+              "specific_effect"
+            ]
+          },
+          "source": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "const": "cumulative"
+                  },
+                  "whole": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "parts": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    },
+                    "minItems": 1,
+                    "uniqueItems": true
+                  }
+                },
+                "required": [
+                  "kind",
+                  "whole",
+                  "parts"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "const": "direct"
+                  },
+                  "target_id": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "target_id"
+                ]
+              }
+            ]
+          },
+          "matters": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "scope": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "basis": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "treatment": {
+                  "enum": [
+                    "apply_known",
+                    "retain",
+                    "already_carried"
+                  ]
+                },
+                "effect_key": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "attribution_gap": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "members": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "target_id": {
+                        "type": "string",
+                        "pattern": "\\S"
+                      },
+                      "judgment_ids": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "\\S"
+                        },
+                        "minItems": 1,
+                        "uniqueItems": true
+                      }
+                    },
+                    "required": [
+                      "target_id",
+                      "judgment_ids"
+                    ]
+                  },
+                  "minItems": 1,
+                  "uniqueItems": true
+                },
+                "includes": {
+                  "type": "array",
+                  "items": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "application_id": {
+                            "type": "string",
+                            "pattern": "\\S"
+                          },
+                          "matter_id": {
+                            "type": "string",
+                            "pattern": "\\S"
+                          }
+                        },
+                        "required": [
+                          "application_id",
+                          "matter_id"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "target_id": {
+                            "type": "string",
+                            "pattern": "\\S"
+                          },
+                          "judgment_ids": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "pattern": "\\S"
+                            },
+                            "minItems": 1,
+                            "uniqueItems": true
+                          }
+                        },
+                        "required": [
+                          "target_id",
+                          "judgment_ids"
+                        ]
+                      }
+                    ]
+                  },
+                  "minItems": 1,
+                  "uniqueItems": true
+                },
+                "includes_mode": {
+                  "enum": [
+                    "same_effect",
+                    "aggregate"
+                  ]
+                },
+                "includes_coverage": {
+                  "enum": [
+                    "complete",
+                    "partial"
+                  ]
+                },
+                "includes_disjoint": {
+                  "const": true
+                },
+                "includes_basis": {
+                  "type": "string",
+                  "pattern": "\\S"
+                }
+              },
+              "required": [
+                "id",
+                "scope",
+                "basis",
+                "treatment",
+                "members"
+              ]
+            },
+            "minItems": 0,
+            "uniqueItems": true
+          },
+          "scope": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "basis": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "period_basis": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "presentation_alignment": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "members": {
+                "type": "object",
+                "propertyNames": {
+                  "pattern": "\\S"
+                },
+                "minProperties": 3,
+                "additionalProperties": {
+                  "$ref": "urn:investment-research:finance-display-config:1.0.0:common#/$defs/mapping_ref"
+                }
+              },
+              "basis": {
+                "type": "string",
+                "pattern": "\\S"
+              }
+            },
+            "required": [
+              "members",
+              "basis"
+            ]
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "state",
+          "target",
+          "role",
+          "source",
+          "matters",
+          "scope",
+          "basis",
+          "period_basis"
+        ]
+      }
+    },
+    "cash_assessments": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "\\S"
+      },
+      "additionalProperties": {
+        "$ref": "urn:investment-research:finance-display-config:1.0.0:common#/$defs/cash_assessment"
+      }
+    },
+    "comparison_effects": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "period_fact_sha256",
+          "coverage",
+          "basis",
+          "judgments"
+        ],
+        "properties": {
+          "period_fact_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "coverage": {
+            "enum": [
+              "aligned",
+              "residual_unresolved",
+              "incomparable"
+            ]
+          },
+          "basis": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "judgments": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "judgments_by_end": {
+            "type": "object",
+            "minProperties": 2,
+            "maxProperties": 4,
+            "propertyNames": {
+              "format": "date"
+            },
+            "additionalProperties": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "fcf_comparisons": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "\\S"
+      },
+      "additionalProperties": {
+        "$ref": "urn:investment-research:finance-display-config:1.0.0:common#/$defs/fcf_comparison"
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "kind",
+    "company",
+    "publication",
+    "formal_normalize",
+    "targets",
+    "relationships",
+    "timezone"
+  ]
+}

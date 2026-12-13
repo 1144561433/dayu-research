@@ -1,0 +1,49 @@
+{
+  "schema_version": "0.2.0",
+  "subject": {
+    "id": "entity_00000000-0000-4000-8000-000000000001",
+    "name": "虚构示例公司",
+    "identifiers": [
+      {
+        "scheme": "ticker",
+        "value": "EXAMPLE"
+      }
+    ]
+  },
+  "source": {
+    "id": "source_00000000-0000-4000-8000-000000000002",
+    "title": "虚构后续披露比较数",
+    "source_type": "company_filing",
+    "publisher": {
+      "name": "虚构示例公司"
+    },
+    "published_at": "2026-02-20",
+    "url": "https://example.invalid/filing-2025"
+  },
+  "records": [
+    {
+      "id": "data_00000000-0000-4000-8000-000000000007",
+      "origin": "source",
+      "label": "新口径分部收入",
+      "value": {
+        "kind": "decimal",
+        "raw": "450",
+        "decimal": "450"
+      },
+      "context": {
+        "period": {
+          "label": "FY2024",
+          "start": "2024-01-01",
+          "end": "2024-12-31"
+        },
+        "unit": "USD",
+        "scale": null,
+        "currency": null,
+        "unknowns": [],
+        "source_notes": [
+          "虚构新口径：剔除业务 B；FY2024 比较数重新列示"
+        ]
+      }
+    }
+  ]
+}

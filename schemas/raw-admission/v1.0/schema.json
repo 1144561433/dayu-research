@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:investment-research:raw-admission:1.0",
+  "title": "Raw 分类与入库资格清单",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "subject_id",
+    "review_ref",
+    "records",
+    "source_roles"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "kind": {
+      "const": "raw_admission"
+    },
+    "subject_id": {
+      "type": "string",
+      "pattern": "^entity_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "review_ref": {
+      "$ref": "#/$defs/text"
+    },
+    "records": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/entry"
+      }
+    },
+    "source_roles": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^source_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "role",
+          "basis",
+          "source_sha256"
+        ],
+        "properties": {
+          "role": {
+            "enum": [
+              "reported",
+              "excluded"
+            ]
+          },
+          "basis": {
+            "$ref": "#/$defs/text"
+          },
+          "source_sha256": {
+            "$ref": "#/$defs/digest"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "text": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "category",
+        "disposition",
+        "record_sha256",
+        "approval_ref",
+        "limitations"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^data_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "category": {
+          "enum": [
+            "uncontested",
+            "use_limited",
+            "pending"
+          ]
+        },
+        "disposition": {
+          "enum": [
+            "save",
+            "hold",
+            "exclude"
+          ]
+        },
+        "record_sha256": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/digest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "approval_ref": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/text"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "limitations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/limitation"
+          }
+        }
+      }
+    },
+    "limitation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "note_id",
+        "note_sha256"
+      ],
+      "properties": {
+        "note_id": {
+          "$ref": "#/$defs/text"
+        },
+        "note_sha256": {
+          "$ref": "#/$defs/digest"
+        }
+      }
+    }
+  }
+}

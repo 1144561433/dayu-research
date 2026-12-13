@@ -1,0 +1,316 @@
+"""Build a reviewable local library from selected transcripts, then apply that exact preview."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+from pathlib import Path
+import re
+import shutil
+import tempfile
+
+from bs4 import BeautifulSoup
+from jsonschema import ValidationError
+
+from schemas.file_transactions import locked, write_bytes
+from src.research_tools.media import probe
+from . import site
+
+ROOT = site.ROOT
+CONFIG = site.LOCAL_CONFIG
+OUT = site.LIBRARY
+WORK = ROOT / "orch/workpapers/web-transcript"
+
+
+def _digest(path):
+    if not path.exists():
+        return None
+    with path.open("rb") as handle:
+        return hashlib.file_digest(handle, "sha256").hexdigest()
+
+
+def _target(name):
+    """Site names are literal relative file paths. Never follow a link into other content."""
+    path = OUT / name
+    if (not name or ":" in name or Path(name).is_absolute() or path.resolve() != path
+            or not path.is_relative_to(OUT) or path == OUT or path.is_symlink()
+            or any(c in name for c in "\\?#%")):
+        raise ValueError(f"非站内文件名：{name}")
+    return path
+
+
+def _current():
+    if CONFIG.exists():
+        cfg = site.load_config(CONFIG)
+        if cfg["site"]["outDir"] != OUT.relative_to(ROOT).as_posix():
+            raise ValueError("本机配置指向其他站点")
+        return cfg
+    if OUT.exists() and any(OUT.iterdir()):
+        raise ValueError("站点已存在但缺少配置，请先核实原清单")
+    return {"schema_version": "1.0.0", "reports": [], "site": {
+        "title": "活动双语报告库", "outDir": OUT.relative_to(ROOT).as_posix(),
+    }}
+
+
+def _identity(data):
+    return data.get("localId", "").rstrip("。").strip()
+
+
+def _match(reports, previous, path, data):
+    key = _identity(data)
+    if not key or not data.get("sourceUrl") or not data.get("material"):
+        raise ValueError("须填写稳定的本地文档标识、资料和公开来源")
+    matches = [r for r in reports if r.get("sourceMd") == path or _identity(previous[r["id"]]) == key]
+    if len(matches) > 1:
+        raise ValueError("同一稿件匹配多篇，须核实原文档标识和路径")
+    if matches:
+        rep = matches[0]
+        old = previous[rep["id"]]
+        if _identity(old) != key or old["date"] != data["date"]:
+            raise ValueError("稿件路径、标识或活动日期与旧篇冲突")
+        if rep.get("sourceMd"):
+            if Path(rep["sourceMd"]).parts[:2] != Path(path).parts[:2]:
+                raise ValueError("相同文档标识指向不同公司目录")
+        elif old.get("sourceUrl") != data["sourceUrl"]:
+            raise ValueError("无原稿路径的旧篇与新稿来源不一致")
+        if old.get("audioFile") and not data.get("audioHash"):
+            raise ValueError("旧篇有录音，请核实稿件音频行")
+        # Preserve stable locations, not stale descriptions or overrides.
+        return {k: rep[k] for k in ("id", "html", "data", "assetDir") if k in rep}
+    if any(d["title"] == data["title"] and d["date"] == data["date"] for d in previous.values()):
+        raise ValueError("同日同标题的旧篇标识不同，请先核实身份")
+    rid = "report-" + hashlib.sha256(key.encode()).hexdigest()[:20]
+    if rid in previous:
+        raise ValueError("新 ID 与已有条目冲突")
+    return {"id": rid, "html": f"{rid}.html", "data": f"assets/{rid}/data.json"}
+
+
+def _recording(src, link, data, rep):
+    audio = (src.parent / link).resolve(strict=True)
+    if not audio.is_relative_to(ROOT / "1财报" / src.relative_to(ROOT).parts[1]):
+        raise ValueError("音频须位于同一公司目录")
+    rep["audio"] = audio.relative_to(ROOT).as_posix()
+    data["audioFile"] = site.audio_target(rep).as_posix()
+    media = probe(audio, expected_sha256=data["audioHash"])["media"]
+    fmt = media["format"]
+    ext = audio.suffix.lower()[1:]
+    if ext not in fmt["format_name"].split(",") or not any(s["codec_type"] == "audio" for s in media["streams"]):
+        raise ValueError(f"音频容器与扩展名不符：{audio.name}")
+    if not fmt.get("duration"):
+        raise ValueError("无法核实音频播放时长")
+    duration = float(fmt["duration"])
+    for i, seg in enumerate(data["segments"], 1):
+        if seg["startSec"] >= duration or site.seconds(seg["end"]) > math.ceil(duration):
+            raise ValueError(f"第 {i} 段超出录音时长 {duration} 秒")
+
+
+def _read_source(src, reports, previous, inputs):
+    src = (ROOT / src).resolve(strict=True)
+    if (not src.is_relative_to(ROOT / "1财报") or len(src.relative_to(ROOT).parts) < 3
+            or src.suffix.lower() != ".md"):
+        raise ValueError("请选择 1财报/<公司>/ 下的对照稿 .md")
+    path = src.relative_to(ROOT).as_posix()
+    raw = src.read_bytes()
+    inputs[path] = hashlib.sha256(raw).hexdigest()
+    data, link = site.parse_markdown(raw.decode("utf-8-sig").replace("\r\n", "\n"))
+    site.validate_data(data)
+    if re.search(r"(?<![\w/])(?:records|orch|1财报|/Users|/home)/", json.dumps(data, ensure_ascii=False)):
+        raise ValueError("稿面含内部路径，请改用可读的依据名称")
+    rep = _match(reports, previous, path, data)
+    rep["sourceMd"] = path
+    if link:
+        _recording(src, link, data, rep)
+        inputs[rep["audio"]] = data["audioHash"]
+    return rep, data
+
+
+def _json(value):
+    return (json.dumps(value, ensure_ascii=False, indent=2) + "\n").encode()
+
+
+def _snapshot(cfg):
+    before = {"index.html": _digest(_target("index.html"))}
+    previous = {}
+    owners = {}
+    for rep in cfg["reports"]:
+        data = json.loads(_target(rep["data"]).read_bytes())
+        site.validate_data(data)
+        page = BeautifulSoup(_target(rep["html"]).read_bytes(), "html.parser", from_encoding="utf-8")
+        payload = page.select_one("#payload")
+        embedded = json.loads(payload.string) if payload else {}
+        if any(embedded.get(k) != data.get(k) for k in ("segments", "audioFile", "audioHash", "date", "title", "notes")):
+            raise ValueError("旧页和数据不一致，请先核对未完成写入 " + rep["id"])
+        previous[rep["id"]] = data
+        names = [rep["html"], rep["data"]]
+        if Path(rep["html"]).parent != Path("."):
+            raise ValueError("报告页应与首页同级")
+        if data.get("audioFile"):
+            names.append(data["audioFile"])
+        for name in names:
+            if name.casefold() in owners:
+                raise ValueError("旧资源路径冲突 " + name)
+            owners[name.casefold()] = rep["id"]
+            before[name] = _digest(_target(name))
+            if not before[name]:
+                raise ValueError("缺少旧资源 " + name)
+        if data.get("audioFile") and before[data["audioFile"]] != data["audioHash"].lower():
+            raise ValueError("旧篇录音与摘要不符 " + rep["id"])
+    if previous:
+        home = BeautifulSoup(_target("index.html").read_text(encoding="utf-8"), "html.parser")
+        if sorted(a.get("href", "") for a in home.select("a.item")) != sorted(r["html"] for r in cfg["reports"]):
+            raise ValueError("首页与配置不一致，请先核对未完成写入")
+    return previous, before, owners
+
+
+def build(sources):
+    """Fix the comparison baseline before preparing the candidate. No lock during review."""
+    with locked(CONFIG):
+        cfg = _current()
+        config_hash = _digest(CONFIG)
+        previous, before, owners = _snapshot(cfg)
+
+    inputs, selected = {}, set()
+    reports = {r["id"]: r for r in cfg["reports"]}
+    for source in sources:
+        try:
+            rep, data = _read_source(source, reports.values(), previous, inputs)
+        except ValidationError as exc:
+            raise ValueError(f"{source} {exc.json_path}：{exc.message}") from exc
+        except (ValueError, OSError, RuntimeError) as exc:
+            raise ValueError(f"{source}：{exc}") from exc
+        rid = rep["id"]
+        if rid in selected:
+            raise ValueError("重复的文档标识 " + _identity(data))
+        reports[rid] = rep
+        selected.add(rid)
+        previous[rid] = data
+    cfg["reports"] = list(reports.values())
+    site.validate_config(cfg, CONFIG)
+    return _preview(cfg, previous, selected, before, owners, inputs, config_hash)
+
+
+def _preview(cfg, data_by_id, selected, before, owners, inputs, config_hash):
+    WORK.mkdir(parents=True, exist_ok=True)
+    folder = Path(tempfile.mkdtemp(dir=WORK))
+    preview = folder / "site"
+    preview.mkdir()
+    settings = {**site.SITE_DEFAULTS, **cfg["site"]}
+    entries, resources, pages = [], [], []
+
+    def stage(name, content, owner):
+        target = _target(name)
+        if name not in before:
+            if target.exists() or name.casefold() in owners:
+                raise ValueError("拒绝覆盖未登记资源 " + name)
+            before[name] = None
+        elif name != "index.html" and owners[name.casefold()] != owner:
+            raise ValueError("资源属于其他篇目 " + name)
+        path = preview / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if isinstance(content, Path):
+            shutil.copyfile(content, path)
+        else:
+            path.write_bytes(content)
+
+    for rep in cfg["reports"]:
+        rid = rep["id"]
+        data = data_by_id[rid]
+        if rid in selected:
+            if data.get("audioFile"):
+                stage(data["audioFile"], ROOT / rep["audio"], rid)
+                resources.append(data["audioFile"])
+            stage(rep["data"], _json(data), rid)
+            resources.append(rep["data"])
+            page = site.report_page(settings, data)
+            stage(rep["html"], page.encode(), rid)
+            pages.append(rep["html"])
+            embedded = BeautifulSoup(page, "html.parser").select_one("#payload")
+            if not embedded or json.loads(embedded.string) != data:
+                raise ValueError(f"{rid}：网页与稿件数据不一致")
+        else:
+            for name in [rep["html"], rep["data"], data.get("audioFile")]:
+                if name:
+                    stage(name, _target(name), rid)
+                    if _digest(preview / name) != before[name]:
+                        raise ValueError("旧资源在预览期间改变 " + name)
+        merged = site.page_data(preview, rep, json.loads((preview / rep["data"]).read_bytes()))
+        entries.append((merged, rep["html"]))
+
+    home = site.home_page(settings, entries)
+    stage("index.html", home.encode(), None)
+    (folder / "config.json").write_bytes(_json(cfg))
+    plan = {"inputs": inputs, "before": before, "configBefore": config_hash,
+            "configAfter": _digest(folder / "config.json"),
+            "targets": {name: _digest(preview / name) for name in resources + pages + ["index.html"]}}
+    encoded = _json(plan)
+    path = folder / (hashlib.sha256(encoded).hexdigest() + ".json")
+    path.write_bytes(encoded)
+    return path
+
+
+def apply(plan_path):
+    """Preflight every file under the shared lock. Same plan can resume after any write."""
+    path = (ROOT / plan_path).resolve(strict=True)
+    if path.parent.parent != WORK:
+        raise ValueError("请选择 build 返回的预览清单")
+    encoded = path.read_bytes()
+    if hashlib.sha256(encoded).hexdigest() != path.stem:
+        raise ValueError("预览清单已改变")
+    plan = json.loads(encoded)
+    preview = path.parent / "site"
+    with locked(CONFIG):
+        for name, expected in plan["inputs"].items():
+            src = (ROOT / name).resolve()
+            if not src.is_relative_to(ROOT / "1财报") or _digest(src) != expected:
+                raise ValueError("稿件或录音已变化 " + name)
+        targets = plan["targets"]
+        pending = set()
+        for name, before in plan["before"].items():
+            target = _target(name)
+            after = targets.get(name, before)
+            current = _digest(target)
+            if current not in (before, after):
+                raise ValueError("正式站有并发变化，请重新构建 " + name)
+            if name in targets and _digest(preview / name) != after:
+                raise ValueError("预览内容已改变 " + name)
+            if current != after:
+                pending.add(name)
+        config = path.parent / "config.json"
+        if _digest(config) != plan["configAfter"]:
+            raise ValueError("预览配置已改变")
+        current = _digest(CONFIG)
+        if current not in (plan["configBefore"], plan["configAfter"]):
+            raise ValueError("正式配置有并发变化，请重新构建")
+        writes = [(_target(n), preview / n, h) for n, h in targets.items() if n in pending]
+        if current != plan["configAfter"]:
+            writes.append((CONFIG, config, plan["configAfter"]))
+        writes.sort(key=lambda entry: entry[0] == OUT / "index.html")
+        for target, candidate, expected in writes:
+            content = candidate.read_bytes()
+            if hashlib.sha256(content).hexdigest() != expected:
+                raise ValueError("预览文件发生变化 " + candidate.name)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            write_bytes(target, content)
+    print(f"写入并读回 {len(writes)} 个文件。首页 {OUT / 'index.html'}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    actions = parser.add_subparsers(dest="action", required=True)
+    actions.add_parser("build").add_argument("--source", type=Path, nargs="+", required=True)
+    actions.add_parser("apply").add_argument("plan", type=Path)
+    args = parser.parse_args()
+    try:
+        if args.action == "build":
+            plan = build(args.source)
+            print("预览", plan.parent / "site/index.html")
+            print("清单", plan.relative_to(ROOT))
+        else:
+            apply(args.plan)
+    except (ValueError, OSError, RuntimeError, ValidationError) as exc:
+        parser.error(str(exc))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,37 @@
+{
+  "audit_path": "workpapers/audit.md",
+  "_event_template": {
+    "company_id": "",
+    "event_id": "",
+    "major": null,
+    "title": "",
+    "fact": "",
+    "investment_readthrough": "",
+    "next_check": "",
+    "event_date": "",
+    "published_at": null,
+    "date_precision": "",
+    "date_basis": "",
+    "verification": "",
+    "dedup_note": "",
+    "sources": [
+      {
+        "capture_id": "",
+        "provider": "",
+        "title": "",
+        "source_type": "",
+        "published_raw": "",
+        "body_lines": [],
+        "quote_raw": "",
+        "locator": "",
+        "date_evidence": {
+          "path": "",
+          "quote_raw": ""
+        }
+      }
+    ]
+  },
+  "companies": {},
+  "events": [],
+  "exclusions": []
+}

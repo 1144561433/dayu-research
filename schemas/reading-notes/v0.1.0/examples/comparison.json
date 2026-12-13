@@ -1,0 +1,49 @@
+{
+  "schema_version": "0.2.0",
+  "subject": {
+    "id": "entity_00000000-0000-4000-8000-000000000002",
+    "name": "虚构示例公司"
+  },
+  "source": {
+    "id": "source_00000000-0000-4000-8000-000000000004",
+    "title": "虚构公司FY2024公告中的FY2023比较数",
+    "source_type": "earnings_release",
+    "publisher": {
+      "name": "虚构示例公司"
+    },
+    "published_at": "2025-02-01",
+    "url": "https://example.com/reports/2024",
+    "note": "虚构示例；官方资料可得性仅作字段展示。"
+  },
+  "records": [
+    {
+      "id": "data_00000000-0000-4000-8000-000000000009",
+      "origin": "source",
+      "label": "Operating income",
+      "value": {
+        "kind": "decimal",
+        "raw": "101",
+        "decimal": "101"
+      },
+      "context": {
+        "period": {
+          "start": "2023-01-01",
+          "end": "2023-12-31",
+          "label": "FY2023"
+        },
+        "unit": "USD",
+        "scale": "millions",
+        "currency": "USD",
+        "dimensions": [
+          {
+            "name": "报表范围",
+            "value": "consolidated"
+          }
+        ],
+        "source_notes": [
+          "In millions of U.S. dollars."
+        ]
+      }
+    }
+  ]
+}

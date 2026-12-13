@@ -1,0 +1,42 @@
+{
+  "schema_version": "1.0.0",
+  "site": {
+    "title": "电话会中英对照 · 虚构示例",
+    "ticker": "dayu-research · Offline demo",
+    "subtitle": "选择一篇报告，按发言人浏览、搜索或切换中英文。",
+    "outDir": "orch/web/transcript-demo",
+    "sortNote": "按会议日期倒序",
+    "footer": "公司、发言和时间戳均为虚构示例，仅供演示。",
+    "facts": [
+      {"k": "报告", "v": "{count} 篇"},
+      {"k": "格式", "v": "中英对照"},
+      {"k": "音频", "v": "无录音"}
+    ]
+  },
+  "reports": [
+    {
+      "id": "example-orchard",
+      "html": "example-orchard.html",
+      "data": "assets/example-orchard/data.json",
+      "sourceMd": "src/web_transcript/examples/example-orchard.md",
+      "meta": {"sourceLabel": "虚构示例 · 果园甲"},
+      "ui": {
+        "ticker": "Example Orchard",
+        "cardDescription": "果园如何安排采收和冷库周转？",
+        "footnote": "虚构示例 · 时间戳仅用于段落定位。"
+      }
+    },
+    {
+      "id": "example-harbor",
+      "html": "example-harbor.html",
+      "data": "assets/example-harbor/data.json",
+      "sourceMd": "src/web_transcript/examples/example-harbor.md",
+      "meta": {"sourceLabel": "虚构示例 · 码头乙"},
+      "ui": {
+        "ticker": "Example Harbor",
+        "cardDescription": "预约提货如何改变车辆排队时间？",
+        "footnote": "虚构示例 · 时间戳仅用于段落定位。"
+      }
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:investment-research:normalize-admission:1.0",
+  "title": "Normalize 审核分类与入库资格清单",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "kind", "subject_id", "timezone", "review_ref", "records"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "kind": {"const": "normalize_admission"},
+    "subject_id": {"type": "string", "pattern": "^entity_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"},
+    "timezone": {"$ref": "#/$defs/text"},
+    "review_ref": {"$ref": "#/$defs/text"},
+    "records": {"type": "array", "items": {"$ref": "#/$defs/entry"}}
+  },
+  "$defs": {
+    "text": {"type": "string", "pattern": "\\S"},
+    "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "maybe_digest": {"anyOf": [{"$ref": "#/$defs/digest"}, {"type": "null"}]},
+    "entry": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "category", "record_sha256", "raw_dependencies", "approval_ref"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^adjustment_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"},
+        "category": {"enum": ["adjust_complete", "retain_complete", "adjust_gap", "retain_gap", "unformed", "pending_choice"]},
+        "record_sha256": {"$ref": "#/$defs/maybe_digest"},
+        "approval_ref": {"anyOf": [{"$ref": "#/$defs/text"}, {"type": "null"}]},
+        "raw_dependencies": {"type": "array", "items": {"$ref": "#/$defs/dependency"}}
+      }
+    },
+    "dependency": {
+      "type": "object", "additionalProperties": false,
+      "required": ["record_id", "record_sha256", "status"],
+      "properties": {
+        "record_id": {"type": "string", "pattern": "^data_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"},
+        "record_sha256": {"$ref": "#/$defs/maybe_digest"},
+        "status": {"enum": ["confirmed", "pending"]}
+      }
+    }
+  }
+}

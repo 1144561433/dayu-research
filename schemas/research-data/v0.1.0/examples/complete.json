@@ -1,0 +1,1027 @@
+{
+  "schema_version": "0.1.0",
+  "path_base": "project_root",
+  "bundle_id": "fictional-demo",
+  "description": "全部公司、数值、来源、裁决、日期和操作均为虚构示例；没有真实财报或真实 OCR 运行。",
+  "records": [
+    {
+      "id": "source:old",
+      "version": 1,
+      "kind": "source",
+      "recorded_at": "2026-10-23T00:00:00Z",
+      "recorded_by": {
+        "name": "虚构示例录入者"
+      },
+      "payload": {
+        "title": "source:old（纯虚构）",
+        "source_type": "fictional_issuer_disclosure",
+        "publisher": {
+          "name": "虚构示例公司"
+        },
+        "published_at": "2026-02-01",
+        "obtained_at": "2026-10-23T00:00:00Z",
+        "inline_text": "虚构 FY2025 披露；金额单位：百万元（示例币种）。净利润 100；调整项 10；收入增长率 12.0%；Segment A 收入 200。旧分部含甲、乙业务。"
+      }
+    },
+    {
+      "id": "source:new",
+      "version": 1,
+      "kind": "source",
+      "recorded_at": "2026-10-23T00:00:00Z",
+      "recorded_by": {
+        "name": "虚构示例录入者"
+      },
+      "payload": {
+        "title": "source:new（纯虚构）",
+        "source_type": "fictional_issuer_disclosure",
+        "publisher": {
+          "name": "虚构示例公司"
+        },
+        "published_at": "2026-08-01",
+        "obtained_at": "2026-10-23T00:00:00Z",
+        "inline_text": "虚构后续披露；金额单位：百万元（示例币种）。FY2025 Segment A 收入比较数为 180。新分部只含甲业务，乙业务改列 Segment B。"
+      }
+    },
+    {
+      "id": "source:user-value",
+      "version": 1,
+      "kind": "source",
+      "recorded_at": "2026-10-23T00:00:00Z",
+      "recorded_by": {
+        "name": "虚构示例录入者"
+      },
+      "payload": {
+        "title": "source:user-value（纯虚构）",
+        "source_type": "user_input",
+        "publisher": {
+          "name": "虚构用户"
+        },
+        "published_at": "2026-10-23",
+        "obtained_at": "2026-10-23T00:00:00Z",
+        "inline_text": "虚构用户输入：虚构示例公司 FY2025 normalized NI 为 92 百万元示例币种；未提供调整依据。"
+      }
+    },
+    {
+      "id": "source:third-party",
+      "version": 1,
+      "kind": "source",
+      "recorded_at": "2026-10-23T00:00:00Z",
+      "recorded_by": {
+        "name": "虚构示例录入者"
+      },
+      "payload": {
+        "title": "source:third-party（纯虚构）",
+        "source_type": "third_party_research",
+        "publisher": {
+          "name": "虚构调研方"
+        },
+        "published_at": "2026-03-01",
+        "obtained_at": "2026-10-23T00:00:00Z",
+        "inline_text": "虚构渠道调研：虚构示例公司 FY2025 样本区域销量约 1,200–1,400 件，不代表全市场。"
+      }
+    },
+    {
+      "id": "source:misc",
+      "version": 1,
+      "kind": "source",
+      "recorded_at": "2026-10-23T00:00:00Z",
+      "recorded_by": {
+        "name": "虚构示例录入者"
+      },
+      "payload": {
+        "title": "source:misc（纯虚构）",
+        "source_type": "fictional_issuer_disclosure",
+        "publisher": {
+          "name": "虚构示例公司"
+        },
+        "published_at": "2026-02-01",
+        "obtained_at": "2026-10-23T00:00:00Z",
+        "inline_text": "虚构 FY2025 披露；金额单位：百万元（示例币种）；括号表示负数。未来年度利润指引约 20–30 百万元（未来年度未明确起止日）；FY2025 未披露项列为 —；FY2025 亏损 (2.50)；FY2025 阈值 >5。"
+      }
+    },
+    {
+      "id": "data:ni",
+      "version": 1,
+      "kind": "data",
+      "recorded_at": "2026-10-23T00:00:00Z",
+      "recorded_by": {
+        "name": "虚构示例录入者"
+      },
+      "payload": {
+        "subject": {
+          "id": "example-company",
+          "name": "虚构示例公司"
+        },
+        "label": "净利润",
+        "value": {
+          "kind": "decimal",
+          "raw": "100",
+          "decimal": "100"
+        },
+        "context": {
+          "period": {
+            "label": "FY2025"
+          },
+          "unit": "元",
+          "scale": "百万元",
+          "currency": "示例币种"
+        },
+        "provenance": {
+          "origin": "source",
+          "citations": [
+            {
+              "source": {
+                "id": "source:old",
+                "version": 1
+              },
+              "locator": "inline_text"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "data:adjustment",
+      "version": 1,
+      "kind": "data",
+      "recorded_at": "2026-10-23T00:00:00Z",
+      "recorded_by": {
+        "name": "虚构示例录入者"
+      },
+      "payload": {
+        "subject": {
+          "id": "example-company",
+          "name": "虚构示例公司"
+        },
+        "label": "调整项",
+        "value": {
+          "kind": "decimal",
+          "raw": "10",
+          "decimal": "10"
+        },
+        "context": {
+          "period": {
+            "label": "FY2025"
+          },
+          "unit": "元",
+          "scale": "百万元",
+          "currency": "示例币种"
+        },
+        "provenance": {
+          "origin": "source",
+          "citations": [
+            {
+              "source": {
+                "id": "source:old",
+                "version": 1
+              },
+              "locator": "inline_text"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "data:reported-growth",
+      "version": 1,
+      "kind": "data",
+      "recorded_at": "2026-10-23T00:00:00Z",
+      "recorded_by": {
+        "name": "虚构示例录入者"
+      },
+      "payload": {
+        "subject": {
+          "id": "example-company",
+          "name": "虚构示例公司"
+        },
+        "label": "收入增长率",
+        "value": {
+          "kind": "decimal",
+          "raw": "12.0%",
+          "decimal": "12.0"
+        },
+        "context": {
+          "period": {
+            "label": "FY2025"
+          },
+          "unit": "%",
+          "scale": null,
+          "currency": null
+        },
+        "provenance": {
+          "origin": "source",
+          "citations": [
+            {
+              "source": {
+                "id": "source:old",
+                "version": 1
+              },
+              "locator": "inline_text"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "data:old-basis",
+      "version": 1,
+      "kind": "data",
+      "recorded_at": "2026-10-23T00:00:00Z",
+      "recorded_by": {
+        "name": "虚构示例录入者"
+      },
+      "payload": {
+        "subject": {
+          "id": "example-company",
+          "name": "虚构示例公司"
+        },
+        "label": "Segment A 定义",
+        "value": {
+          "kind": "verbatim",
+          "raw": "旧分部含甲、乙业务。"
+        },
+        "context": {
+          "period": {
+            "label": "FY2025"
+          },
+          "unit": null,
+          "scale": null,
+          "currency": null
+        },
+        "provenance": {
+          "origin": "source",
+          "citations": [
+            {
+              "source": {
+                "id": "source:old",
+                "version": 1
+              },
+              "locator": "inline_text"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "data:new-basis",
+      "version": 1,
+      "kind": "data",
+      "recorded_at": "2026-10-23T00:00:00Z",
+      "recorded_by": {
+        "name": "虚构示例录入者"
+      },
+      "payload": {
+        "subject": {
+          "id": "example-company",
+          "name": "虚构示例公司"
+        },
+        "label": "Segment A 定义",
+        "value": {
+          "kind": "verbatim",
+          "raw": "新分部只含甲业务，乙业务改列 Segment B。"
+        },
+        "context": {
+          "period": {
+            "label": "FY2025"
+          },
+          "unit": null,
+          "scale": null,
+          "currency": null
+        },
+        "provenance": {
+          "origin": "source",
+          "citations": [
+            {
+              "source": {
+                "id": "source:new",
+                "version": 1
+              },
+              "locator": "inline_text"
+            }
+          ]
+        }
+      },
+      "links": [
+        {
+          "relation": "issuer_disclosed_change_from",
+          "target": {
+            "id": "data:old-basis",
+            "version": 1
+          },
+          "evidence": [
+            {
+              "source": {
+                "id": "source:new",
+                "version": 1
+              },
+              "locator": "inline_text"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "data:segment-old",
+      "version": 1,
+      "kind": "data",
+      "recorded_at": "2026-10-23T00:00:00Z",
+      "recorded_by": {
+        "name": "虚构示例录入者"
+      },
+      "payload": {
+        "subject": {
+          "id": "example-company",
+          "name": "虚构示例公司"
+        },
+        "label": "Segment A 收入",
+        "value": {
+          "kind": "decimal",
+          "raw": "200",
+          "decimal": "200"
+        },
+        "context": {
+          "period": {
+            "label": "FY2025"
+          },
+          "unit": "元",
+          "scale": "百万元",
+          "currency": "示例币种"
+        },
+        "provenance": {
+          "origin": "source",
+          "citations": [
+            {
+              "source": {
+                "id": "source:old",
+                "version": 1
+              },
+              "locator": "inline_text"
+            }
+          ]
+        }
+      },
+      "links": [
+        {
+          "relation": "uses_basis",
+          "target": {
+            "id": "data:old-basis",
+            "version": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "data:segment-new",
+      "version": 1,
+      "kind": "data",
+      "recorded_at": "2026-10-23T00:00:00Z",
+      "recorded_by": {
+        "name": "虚构示例录入者"
+      },
+      "payload": {
+        "subject": {
+          "id": "example-company",
+          "name": "虚构示例公司"
+        },
+        "label": "Segment A 收入",
+        "value": {
+          "kind": "decimal",
+          "raw": "180",
+          "decimal": "180"
+        },
+        "context": {
+          "period": {
+            "label": "FY2025"
+          },
+          "unit": "元",
+          "scale": "百万元",
+          "currency": "示例币种"
+        },
+        "provenance": {
+          "origin": "source",
+          "citations": [
+            {
+              "source": {
+                "id": "source:new",
+                "version": 1
+              },
+              "locator": "inline_text"
+            }
+          ]
+        }
+      },
+      "links": [
+        {
+          "relation": "uses_basis",
+          "target": {
+            "id": "data:new-basis",
+            "version": 1
+          }
+        },
+        {
+          "relation": "issuer_represented_comparative",
+          "target": {
+            "id": "data:segment-old",
+            "version": 1
+          },
+          "evidence": [
+            {
+              "source": {
+                "id": "source:new",
+                "version": 1
+              },
+              "locator": "inline_text"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "data:user-ni",
+      "version": 1,
+      "kind": "data",
+      "recorded_at": "2026-10-23T00:00:00Z",
+      "recorded_by": {
+        "name": "虚构示例录入者"
+      },
+      "payload": {
+        "subject": {
+          "id": "example-company",
+          "name": "虚构示例公司"
+        },
+        "label": "normalized NI",
+        "value": {
+          "kind": "decimal",
+          "raw": "92",
+          "decimal": "92"
+        },
+        "context": {
+          "period": {
+            "label": "FY2025"
+          },
+          "unit": "元",
+          "scale": "百万元",
+          "currency": "示例币种",
+          "unknowns": [
+            "用户未提供调整依据"
+          ]
+        },
+        "provenance": {
+          "origin": "source",
+          "citations": [
+            {
+              "source": {
+                "id": "source:user-value",
+                "version": 1
+              },
+              "locator": "inline_text"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "data:survey",
+      "version": 1,
+      "kind": "data",
+      "recorded_at": "2026-10-23T00:00:00Z",
+      "recorded_by": {
+        "name": "虚构示例录入者"
+      },
+      "payload": {
+        "subject": {
+          "id": "example-company",
+          "name": "虚构示例公司"
+        },
+        "label": "样本区域销量",
+        "value": {
+          "kind": "range",
+          "raw": "约 1,200–1,400 件",
+          "lower": {
+            "decimal": "1200",
+            "inclusive": null
+          },
+          "upper": {
+            "decimal": "1400",
+            "inclusive": null
+          }
+        },
+        "context": {
+          "period": {
+            "label": "FY2025"
+          },
+          "unit": "件",
+          "scale": null,
+          "currency": null,
+          "dimensions": [
+            {
+              "name": "范围",
+              "value": "样本区域"
+            }
+          ],
+          "source_notes": [
+            "不代表全市场"
+          ]
+        },
+        "provenance": {
+          "origin": "source",
+          "citations": [
+            {
+              "source": {
+                "id": "source:third-party",
+                "version": 1
+              },
+              "locator": "inline_text"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "data:guidance",
+      "version": 1,
+      "kind": "data",
+      "recorded_at": "2026-10-23T00:00:00Z",
+      "recorded_by": {
+        "name": "虚构示例录入者"
+      },
+      "payload": {
+        "subject": {
+          "id": "example-company",
+          "name": "虚构示例公司"
+        },
+        "label": "未来年度利润指引",
+        "value": {
+          "kind": "range",
+          "raw": "约 20–30 百万元",
+          "lower": {
+            "decimal": "20",
+            "inclusive": null
+          },
+          "upper": {
+            "decimal": "30",
+            "inclusive": null
+          }
+        },
+        "context": {
+          "period": {
+            "label": "未来年度（原文未明确起止日）"
+          },
+          "unit": "元",
+          "scale": "百万元",
+          "currency": "示例币种",
+          "source_labels": [
+            "指引",
+            "约"
+          ]
+        },
+        "provenance": {
+          "origin": "source",
+          "citations": [
+            {
+              "source": {
+                "id": "source:misc",
+                "version": 1
+              },
+              "locator": "inline_text"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "data:dash",
+      "version": 1,
+      "kind": "data",
+      "recorded_at": "2026-10-23T00:00:00Z",
+      "recorded_by": {
+        "name": "虚构示例录入者"
+      },
+      "payload": {
+        "subject": {
+          "id": "example-company",
+          "name": "虚构示例公司"
+        },
+        "label": "未披露项",
+        "value": {
+          "kind": "missing",
+          "raw": "—",
+          "reason": "not_disclosed"
+        },
+        "context": {
+          "period": {
+            "label": "FY2025"
+          },
+          "unit": "元",
+          "scale": "百万元",
+          "currency": "示例币种"
+        },
+        "provenance": {
+          "origin": "source",
+          "citations": [
+            {
+              "source": {
+                "id": "source:misc",
+                "version": 1
+              },
+              "locator": "inline_text"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "data:loss",
+      "version": 1,
+      "kind": "data",
+      "recorded_at": "2026-10-23T00:00:00Z",
+      "recorded_by": {
+        "name": "虚构示例录入者"
+      },
+      "payload": {
+        "subject": {
+          "id": "example-company",
+          "name": "虚构示例公司"
+        },
+        "label": "亏损",
+        "value": {
+          "kind": "decimal",
+          "raw": "(2.50)",
+          "decimal": "-2.50"
+        },
+        "context": {
+          "period": {
+            "label": "FY2025"
+          },
+          "unit": "元",
+          "scale": "百万元",
+          "currency": "示例币种"
+        },
+        "provenance": {
+          "origin": "source",
+          "citations": [
+            {
+              "source": {
+                "id": "source:misc",
+                "version": 1
+              },
+              "locator": "inline_text"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "data:threshold",
+      "version": 1,
+      "kind": "data",
+      "recorded_at": "2026-10-23T00:00:00Z",
+      "recorded_by": {
+        "name": "虚构示例录入者"
+      },
+      "payload": {
+        "subject": {
+          "id": "example-company",
+          "name": "虚构示例公司"
+        },
+        "label": "阈值",
+        "value": {
+          "kind": "range",
+          "raw": ">5",
+          "lower": {
+            "decimal": "5",
+            "inclusive": false
+          }
+        },
+        "context": {
+          "period": {
+            "label": "FY2025"
+          },
+          "unit": "元",
+          "scale": "百万元",
+          "currency": "示例币种"
+        },
+        "provenance": {
+          "origin": "source",
+          "citations": [
+            {
+              "source": {
+                "id": "source:misc",
+                "version": 1
+              },
+              "locator": "inline_text"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "process:normalize",
+      "version": 1,
+      "kind": "process",
+      "recorded_at": "2026-10-23T00:00:00Z",
+      "recorded_by": {
+        "name": "虚构示例录入者"
+      },
+      "payload": {
+        "inputs": [
+          {
+            "name": "ni",
+            "record": {
+              "id": "data:ni",
+              "version": 1
+            }
+          },
+          {
+            "name": "adjustment",
+            "record": {
+              "id": "data:adjustment",
+              "version": 1
+            }
+          }
+        ],
+        "method": {
+          "description": "虚构示例计算，不代表会计建议：净利润减示例调整项。",
+          "expression": "ni - adjustment",
+          "language": "description_only"
+        },
+        "scope": "example-task",
+        "performed_at": "2026-10-23T00:00:00Z",
+        "performed_by": {
+          "name": "虚构示例录入者"
+        }
+      }
+    },
+    {
+      "id": "data:derived-ni",
+      "version": 1,
+      "kind": "data",
+      "recorded_at": "2026-10-23T00:00:00Z",
+      "recorded_by": {
+        "name": "虚构示例录入者"
+      },
+      "payload": {
+        "subject": {
+          "id": "example-company",
+          "name": "虚构示例公司"
+        },
+        "label": "normalized NI",
+        "value": {
+          "kind": "decimal",
+          "raw": "90",
+          "decimal": "90"
+        },
+        "context": {
+          "period": {
+            "label": "FY2025"
+          },
+          "unit": "元",
+          "scale": "百万元",
+          "currency": "示例币种"
+        },
+        "provenance": {
+          "origin": "derived",
+          "process": {
+            "id": "process:normalize",
+            "version": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "review:ni",
+      "version": 1,
+      "kind": "review",
+      "recorded_at": "2026-10-23T00:00:00Z",
+      "recorded_by": {
+        "name": "虚构示例录入者"
+      },
+      "payload": {
+        "targets": [
+          {
+            "id": "data:user-ni",
+            "version": 1
+          },
+          {
+            "id": "data:derived-ni",
+            "version": 1
+          }
+        ],
+        "scope": "example-task",
+        "method": "并列核对用户输入与示例计算；本例刻意保留不一致。",
+        "outcome": "存在差异，用户输入缺少调整依据",
+        "reviewed_at": "2026-10-23T00:00:00Z",
+        "reviewed_by": {
+          "name": "虚构示例录入者"
+        },
+        "expected": {
+          "kind": "decimal",
+          "raw": "90",
+          "decimal": "90"
+        },
+        "observed": {
+          "kind": "decimal",
+          "raw": "92",
+          "decimal": "92"
+        },
+        "difference": {
+          "kind": "decimal",
+          "raw": "2",
+          "decimal": "2"
+        },
+        "context": {
+          "period": {
+            "label": "FY2025"
+          },
+          "unit": "元",
+          "scale": "百万元",
+          "currency": "示例币种"
+        }
+      }
+    },
+    {
+      "id": "source:user-decision",
+      "version": 1,
+      "kind": "source",
+      "recorded_at": "2026-10-23T00:00:00Z",
+      "recorded_by": {
+        "name": "虚构示例录入者"
+      },
+      "payload": {
+        "title": "source:user-decision（纯虚构）",
+        "source_type": "user_input",
+        "publisher": {
+          "name": "虚构用户"
+        },
+        "published_at": "2026-10-23",
+        "obtained_at": "2026-10-23T00:00:00Z",
+        "inline_text": "虚构用户裁决：本次示例采用我提供的 92；保留计算值 90 和差异，暂不补调整依据。"
+      }
+    },
+    {
+      "id": "decision:ni",
+      "version": 1,
+      "kind": "decision",
+      "recorded_at": "2026-10-23T00:00:00Z",
+      "recorded_by": {
+        "name": "虚构示例录入者"
+      },
+      "payload": {
+        "reviews": [
+          {
+            "id": "review:ni",
+            "version": 1
+          }
+        ],
+        "instruction": {
+          "source": {
+            "id": "source:user-decision",
+            "version": 1
+          },
+          "locator": "inline_text"
+        },
+        "decided_by": {
+          "name": "虚构用户"
+        },
+        "decided_at": "2026-10-23T00:00:00Z",
+        "decision": "本次示例采用用户输入 92，保留差异。",
+        "rationale": null,
+        "scope": "example-task only",
+        "selected_data": [
+          {
+            "id": "data:user-ni",
+            "version": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "source:output",
+      "version": 1,
+      "kind": "source",
+      "recorded_at": "2026-10-23T00:00:00Z",
+      "recorded_by": {
+        "name": "虚构示例录入者"
+      },
+      "payload": {
+        "title": "source:output（纯虚构）",
+        "source_type": "final_output",
+        "publisher": {
+          "name": "虚构研究者"
+        },
+        "published_at": "2026-10-23",
+        "obtained_at": "2026-10-23T00:00:00Z",
+        "inline_text": "虚构最终展示：本次采用 normalized NI 92，附用户裁决说明。"
+      },
+      "links": [
+        {
+          "relation": "uses_data",
+          "target": {
+            "id": "data:user-ni",
+            "version": 1
+          },
+          "note": "inline_text 第一句"
+        },
+        {
+          "relation": "applies_decision",
+          "target": {
+            "id": "decision:ni",
+            "version": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "data:ocr",
+      "version": 1,
+      "kind": "data",
+      "recorded_at": "2026-10-23T00:00:00Z",
+      "recorded_by": {
+        "name": "虚构示例录入者"
+      },
+      "payload": {
+        "subject": {
+          "id": "example-company",
+          "name": "虚构示例公司"
+        },
+        "label": "净利润 OCR 候选",
+        "value": {
+          "kind": "verbatim",
+          "raw": "IOO"
+        },
+        "context": {
+          "period": {
+            "label": "FY2025"
+          },
+          "unit": "元",
+          "scale": "百万元",
+          "currency": "示例币种"
+        },
+        "provenance": {
+          "origin": "source",
+          "citations": [
+            {
+              "source": {
+                "id": "source:old",
+                "version": 1
+              },
+              "locator": "inline_text"
+            }
+          ],
+          "capture": {
+            "method": "fictional_ocr",
+            "model": "gpt-6-astra",
+            "reasoning_effort": "high",
+            "note": "纯虚构示例，未运行 OCR；本例只展示如何记录配置与疑点。"
+          }
+        }
+      }
+    },
+    {
+      "id": "data:ocr",
+      "version": 2,
+      "kind": "data",
+      "recorded_at": "2026-10-23T00:00:00Z",
+      "recorded_by": {
+        "name": "虚构示例录入者"
+      },
+      "payload": {
+        "subject": {
+          "id": "example-company",
+          "name": "虚构示例公司"
+        },
+        "label": "净利润 OCR 候选",
+        "value": {
+          "kind": "decimal",
+          "raw": "100",
+          "decimal": "100"
+        },
+        "context": {
+          "period": {
+            "label": "FY2025"
+          },
+          "unit": "元",
+          "scale": "百万元",
+          "currency": "示例币种"
+        },
+        "provenance": {
+          "origin": "source",
+          "citations": [
+            {
+              "source": {
+                "id": "source:old",
+                "version": 1
+              },
+              "locator": "inline_text"
+            }
+          ]
+        }
+      },
+      "previous": {
+        "id": "data:ocr",
+        "version": 1
+      },
+      "revision_note": "虚构人工回源纠正字母 I/O；旧版本仍保留。"
+    }
+  ]
+}
