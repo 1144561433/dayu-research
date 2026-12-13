@@ -31,7 +31,8 @@ class ScopeClient:
 
 
 def fixture():
-    temporary = tempfile.TemporaryDirectory(prefix='website-test-', dir='/private/tmp')
+    # Keep Unix socket paths short and resolve the macOS /tmp symlink.
+    temporary = tempfile.TemporaryDirectory(prefix='website-test-', dir=Path('/tmp').resolve())
     root = Path(temporary.name)
     data = json.loads((PROJECT / 'config/website.sample.json').read_text())
     # Keep fixtures disconnected even if the sample's execution defaults change.
