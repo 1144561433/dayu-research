@@ -160,7 +160,7 @@ def _context_delta(old, new, fields=None):
     return rows
 
 
-def _disclosure_notes(old, new, changed, review):
+def _disclosure_notes(old, new, sources, review):
     """Only append record limitations or bind corrected shares to existing notes."""
     digest = raw_admission.digest
     frozen_records.check_update(old, new)
@@ -185,7 +185,10 @@ def _disclosure_notes(old, new, changed, review):
                 expected['share_basis'] = dict(share, bindings=share['bindings'] + bindings)
                 if share['events']:
                     raise ValueError('涉及拆合股事件须完整审核')
-            if (not extra or not before['record_ids'] or not set(extra) <= changed
+            # A source-wide limitation can acquire an explicit record binding
+            # only within its original source scope. Preserve every source ID.
+            if (not extra or not set(extra) <= sources.keys()
+                    or (before['source_ids'] and any(sources[r] not in before['source_ids'] for r in extra))
                     or digest(expected) != digest(note)):
                 raise ValueError('既有附注仅准追加本次更正的记录绑定')
         else:
@@ -194,7 +197,7 @@ def _disclosure_notes(old, new, changed, review):
                 raise ValueError('新增附注仅限记录级事实限制')
             affected.update(ids)
         edits[note['id']] = digest(note)
-    if review != edits or not (changed or affected):
+    if review != edits or not (sources or affected):
         raise ValueError('读取附注变动与获批版本不符或无实际更正')
     return affected
 
@@ -292,7 +295,7 @@ def _context_plan(root, previous, authorization_ref, update):
     notes = documents[note_name]
     coverage = {x['source_id']: x for x in notes['covered_sources']}
     reported = previous['raw_admission']['reported_sources']
-    changed = set()
+    sources = {}
     edits = {} if disclosure else None
     periods = {}
     for name, source in replacements.items():
@@ -306,7 +309,7 @@ def _context_plan(root, previous, authorization_ref, update):
                     or coverage[sid]['content_sha256'] != files[name]):
                 raise ValueError('待改来源必须为已发布且覆盖匹配的原披露')
             delta = _context_delta(before, candidate, edits)
-            changed.update(r['id'] for r in delta)
+            sources.update((r['id'], sid) for r in delta)
             if sync:
                 originals = {r['id']: r for r in before['records']}
                 for row in delta:
@@ -319,11 +322,12 @@ def _context_plan(root, previous, authorization_ref, update):
             coverage[sid]['content_sha256'] = source['sha256']
         documents[name] = candidate
         hashes[name] = source['sha256']
+    changed = set(sources)
     scoped_ids = changed
     if disclosure:
         if edits != dr['fields']:
             raise ValueError('披露更正字段与逐条批准范围不符')
-        scoped_ids = changed | _disclosure_notes(notes, documents[note_name], changed, dr['notes'])
+        scoped_ids = changed | _disclosure_notes(notes, documents[note_name], sources, dr['notes'])
     elif digest(notes) != digest(documents[note_name]):
         raise ValueError('仅准按实际变更更新读取附注覆盖哈希')
     if sync:

@@ -228,6 +228,22 @@ class DisclosureCorrection(unittest.TestCase):
         self.assertEqual(result['context_update']['count'], 1)
         self.assertEqual(result['files'][self.norm], self.files[self.norm])
 
+    def test_binding_preserves_source_scope(self):
+        old = copy.deepcopy(self.note)
+        sid = self.packet['source']['id']
+        rid = self.packet['records'][-2]['id']
+        old['notes'][0].update(record_ids=[], source_ids=[sid])
+        new = copy.deepcopy(old)
+        note = new['notes'][0]
+        note['record_ids'].append(rid)
+        review = {note['id']: pub.raw_admission.digest(note)}
+        self.assertEqual(pub._disclosure_notes(old, new, {rid: sid}, review), set())
+        with self.assertRaises(ValueError):
+            pub._disclosure_notes(old, new, {rid: 'other'}, review)
+        note['source_ids'].clear()
+        with self.assertRaises(ValueError):
+            pub._disclosure_notes(old, new, {rid: sid}, {note['id']: pub.raw_admission.digest(note)})
+
     def test_only_new_limitation(self):
         result = self.finish(self.correction(only_note=True, index=0))
         self.assertEqual(result['context_update']['count'], 0)

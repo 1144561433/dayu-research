@@ -57,6 +57,14 @@
 2. 在常规 `begin` 输入中加 `context_update` 对象。传原 `base_transaction_id`、本批 `replacements`、仅含实际变更记录及对应来源的 `raw_review` 和 `dependency_review`。每条须为 `uncontested`、`save` 且 `approval_ref` 等于本事务 `authorization_ref`。依赖复核按候选的 `path`、`sha256` 格式指定持久 JSON，其中 `status` 为 `unaffected`，`basis` 写明依据，`base_transaction_id` 绑定基线，`raw_review_sha256` 为 `admission_common.digest(raw_review)`。进入 pending 前校验并固定整套输出、资格及复核版本。
 3. `save` 传同批替换和清单，禁止删除或冻结授权。部分写入后只接受逐文件与写前或预验输出相同的版本。三路核查后 `publish` 传相同清单。两步都省略 `normalize_review`，复验未变 Normalize 凭证及全部来源、附注覆盖和实际集合。发布记录保留 `context_update`，Raw 凭证的 `review_sha256` 绑定该对象，包含基线凭证、本批清单摘要、依赖复核身份、实际更正数和文件集合摘要。整库计数包含沿用范围。
 
+### 原披露标签、计量与读取限制更正
+
+在已验证的发布基线上，明确获批的原披露标签、期间、维度、来源说明、单位、币种及数量级更正，或新增逐记录事实限制，可独立选用此路径。不得改变原值、身份、来源、冻结状态、Normalize、有效选值或股份事件。核对受影响的记录和引用，保留原披露及未变范围的批准历史。存在直接引用本次修改记录的 Normalize 判断时停用此路径。
+
+1. 在常规 `context_update` 增加 `disclosure_review`，不与 `normalize_review` 混用。`fields` 按变更记录 ID 列出排序后的实际字段名，仅允许 `label` 及 `context.` 下的 `period`、`dimensions`、`source_notes`、`unit`、`currency`、`scale`。`notes` 按增改附注 ID 绑定完整附注的 `admission_common.digest`。空项使用空对象。依赖复核状态为 `disclosure_correction`，另用 `disclosure_review_sha256` 绑定该对象。
+2. 原附注只允许为本批更正记录追加绑定，保留所有原来源及已有绑定。已有来源范围时须覆盖新增记录的来源。结构化股数绑定只适用于已核无拆合股事件且未反映其他事件的普通股股数。新增附注只允许记录级事实限制，不含选值或股份规则。仅增加限制时只替换读取附注文件。
+3. `raw_review` 覆盖全部更正记录和新增限制涉及的未改记录。按实际分类核定 `uncontested` 或 `use_limited`，逐项绑定批准及所有适用的限制版本。执行常规保存、三路核查及发布。发布计划的 `count` 为实际修改的原披露条数，`scoped_count` 为两类记录去重后的核定数。
+
 ### 保留判断同步改期
 
 仅限原披露的日期更正。保留文字和其他字段。允许直接关联且已核定为保留、事实齐备、无调整金额和方向的 Normalize 判断随目标同步改期。支持从时点更正为同一期末的累计期间，或将误标为同一自然年内累计期间的“上年度末”余额更正为该年 12 月 31 日时点。后者须先按原报表核实公司采用自然年度及实际比较日，不得套用到非自然财年。目标原日期和标签须与判断一致，用户批准须覆盖对应判断。所有变更目标的直接关联判断须同时更正。禁止改研究结论、来源、审核引用或其他字段。冻结或有其他受影响依赖时停用此路径。执行者须核实实际起止日、累计口径、调整依据及未以 ID 表达的依赖。
