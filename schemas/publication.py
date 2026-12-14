@@ -113,6 +113,9 @@ def verify(data_root, company):
         name = f'normalize/{company}.json'
         package = _load_audited_file(data_root, name, record['files'][name])
         normalize_admission.verify_receipt(record.get('normalize_admission'), record['files'], package)
+        if ('normalize_review_sha256' in record.get('context_update', {})
+                and record['normalize_admission']['review_sha256'] != record['raw_admission']['review_sha256']):
+            raise ValueError('同步改期凭证与原披露更正计划不符')
     if record.get('change_log') is not None:
         publication_changes.load(data_root, company, record['change_log'], record['transaction_id'],
                                  record['files'], raw_admission.loads_json)
@@ -159,10 +162,53 @@ def _read_candidate(source):
     return data
 
 
+def _period_sync(before, after, periods, review, authorization):
+    """Match approved retained judgments to the exact old and new Raw dates."""
+    digest = raw_admission.digest
+    frozen_records.check_update(before, after)
+    if digest({**before, 'records': []}) != digest({**after, 'records': []}):
+        raise ValueError('同步改期不得修改 Normalize 包信息')
+    synced = set()
+    for old, new in zip(before['records'], after['records'], strict=True):
+        target = old['target_record_id']
+        if target not in periods:
+            if digest(old) != digest(new):
+                raise ValueError('同步改期不得修改其他判断')
+            continue
+        prior, current = periods[target]
+        if (prior.get('instant') and prior['instant'] == current.get('end')
+                and current.get('start') and current['start'] < current['end']):
+            old_basis, new_basis = 'instant', 'cumulative'
+        elif (prior.get('label') == '上年度末' and prior.get('start') and prior.get('end')
+              and prior['start'][:4] == prior['end'][:4]
+              and current.get('instant') == prior['end'][:4] + '-12-31'):
+            # Calendar-year balances only. The reporting date and scope are
+            # independently reviewed against the source before admission.
+            old_basis, new_basis = 'cumulative', 'instant'
+        else:
+            raise ValueError('同步改期仅支持同一期末累计数或同一自然年上年度末余额')
+        if (old['adjust'] is not False or old['fact_status'] != 'complete'
+                or old['amount'] is not None or old['direction'] is not None
+                or old['period'] != {**prior, 'basis': old_basis}
+                or digest(new) != digest({**old, 'period': {**current, 'basis': new_basis}})):
+            raise ValueError('已核保留判断仅允许与原披露期间同步')
+        synced.add(new['id'])
+    if (not synced or not isinstance(review, dict) or not isinstance(review.get('records'), list)
+            or any(not isinstance(e, dict) or e.get('approval_ref') != authorization
+                   or e.get('category') != 'retain_complete' for e in review['records'])
+            or {e.get('id') for e in review['records']} != synced):
+        raise ValueError('同步改期必须与批准的 Normalize 清单逐条一致')
+    return len(synced)
+
+
 def _context_plan(root, previous, authorization_ref, update):
     """Validate before pending. Only exact approved output bytes may follow."""
+    sync = isinstance(update, dict) and 'normalize_review' in update
+    fields = {'base_transaction_id', 'replacements', 'raw_review', 'dependency_review'}
+    if sync:
+        fields.add('normalize_review')
     if (not previous or not isinstance(update, dict)
-            or set(update) != {'base_transaction_id', 'replacements', 'raw_review', 'dependency_review'}
+            or set(update) != fields
             or update['base_transaction_id'] != previous['transaction_id']):
         raise ValueError('局部更正须指定已验证的原发布事务和完整更正计划')
     company = previous['company']
@@ -172,12 +218,15 @@ def _context_plan(root, previous, authorization_ref, update):
     replacements = update['replacements']
     if (not isinstance(replacements, dict) or note_name not in replacements
             or not replacements.keys() <= files.keys() or len(replacements) < 2
-            or any(not k.startswith(company + '/') and k != note_name for k in replacements)):
+            or (norm_name in replacements) != sync
+            or any(not k.startswith(company + '/') and k not in (note_name, norm_name) for k in replacements)):
         raise ValueError('局部更正仅支持既有 Raw 包及其配套附注覆盖索引')
     proof = raw_admission.loads_json(_read_candidate(update['dependency_review']))
     review = update['raw_review']
     digest = raw_admission.digest
-    if (not isinstance(proof, dict) or proof.get('status') != 'unaffected'
+    nr = update.get('normalize_review')
+    if (not isinstance(proof, dict) or proof.get('status') != ('period_sync' if sync else 'unaffected')
+            or (sync and proof.get('normalize_review_sha256') != digest(nr))
             or proof.get('base_transaction_id') != previous['transaction_id']
             or proof.get('raw_review_sha256') != digest(review)
             or not isinstance(proof.get('basis'), str) or not proof['basis'].strip()):
@@ -188,7 +237,10 @@ def _context_plan(root, previous, authorization_ref, update):
     coverage = {x['source_id']: x for x in notes['covered_sources']}
     reported = previous['raw_admission']['reported_sources']
     changed = set()
+    periods = {}
     for name, source in replacements.items():
+        if name == norm_name:
+            continue
         candidate = raw_admission.loads_json(_read_candidate(source))
         if name != note_name:
             before = documents[name]
@@ -196,15 +248,35 @@ def _context_plan(root, previous, authorization_ref, update):
             if (sid not in reported or sid not in coverage
                     or coverage[sid]['content_sha256'] != files[name]):
                 raise ValueError('待改来源必须为已发布且覆盖匹配的原披露')
-            changed.update(r['id'] for r in _context_delta(before, candidate))
+            delta = _context_delta(before, candidate)
+            changed.update(r['id'] for r in delta)
+            if sync:
+                originals = {r['id']: r for r in before['records']}
+                for row in delta:
+                    old = originals[row['id']]['context']
+                    period = row['context']['period']
+                    if (digest(row['context']) != digest({**old, 'period': period})
+                            or old['period'].get('label') != period.get('label')):
+                        raise ValueError('同步改期只允许修改原披露日期')
+                    periods[row['id']] = old['period'], period
             coverage[sid]['content_sha256'] = source['sha256']
         documents[name] = candidate
         hashes[name] = source['sha256']
     if digest(notes) != digest(documents[note_name]):
         raise ValueError('仅准按实际变更更新读取附注覆盖哈希')
+    if sync:
+        source = replacements[norm_name]
+        candidate = raw_admission.loads_json(_read_candidate(source))
+        count = _period_sync(documents[norm_name], candidate, periods, nr, authorization_ref)
+        documents[norm_name] = candidate
+        hashes[norm_name] = source['sha256']
     for name in (note_name, norm_name):
         if name in documents:
-            ids = set(re.findall(r'data_[0-9a-f-]{36}', json.dumps(documents[name], ensure_ascii=False)))
+            content = documents[name]
+            if sync and name == norm_name:
+                # Only target_record_id was verified above. Other references remain prohibited.
+                content = {**content, 'records': [dict(r, target_record_id=None) for r in content['records']]}
+            ids = set(re.findall(r'data_[0-9a-f-]{36}', json.dumps(content, ensure_ascii=False)))
             if ids & changed:
                 raise ValueError('更正涉及读取附注或 Normalize 引用，须走完整审核')
     if (not isinstance(review, dict) or not isinstance(review.get('records'), list)
@@ -217,14 +289,19 @@ def _context_plan(root, previous, authorization_ref, update):
                 base_raw=previous['raw_admission'], base_normalize=previous.get('normalize_admission'),
                 dependency_review=update['dependency_review'], review_sha256=digest(review),
                 files_sha256=digest(hashes), replacements=sorted(replacements), count=len(changed))
-    _check_context(company, documents, hashes, review, None, plan)
+    if sync:
+        plan.update(normalize_review_sha256=digest(nr), synchronized_count=count)
+    _check_context(company, documents, hashes, review, nr, plan)
     return plan
 
 
 def _check_context(company, documents, hashes, review, normalize_review, plan):
     """Recheck the same reviewed subset and the complete file set on save and publish."""
     digest = raw_admission.digest
-    if (normalize_review is not None or digest(review) != plan['review_sha256']
+    sync = 'normalize_review_sha256' in plan
+    if ((normalize_review is not None) != sync
+            or (sync and digest(normalize_review) != plan['normalize_review_sha256'])
+            or digest(review) != plan['review_sha256']
             or digest(hashes) != plan['files_sha256']):
         raise ValueError('局部更正的完整集合或资格清单与预验不符')
     _read_candidate(plan['dependency_review'])
@@ -253,8 +330,20 @@ def _check_context(company, documents, hashes, review, normalize_review, plan):
         raw_sha256=raw_admission.common.raw_collection_digest(packets)), hashes)
     norm = None
     if plan['base_normalize'] is not None:
-        norm = normalize_admission.bind_receipt(plan['base_normalize'], hashes)
-        normalize_admission.verify_receipt(norm, hashes, documents[f'normalize/{company}.json'])
+        package = documents[f'normalize/{company}.json']
+        previous = plan['base_normalize']
+        if sync:
+            errors = normalize_admission.NORMALIZE.validate_package(package)
+            if errors:
+                raise ValueError('同步改期结构无效: ' + '; '.join(errors[:8]))
+            records = [r for r in package['records'] if r['target_record_id'] in ids]
+            if len(records) != plan['synchronized_count']:
+                raise ValueError('同步改期数量不符')
+            normalize_admission.check({**package, 'records': records}, subset, normalize_review,
+                                      reported_source_ids=prior['reported_sources'])
+            previous = dict(previous, review_sha256=digest(plan), normalize_sha256=digest(package))
+        norm = normalize_admission.bind_receipt(previous, hashes)
+        normalize_admission.verify_receipt(norm, hashes, package)
     return raw, norm
 
 

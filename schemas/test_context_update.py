@@ -19,12 +19,27 @@ class ContextCorrection(unittest.TestCase):
     checks = dict(forward='test f', reverse='test r', data_only='test d')
     approval = '虚构用户批准，仅合成验证'
 
-    def setUp(self):
+    def setUp(self, sync=False):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.base = Path(tmp.name)
         self.root = self.base / 'data'
         package, packet, nr = fictional_inputs()
+        if sync:
+            record = package['records'][-1]
+            target = packet['records'][-1]
+            if sync == 'year_end':
+                self.new_period = dict(label='上年度末', instant='2023-12-31', basis='instant')
+                target['context']['period'] = dict(label='上年度末', start='2023-01-01', end='2023-09-30')
+                record['period'] = dict(target['context']['period'], basis='cumulative')
+            else:
+                self.new_period = record['period']
+                target['context']['period'] = dict(label=self.new_period['label'], instant=self.new_period['end'])
+                record['period'] = dict(target['context']['period'], basis='instant')
+            entry = nr['records'][-1]
+            entry['record_sha256'] = pub.raw_admission.digest(record)
+            entry['raw_dependencies'][0]['record_sha256'] = pub.normalize_admission.raw_digest(packet, target)
+            self.admission = nr
         row = copy.deepcopy(packet['records'][0])
         row['id'] = 'data_' + str(uuid.uuid4())
         packet['records'].append(row)
@@ -164,3 +179,98 @@ class ContextCorrection(unittest.TestCase):
         pub.write_json(self.control, receipt)
         with self.assertRaises(ValueError):
             pub.verify(self.root, self.company)
+
+
+class PeriodSync(unittest.TestCase):
+    company, raw, notes, norm = (ContextCorrection.company, ContextCorrection.raw,
+                                 ContextCorrection.notes, ContextCorrection.norm)
+    checks, approval = ContextCorrection.checks, ContextCorrection.approval
+    write, begin, reject = ContextCorrection.write, ContextCorrection.begin, ContextCorrection.reject
+
+    def setUp(self):
+        ContextCorrection.setUp(self, sync=True)
+
+    def plan(self, change=None):
+        packet, notes = copy.deepcopy((self.packet, self.note))
+        package = pub.raw_admission.load_json(self.root / self.norm)
+        target = packet['records'][-3]
+        target['context']['period'] = {k: v for k, v in self.new_period.items() if k != 'basis'}
+        record = package['records'][-1]
+        record['period'] = self.new_period.copy()
+        entry = copy.deepcopy(self.admission['records'][-1])
+        if change:
+            change(target, package, entry)
+        entry['record_sha256'] = pub.raw_admission.digest(record)
+        entry['raw_dependencies'][0]['record_sha256'] = pub.normalize_admission.raw_digest(packet, target)
+        nr = dict(self.admission, records=[entry])
+        rr = review_for([{**packet, 'records': [target]}])
+        source = self.write(self.base / 'raw', packet)
+        notes['covered_sources'][0]['content_sha256'] = source['sha256']
+        proof = dict(status='period_sync', basis='fixture', base_transaction_id=self.old['transaction_id'],
+                     raw_review_sha256=pub.raw_admission.digest(rr),
+                     normalize_review_sha256=pub.raw_admission.digest(nr))
+        return dict(base_transaction_id=self.old['transaction_id'], raw_review=rr, normalize_review=nr,
+                    dependency_review=self.write(self.base / 'dependency', proof),
+                    replacements={self.raw: source, self.notes: self.write(self.base / 'notes', notes),
+                                  self.norm: self.write(self.base / 'normalize', package)})
+
+    def test_only_dates_can_change(self):
+        for mutation in (
+            lambda t, p, e: t['context'].update(column_headers=['other']),
+            lambda t, p, e: t['context']['period'].update(start='2024-03-01'),
+            lambda t, p, e: p['records'][-1]['period'].update(basis='single_quarter'),
+            lambda t, p, e: p['records'][-1].update(direction='subtract', adjust=True),
+            lambda t, p, e: p['records'][-1].update(note='other'),
+            lambda t, p, e: p['records'][0].update(note='other'),
+            lambda t, p, e: p['records'][0].update(note=t['id']),
+            lambda t, p, e: p['records'].append(p['records'][0]),
+            lambda t, p, e: e.update(approval_ref='other'),
+            lambda t, p, e: e['raw_dependencies'][0].update(status='pending'),
+        ):
+            self.reject(self.plan(mutation))
+
+    def test_sync_requires_both_reviews_and_files(self):
+        for key in ('normalize_review', 'raw_review'):
+            plan = self.plan()
+            del plan[key]
+            self.reject(plan)
+        plan = self.plan()
+        del plan['replacements'][self.norm]
+        self.reject(plan)
+        plan = self.plan()
+        plan['normalize_review']['review_ref'] = 'other'
+        self.reject(plan)
+
+    def test_sync_revalidated_during_save_publish_and_read(self):
+        plan = self.plan()
+        tx = self.begin(plan)
+        rr, nr = plan['raw_review'], plan['normalize_review']
+        args = (self.root, self.company, tx, self.files, plan['replacements'], rr)
+        with self.assertRaises(ValueError):
+            pub.save(*args)
+        self.assertEqual(pub.snapshot(self.root, self.company), self.files)
+        saved = pub.save(*args, nr)
+        args = (self.root, self.company, tx, saved['files'], self.checks)
+        with self.assertRaises(ValueError):
+            pub.publish(*args, dict(nr, records=[]), rr)
+        result = pub.publish(*args, nr, rr)
+        self.assertEqual(result, pub.verify(self.root, self.company))
+        self.assertEqual(result['context_update']['synchronized_count'], 1)
+        result['normalize_admission']['review_sha256'] = '0' * 64
+        pub.write_json(self.control, result)
+        with self.assertRaises(ValueError):
+            pub.verify(self.root, self.company)
+
+
+class YearEndSync(PeriodSync):
+    def setUp(self):
+        ContextCorrection.setUp(self, sync='year_end')
+
+    def test_wrong_year_and_non_year_end_rejected_even_if_synchronized(self):
+        for date in ('2024-12-31', '2023-09-30', '2023-12-30'):
+            self.new_period['instant'] = date
+            self.reject(self.plan())
+
+    def test_year_end_rejects_unrelated_label_or_stale_balance_date(self):
+        self.reject(self.plan(lambda t, p, e: p['records'][-1]['period'].update(instant='2024-12-31')))
+        self.reject(self.plan(lambda t, p, e: t['context']['period'].update(label='本报告期末')))
