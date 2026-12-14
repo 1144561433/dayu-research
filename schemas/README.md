@@ -5,7 +5,7 @@
 - [公司当前登记 v0.1.0](company-registry/README.md)：七项操作的当前状态、日期、简短执行缺口及依据入口；替代 Markdown 登记。
 - [研究数据存取 v0.2.0](research-data/v0.2.0/README.md)
 - [JSON Schema](research-data/v0.2.0/schema.json)
-- [估值结果 v1.1.0](valuation-result/README.md) 规定估值报告同版 JSON 的证券与报价口径、经营条件、敏感性基准及变动、方法、每股回报和回本结果；保留 v1.0.0 旧结果读取与校验。
+- [估值结果 v1.2.0](valuation-result/README.md) 规定估值报告同版 JSON 的证券与报价口径、经营条件、主估值标记、敏感性测试、方法、每股回报和回本结果。兼容 v1.0.0、v1.1.0 旧结果。
 - [旧草案 v0.1.0](research-data/v0.1.0/README.md)
 - [Raw 入库资格 v1.0](raw-admission/v1.0/README.md)：完整原披露集合的分类、批准、限制附注与实际内容核对。
 - [Normalize 判断 v0.2.0](normalize/v0.2.0/README.md)

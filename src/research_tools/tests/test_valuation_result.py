@@ -33,7 +33,7 @@ def example():
     test["methods"][0]["annual_returns"][-1]["cash_per_unit"] += 5
     test["methods"][0]["fair_price_10y"] += 5
     return {
-        "schema_version": "1.1.0", "ticker": "EXAMPLE", "market": "EXAMPLE",
+        "schema_version": "1.2.0", "ticker": "EXAMPLE", "market": "EXAMPLE",
         "security_unit": "每普通股", "currency": "USD", "valuation_date": "2026-12-02",
         "information_cutoff": "2026-12-02T10:00:00+08:00",
         "comparison_price": {"value": 20, "as_of": "2026-12-01", "source": "虚构测试报价"},
@@ -45,6 +45,44 @@ def example():
 class ValuationResultTests(unittest.TestCase):
     def test_complete_paths_keep_negative_opening_and_in_kind_return(self):
         self.assertEqual(validate_result(example()), [])
+
+    def test_one_or_no_central_scenario_independent_of_primary_methods(self):
+        data = example()
+        base = data["scenarios"][0]
+        data["scenarios"] = [
+            dict(copy.deepcopy(base), name=f"组合{i}", kind="conditional")
+            for i in range(1, 9)
+        ]
+        self.assertEqual(validate_result(data), [])
+        first, second = data["scenarios"][2:4]
+        first["kind"] = "central"
+        data["scenarios"].reverse()
+        self.assertEqual(validate_result(data), [])
+        second["kind"] = "central"
+        self.assertTrue(any("kind=central" in e for e in validate_result(data)))
+        first["kind"] = "conditional"
+        self.assertEqual(validate_result(data), [])
+        second["kind"] = "conditional"
+        self.assertEqual(validate_result(data), [])
+
+    def test_partial_result_cannot_be_the_company_central_scenario(self):
+        data = example()
+        base = data["scenarios"][0]
+        base.update(scope="partial", scope_detail="仅含一项业务")
+        data["scenarios"] = [base]
+        self.assertTrue(any("$.scenarios[0].kind" in e for e in validate_result(data)))
+        base["kind"] = "conditional"
+        self.assertEqual(validate_result(data), [])
+
+    def test_v11_keeps_its_original_central_and_method_rules(self):
+        data = example()
+        data["schema_version"] = "1.1.0"
+        extra = copy.deepcopy(data["scenarios"][0])
+        extra["name"] = "旧版另一条件"
+        data["scenarios"].append(extra)
+        self.assertEqual(validate_result(data), [])
+        extra["methods"][0]["primary"] = False
+        self.assertTrue(any("主要方法" in e for e in validate_result(data)))
 
     def test_sensitivity_cannot_inherit_baseline_cash_or_only_export_delta(self):
         data = example()
@@ -172,7 +210,7 @@ class ValuationResultTests(unittest.TestCase):
                 capture_output=True, text=True, check=False,
             )
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertIn("v1.1.0", result.stdout)
+            self.assertIn("v1.2.0", result.stdout)
             self.assertEqual(path.read_text(), content)
 
 

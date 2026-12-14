@@ -8,7 +8,7 @@ from jsonschema import Draft202012Validator, FormatChecker
 from src.research_tools.artifacts import strict_json_loads
 
 SCHEMA_ROOT = Path(__file__).resolve().parents[2] / "schemas" / "valuation-result"
-SUPPORTED_VERSIONS = {"1.0.0", "1.1.0"}
+SUPPORTED_VERSIONS = {"1.0.0", "1.1.0", "1.2.0"}
 
 
 def check_ranges(value, path):
@@ -105,7 +105,12 @@ def validate_result(result):
     if not {"date", "date-time"}.issubset(formats.checkers):
         raise RuntimeError("缺少日期格式校验依赖，请按项目 requirements.txt 安装。")
     validator = Draft202012Validator(schema, format_checker=formats)
-    errors = [f"{error.json_path}: {error.message}" for error in validator.iter_errors(result)]
+    errors = []
+    for error in validator.iter_errors(result):
+        message = error.message
+        if error.json_path == "$.scenarios" and error.validator == "maxContains":
+            message = "主估值（kind=central）最多一个，改选时请撤下原标记"
+        errors.append(f"{error.json_path}: {message}")
     if errors:
         return errors
     errors.extend(check_ranges(result, "$"))
@@ -114,7 +119,7 @@ def validate_result(result):
             years = [entry["year"] for entry in method["annual_returns"]]
             if years != list(range(1, len(years) + 1)):
                 errors.append(f"$.scenarios[{i}].methods[{j}].annual_returns: 年度须从1连续排列")
-    if not errors and version == "1.1.0":
+    if not errors and version != "1.0.0":
         errors.extend(_v11_checks(result))
     return errors
 
