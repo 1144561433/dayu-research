@@ -181,6 +181,75 @@ class ContextCorrection(unittest.TestCase):
             pub.verify(self.root, self.company)
 
 
+class DisclosureCorrection(unittest.TestCase):
+    company, raw, notes, norm = (ContextCorrection.company, ContextCorrection.raw,
+                                 ContextCorrection.notes, ContextCorrection.norm)
+    checks, approval = ContextCorrection.checks, ContextCorrection.approval
+    write, begin, reject = ContextCorrection.write, ContextCorrection.begin, ContextCorrection.reject
+    setUp = ContextCorrection.setUp
+
+    def correction(self, only_note=False, index=-2, modify=None):
+        packet, notes = copy.deepcopy((self.packet, self.note))
+        row = packet['records'][index]
+        fields, replacements = {}, {}
+        if only_note:
+            note = dict(notes['notes'][0], id='N2', record_ids=[row['id']])
+            notes['notes'].append(note)
+        else:
+            row['label'] = '普通股变动'
+            row['context'].update(unit='shares', scale='1')
+            fields[row['id']] = ['context.scale', 'context.unit', 'label']
+            note = notes['notes'][0]
+            note['record_ids'].append(row['id'])
+        if modify:
+            modify(row, note, fields)
+        if not only_note:
+            replacements[self.raw] = self.write(self.base / 'new-raw', packet)
+            notes['covered_sources'][0]['content_sha256'] = replacements[self.raw]['sha256']
+        replacements[self.notes] = self.write(self.base / 'new-notes', notes)
+        digest = pub.raw_admission.digest
+        scope = dict(fields=fields, notes={note['id']: digest(note)})
+        review = review_for([{**packet, 'records': [row]}], notes)
+        proof = dict(status='disclosure_correction', basis='fixture',
+                     base_transaction_id=self.old['transaction_id'], raw_review_sha256=digest(review),
+                     disclosure_review_sha256=digest(scope))
+        return dict(base_transaction_id=self.old['transaction_id'], raw_review=review,
+                    disclosure_review=scope, replacements=replacements,
+                    dependency_review=self.write(self.base / 'dependency', proof))
+
+    def finish(self, plan):
+        tx = self.begin(plan)
+        result = pub.save(self.root, self.company, tx, self.files, plan['replacements'], plan['raw_review'])
+        pub.publish(self.root, self.company, tx, result['files'], self.checks, raw_review=plan['raw_review'])
+        return pub.verify(self.root, self.company)
+
+    def test_label_unit_and_binding(self):
+        result = self.finish(self.correction())
+        self.assertEqual(result['context_update']['count'], 1)
+        self.assertEqual(result['files'][self.norm], self.files[self.norm])
+
+    def test_only_new_limitation(self):
+        result = self.finish(self.correction(only_note=True, index=0))
+        self.assertEqual(result['context_update']['count'], 0)
+        self.assertEqual(result['context_update']['scoped_count'], 1)
+        self.assertEqual(result['files'][self.raw], self.files[self.raw])
+
+    def test_no_unreviewed_changes(self):
+        for modify in (lambda r, n, f: f.clear(),
+                       lambda r, n, f: r['value'].update(raw='9', decimal='9'),
+                       lambda r, n, f: n.update(summary='overwritten'),
+                       lambda r, n, f: n['record_ids'].pop(0)):
+            self.reject(self.correction(modify=modify))
+        self.reject(self.correction(index=-1))
+        self.reject(self.correction(index=1))
+        self.reject(self.correction(True, modify=lambda r, n, f: n['record_ids'].append(
+            self.packet['records'][0]['id'])))
+        plan = self.correction()
+        plan['disclosure_review']['notes'].clear()
+        self.reject(plan)
+        self.reject(dict(self.correction(), normalize_review={}))
+
+
 class PeriodSync(unittest.TestCase):
     company, raw, notes, norm = (ContextCorrection.company, ContextCorrection.raw,
                                  ContextCorrection.notes, ContextCorrection.norm)

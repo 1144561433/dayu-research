@@ -133,7 +133,7 @@ def _fixed_fields(row):
     return {**row, 'context': {k: v for k, v in row['context'].items() if k not in _CONTEXT_FIELDS}}
 
 
-def _context_delta(old, new):
+def _context_delta(old, new, fields=None):
     digest = raw_admission.digest
     if digest({**old, 'records': []}) != digest({**new, 'records': []}):
         raise ValueError('局部更正不得改变主体、来源或包元数据')
@@ -142,12 +142,61 @@ def _context_delta(old, new):
     for a, b in zip(old['records'], new['records'], strict=True):
         if digest(a) == digest(b):
             continue
-        if digest(_fixed_fields(a)) != digest(_fixed_fields(b)):
+        if fields is not None:
+            allowed = {'period', 'dimensions', 'source_notes', 'unit', 'currency', 'scale'}
+            if (digest({**a, 'label': b['label'], 'context': b['context']}) != digest(b)
+                    or a['context'].keys() != b['context'].keys()):
+                raise ValueError('披露更正不得修改原值、身份、冻结状态或增删上下文字段')
+            delta = {k for k, v in a['context'].items() if digest(v) != digest(b['context'][k])}
+            if not delta <= allowed:
+                raise ValueError('超出披露更正字段')
+            fields[a['id']] = sorted(['context.' + k for k in delta] +
+                                     (['label'] if a['label'] != b['label'] else []))
+        elif digest(_fixed_fields(a)) != digest(_fixed_fields(b)):
             raise ValueError('局部更正仅允许上下文字段，不得改变 ID、顺序、原值、标签、单位或冻结状态')
         rows.append(b)
     if not rows:
         raise ValueError('局部更正不得重写无变化的包')
     return rows
+
+
+def _disclosure_notes(old, new, changed, review):
+    """Only append record limitations or bind corrected shares to existing notes."""
+    digest = raw_admission.digest
+    frozen_records.check_update(old, new)
+    prior, rows = old['notes'], new['notes']
+    if len(rows) < len(prior) or digest({**old, 'notes': rows}) != digest(new):
+        raise ValueError('不得删除附注或改变覆盖以外的附注包信息')
+    affected, edits = set(), {}
+    for i, note in enumerate(rows):
+        before = prior[i] if i < len(prior) else None
+        if before and digest(before) == digest(note):
+            continue
+        if note['category'] not in raw_admission.LIMITATIONS or 'selection' in note:
+            raise ValueError('只允许逐记录使用限制，不得改变选值')
+        ids = note['record_ids']
+        if before:
+            offset = len(before['record_ids'])
+            extra = ids[offset:]
+            expected = {**before, 'record_ids': before['record_ids'] + extra}
+            if 'share_basis' in before:
+                share = before['share_basis']
+                bindings = [dict(record_id=r, measure='shares', reflected_event_ids=[]) for r in extra]
+                expected['share_basis'] = dict(share, bindings=share['bindings'] + bindings)
+                if share['events']:
+                    raise ValueError('涉及拆合股事件须完整审核')
+            if (not extra or not before['record_ids'] or not set(extra) <= changed
+                    or digest(expected) != digest(note)):
+                raise ValueError('既有附注仅准追加本次更正的记录绑定')
+        else:
+            if (not ids or note['source_ids'] or set(note) - {
+                    'id', 'category', 'record_ids', 'source_ids', 'summary', 'scope', 'basis', 'review_ref'}):
+                raise ValueError('新增附注仅限记录级事实限制')
+            affected.update(ids)
+        edits[note['id']] = digest(note)
+    if review != edits or not (changed or affected):
+        raise ValueError('读取附注变动与获批版本不符或无实际更正')
+    return affected
 
 
 def _read_candidate(source):
@@ -204,9 +253,12 @@ def _period_sync(before, after, periods, review, authorization):
 def _context_plan(root, previous, authorization_ref, update):
     """Validate before pending. Only exact approved output bytes may follow."""
     sync = isinstance(update, dict) and 'normalize_review' in update
+    disclosure = isinstance(update, dict) and 'disclosure_review' in update
     fields = {'base_transaction_id', 'replacements', 'raw_review', 'dependency_review'}
     if sync:
         fields.add('normalize_review')
+    elif disclosure:
+        fields.add('disclosure_review')
     if (not previous or not isinstance(update, dict)
             or set(update) != fields
             or update['base_transaction_id'] != previous['transaction_id']):
@@ -217,7 +269,7 @@ def _context_plan(root, previous, authorization_ref, update):
     norm_name = f'normalize/{company}.json'
     replacements = update['replacements']
     if (not isinstance(replacements, dict) or note_name not in replacements
-            or not replacements.keys() <= files.keys() or len(replacements) < 2
+            or not replacements.keys() <= files.keys() or (not disclosure and len(replacements) < 2)
             or (norm_name in replacements) != sync
             or any(not k.startswith(company + '/') and k not in (note_name, norm_name) for k in replacements)):
         raise ValueError('局部更正仅支持既有 Raw 包及其配套附注覆盖索引')
@@ -225,7 +277,11 @@ def _context_plan(root, previous, authorization_ref, update):
     review = update['raw_review']
     digest = raw_admission.digest
     nr = update.get('normalize_review')
-    if (not isinstance(proof, dict) or proof.get('status') != ('period_sync' if sync else 'unaffected')
+    dr = update.get('disclosure_review')
+    status = 'disclosure_correction' if disclosure else ('period_sync' if sync else 'unaffected')
+    if (not isinstance(proof, dict) or proof.get('status') != status
+            or (disclosure and (not isinstance(dr, dict) or set(dr) != {'fields', 'notes'}
+                                or proof.get('disclosure_review_sha256') != digest(dr)))
             or (sync and proof.get('normalize_review_sha256') != digest(nr))
             or proof.get('base_transaction_id') != previous['transaction_id']
             or proof.get('raw_review_sha256') != digest(review)
@@ -237,6 +293,7 @@ def _context_plan(root, previous, authorization_ref, update):
     coverage = {x['source_id']: x for x in notes['covered_sources']}
     reported = previous['raw_admission']['reported_sources']
     changed = set()
+    edits = {} if disclosure else None
     periods = {}
     for name, source in replacements.items():
         if name == norm_name:
@@ -248,7 +305,7 @@ def _context_plan(root, previous, authorization_ref, update):
             if (sid not in reported or sid not in coverage
                     or coverage[sid]['content_sha256'] != files[name]):
                 raise ValueError('待改来源必须为已发布且覆盖匹配的原披露')
-            delta = _context_delta(before, candidate)
+            delta = _context_delta(before, candidate, edits)
             changed.update(r['id'] for r in delta)
             if sync:
                 originals = {r['id']: r for r in before['records']}
@@ -262,7 +319,12 @@ def _context_plan(root, previous, authorization_ref, update):
             coverage[sid]['content_sha256'] = source['sha256']
         documents[name] = candidate
         hashes[name] = source['sha256']
-    if digest(notes) != digest(documents[note_name]):
+    scoped_ids = changed
+    if disclosure:
+        if edits != dr['fields']:
+            raise ValueError('披露更正字段与逐条批准范围不符')
+        scoped_ids = changed | _disclosure_notes(notes, documents[note_name], changed, dr['notes'])
+    elif digest(notes) != digest(documents[note_name]):
         raise ValueError('仅准按实际变更更新读取附注覆盖哈希')
     if sync:
         source = replacements[norm_name]
@@ -273,6 +335,16 @@ def _context_plan(root, previous, authorization_ref, update):
     for name in (note_name, norm_name):
         if name in documents:
             content = documents[name]
+            if disclosure and name == note_name:
+                # raw_admission.check binds every applicable limitation by ID and digest.
+                checked = []
+                for note in content['notes']:
+                    if note['category'] in raw_admission.LIMITATIONS and 'selection' not in note:
+                        note = dict(note, record_ids=[])
+                        if 'share_basis' in note:
+                            note['share_basis'] = dict(note['share_basis'], bindings=[])
+                    checked.append(note)
+                content = dict(content, notes=checked)
             if sync and name == norm_name:
                 # Only target_record_id was verified above. Other references remain prohibited.
                 content = {**content, 'records': [dict(r, target_record_id=None) for r in content['records']]}
@@ -281,16 +353,18 @@ def _context_plan(root, previous, authorization_ref, update):
                 raise ValueError('更正涉及读取附注或 Normalize 引用，须走完整审核')
     if (not isinstance(review, dict) or not isinstance(review.get('records'), list)
             or any(not isinstance(e, dict) or e.get('approval_ref') != authorization_ref
-                   or e.get('category') != 'uncontested' or e.get('disposition') != 'save'
+                   or (not disclosure and e.get('category') != 'uncontested') or e.get('disposition') != 'save'
                    for e in review['records'])
-            or {e.get('id') for e in review['records']} != changed):
-        raise ValueError('局部更正清单必须与获批无异议变更逐条相符')
+            or {e.get('id') for e in review['records']} != scoped_ids):
+        raise ValueError('局部更正清单必须与获批范围逐条相符')
     plan = dict(base_transaction_id=previous['transaction_id'], base_files_sha256=digest(files),
                 base_raw=previous['raw_admission'], base_normalize=previous.get('normalize_admission'),
                 dependency_review=update['dependency_review'], review_sha256=digest(review),
                 files_sha256=digest(hashes), replacements=sorted(replacements), count=len(changed))
     if sync:
         plan.update(normalize_review_sha256=digest(nr), synchronized_count=count)
+    if disclosure:
+        plan.update(disclosure_review_sha256=digest(dr), scoped_count=len(scoped_ids))
     _check_context(company, documents, hashes, review, nr, plan)
     return plan
 
@@ -314,10 +388,15 @@ def _check_context(company, documents, hashes, review, normalize_review, plan):
     if errors:
         raise ValueError('局部更正完整集合校验失败: ' + '; '.join(errors[:8]))
     ids = {e['id'] for e in review['records']}
-    subset = [{**p, 'records': [r for r in p['records'] if r['id'] in ids]}
-              for k, p in bundles if k in plan['replacements']]
+    subset = []
+    for k, p in bundles:
+        if k in plan['replacements'] or 'disclosure_review_sha256' in plan:
+            rows = [r for r in p['records'] if r['id'] in ids]
+            if rows:
+                subset.append({**p, 'records': rows})
     scoped = raw_admission.check(subset, review, notes)
-    if (scoped['admitted_count'] != plan['count']
+    if (scoped['admitted_count'] != plan.get('scoped_count', plan['count'])
+            or not set(scoped['reported_sources']) <= set(prior['reported_sources'])
             or set(scoped['reported_sources']) != {p['source']['id'] for p in subset}):
         raise ValueError('更正记录或原披露来源角色不符')
     packets = [p for _, p in bundles]
