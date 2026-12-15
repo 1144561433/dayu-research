@@ -60,7 +60,7 @@ class CatalogTest(unittest.TestCase):
         text = self.view.read_text()
         self.assertIn('2025 年 12 月 31 日', text)
         self.assertIn('源录音%20%281%29.m4a', text)
-        with patch.object(c, 'write_json', side_effect=AssertionError):
+        with patch('src.tasks.material_catalog.write_json', side_effect=AssertionError):
             self.assertEqual(c.publish(self.data, result['json_sha256'], self.root), result)
         self.assertEqual(before, self.view.stat().st_mtime_ns)
 
@@ -113,7 +113,7 @@ class CatalogTest(unittest.TestCase):
     def test_interrupted_publish_and_content_drift(self):
         base = c.publish(self.data, 'new', self.root)['json_sha256']
         self.event['limitations'] = '补核'
-        with patch.object(c, 'write_json', side_effect=OSError), self.assertRaises(OSError):
+        with patch('src.tasks.material_catalog.write_json', side_effect=OSError), self.assertRaises(OSError):
             c.publish(self.data, base, self.root)
         with self.assertRaisesRegex(ValueError, '不一致'):
             c.read_catalog(self.root)
