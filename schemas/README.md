@@ -13,6 +13,7 @@
 - [登记公司停用设置与兼容股票列表 v0.1.0](watchlist/v0.1.0/README.md)：`config/watchlist.json` 的结构、读写约定及完整校验器。
 - [财报披露计划 v0.1.0](disclosure-plan/v0.1.0/README.md)：`records/disclosure/财报披露计划.json` 的结构、读写约定及校验器。
 - [股东大会到期下载跟进 v0.1.0](shareholder-meetings/v0.1.0/README.md) 仅跟进年度股东大会、临时股东大会及其会议资料，按场次独立于财报披露计划。
+- [公司公开活动资料 v1.0.0](ir-public-events/v1.0.0/README.md) 对应累计清单的场次身份、稿件与录音版本和 Markdown 视图。
 
 版本目录标识各自 schema 的契约版本。研究数据按 `research-data` 保存，Normalize 判断按 `normalize` 保存，读取附注按 `reading-notes` 保存。三类文件均在 `data/` 增量保存当前内容。将读取所需的最终说明及有效用户选值保存在读取附注，保留决定所绑定的版本及必要依据于 `records/reviews/<任务ID>/`，过程草稿写入 `orch/`；`orch/` 不可用时，仍从 `data/` 返回原值、批注和有效选值。财报提取任务执行 [财务数据提取协议](../handbook/财务数据提取.md)；Normalize 判断执行 [Normalize 协议](../handbook/Normalize.md)。
 

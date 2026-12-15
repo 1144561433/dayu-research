@@ -28,6 +28,19 @@
 
 例如 `events["ir-1"]` 的 `company` 为“示例”、`meeting_kind` 为“年度股东大会”。[股东大会入口](../financial_reports/README.md#股东大会选择)在下一正常轮读取并标出本场 `evidence_sha256`。以同主体、同一活动 ID 的已核关联及证据确认接收，之前保持待核且不自行下载。接收后不再作为公开活动待补。改期或新材料沿原 ID 更新依据，禁止双写下载状态。
 
+## 累计清单
+
+按[清单契约](../../../schemas/ir-public-events/v1.0.0/README.md)维护 `output/公司公开活动资料.json` 及其同名 Markdown。以当前 JSON 和其文件 SHA-256 为基线，按跟进记录中的活动 ID 合并已核变化，保留范围外场次、多稿、限制和旧依据。先保存跟进并释放锁，再处理清单。完整候选放在 `orch/workpapers/<run_id>/`。发布前逐场核对实际新增、时间轴配对、底本选择、来源与限制，核对摘要中的数字和范围。
+
+在项目根目录执行。子端仅在清单有变时使用第一条，父子分别用第二条核验。两条均返回文件哈希、公司数、场次数、资料数和本地链接数。
+
+```sh
+.venv/bin/python -m src.tasks.ir_public_events.catalog --publish "$candidate" --base-sha256 "$base_sha256"
+.venv/bin/python -m src.tasks.ir_public_events.catalog
+```
+
+仅有历史 Markdown 时基线用其文件 SHA-256，首份 JSON 必须能逐字节复现原清单。确认从未交付过且两份均不存在时才用 `new`。版本冲突先重读并重新合并，缺失、校验失败或部分写入时暂停交付。按契约核实原候选后恢复，禁止重跑收集或通知。
+
 ## 验收与返回
 
 按[任务书的逐场验收要求](../../../config/schedule/tasks/公司公开活动资料收集.md#交付与父子边界)核对本轮来源、身份、窗口、版本、实际覆盖和未决部分，确认可返回后再发布回执。只从已核依据形成可读结果。将永久保留的原件及支持交付的必要依据放在获准持久位置，其余候选/原始抓取/命令日志不整体搬入records。
