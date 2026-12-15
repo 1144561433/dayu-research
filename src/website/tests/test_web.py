@@ -66,6 +66,60 @@ class WebTests(unittest.TestCase):
         self.assertEqual(self.client.get('/api/plan').status_code,200)
         self.assertEqual(self.client.get('/api/jobs').json(),[])
 
+    def test_signed_recording_from_quarter_and_byte_ranges(self):
+        from html import unescape
+        self.login()
+        root = self.settings.root
+        quarter = root/'output/transcript/EXAMPLE/EXAMPLE-Q1.md'
+        quarter.parent.mkdir(exist_ok=True)
+        (root/'output/report/example.md').write_text('[季度](../transcript/EXAMPLE/EXAMPLE-Q1.md)')
+        quarter.write_text('[会议录音](../../../1财报/示例/留存.m4a)')
+        recording = root/'1财报/示例/留存.m4a'
+        recording.parent.mkdir(parents=True, exist_ok=True)
+        content = b'0123456789' * 7000
+        recording.write_bytes(content)
+        url = self.client.get('/api/documents/reports').json()[0]['url']
+        for _ in range(2):
+            page = self.client.get(url)
+            self.assertEqual(page.status_code, 200)
+            url = unescape(re.search(r'href="(/read\?[^"]+)"', page.text)[1])
+        result = self.client.get(url)
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(result.headers['content-type'], 'audio/mp4')
+        self.assertEqual(result.headers['content-disposition'], 'inline')
+        self.assertEqual(result.content, content)
+        for span, start, end in [('0-1', 0, 2), ('42-', 42, 70000), ('-10', 69990, 70000),
+                                 ('69998-90000', 69998, 70000)]:
+            result = self.client.get(url, headers={'Range': 'bytes=' + span})
+            self.assertEqual(result.status_code, 206)
+            self.assertEqual(result.headers['content-range'], f'bytes {start}-{end-1}/70000')
+            self.assertEqual(result.content, content[start:end])
+        for span in ('70000-', '-0', '9-4'):
+            result = self.client.get(url, headers={'Range': 'bytes=' + span})
+            self.assertEqual(result.status_code, 416)
+            self.assertEqual(result.headers['content-range'], 'bytes */70000')
+        self.assertEqual(self.client.get(url + 'x').status_code, 400)
+        recording.unlink()
+        recording.symlink_to(quarter)
+        self.assertEqual(self.client.get(url).status_code, 400)
+        self.client.cookies.clear()
+        self.assertEqual(self.client.get(url, follow_redirects=False).status_code, 303)
+
+    def test_recordings_only_under_financial_sources(self):
+        from html import unescape
+        self.login()
+        root = self.settings.root
+        (root/'1财报').mkdir(exist_ok=True)
+        (root/'1财报/meeting.mp3').write_bytes(b'ID3')
+        (root/'output/report/meeting.m4a').write_bytes(b'other')
+        (root/'output/report/example.md').write_text('[留存版](../../1财报/meeting.mp3)\n\n[其他](meeting.m4a)')
+        page = self.client.get(self.client.get('/api/documents/reports').json()[0]['url'])
+        source, other = re.findall(r'href="(/read\?[^"]+)"', page.text)
+        result = self.client.get(unescape(source))
+        self.assertEqual(result.headers['content-type'], 'audio/mpeg')
+        self.assertEqual(result.content, b'ID3')
+        self.assertEqual(self.client.get(unescape(other)).status_code, 400)
+
     def test_real_report_render_and_quarter_link_access(self):
         self.login();root=self.settings.root
         (root/'output/report/example.md').write_text('# Report\n\n[quarter](../transcript/季度总结/EXAMPLE-Q1.md)\n\n<!-- TRACE_SHOULD_STAY_HIDDEN -->')

@@ -1,5 +1,7 @@
 """Network-restricted web surface; files and runner requests have separate owners."""
 import hmac
+import os
+import re
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -13,6 +15,47 @@ from starlette.concurrency import run_in_threadpool
 from .data import Conflict, Repository
 from .render import render_markdown
 from .auth import SESSION_SECONDS
+
+
+AUDIO_TYPES = {'.m4a': 'audio/mp4', '.mp3': 'audio/mpeg'}
+
+
+def recording_response(handle, media_type, byte_range):
+    """Serve one byte range from the verified descriptor, never reopen by path."""
+    size = os.fstat(handle.fileno()).st_size
+    start, stop = 0, size
+    headers = {'Accept-Ranges': 'bytes', 'Content-Disposition': 'inline'}
+    # Ignore unsupported units and multipart ranges and serve the full resource.
+    match = re.fullmatch(r'bytes=([0-9]{0,20})-([0-9]{0,20})', byte_range.strip(), re.I)
+    partial = match and any(match.groups())
+    if partial:
+        first, last = match.groups()
+        if first:
+            start = int(first)
+            if last:
+                stop = min(size, int(last) + 1)
+        else:
+            start = max(0, size - int(last))
+        if start >= stop:
+            handle.close()
+            return JSONResponse({'error': '录音范围无效'}, status_code=416,
+                                headers={'Content-Range': f'bytes */{size}'})
+        headers['Content-Range'] = f'bytes {start}-{stop - 1}/{size}'
+    headers['Content-Length'] = str(stop - start)
+
+    def chunks():
+        with handle:
+            handle.seek(start)
+            remaining = stop - start
+            while remaining:
+                block = handle.read(min(65536, remaining))
+                if not block:
+                    break
+                remaining -= len(block)
+                yield block
+
+    return StreamingResponse(chunks(), status_code=206 if partial else 200,
+                             media_type=media_type, headers=headers)
 
 
 def create_app(settings, auth, client, port=8765):
@@ -144,6 +187,9 @@ def create_app(settings, auth, client, port=8765):
                 html, headings = '<pre>' + escape(content) + '</pre>', []
             return page('document.html', request, title=display['title'] if display else Path(path).stem, display=display, content=Markup(html), headings=headings)
         types = {'.pdf': 'application/pdf', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.zip': 'application/zip', '.csv': 'text/csv', '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'}
+        if suffix in AUDIO_TYPES and path.startswith('1财报/'):
+            return recording_response(repository.files.open(path), AUDIO_TYPES[suffix],
+                                      request.headers.get('range', ''))
         if suffix not in types:
             raise ValueError('此文件类型不允许通过网站打开')
         handle = repository.files.open(path)

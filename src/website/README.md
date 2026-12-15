@@ -8,6 +8,8 @@ FastAPI/Jinja2 工作台。股票列表与自选股新闻、公司公开活动�
 
 工作台顶部与导航保留在视窗内，右侧工作区独立滚动，切换栏目回到顶部；手机上导航位于内容上方，宽表格仍可横向滚动。独立文档阅读页的顶部栏在正文滚动时保持可见，目录和标题跳转为顶栏预留空间；桌面保留左侧目录，手机目录默认收起，展开后与正文一起随页面滚动，选中条目后收起并跳转。登录页使用页面滚动。
 
+文内链接引用的 M4A 和 MP3 留存录音可在浏览器直接打开、拖动回听。仅允许已登录用户通过有效签名访问配置已放行的 `1财报/` 下的普通文件。录音沿用原有路径和链接检查，支持单段字节范围请求。播放能力取决于浏览器对原编码的支持，网站不转码。安装 FFmpeg 后，带 `--browser` 的 Seatbelt 验证会生成临时静音 M4A，检查从季度总结打开及跳转回听。
+
 ## 日常启动
 
 以下服务命令在提供网站的 Mac 上执行，可以使用本机终端或 SSH 登录。每个终端先进入项目目录：
@@ -86,7 +88,7 @@ lsof -nP -iTCP:8765 -sTCP:LISTEN
 查看三个网站服务的 PID 和实际冻结入口：
 
 ```sh
-ps -axo pid=,command= | rg '/\.website-control/release-[^/]+/entry\.py (web|agent|scheduler-bridge) '
+ps -axo pid=,command= | rg '/(output/web/research|\.website-control)/release-[^/]+/entry\.py (web|agent|scheduler-bridge) '
 ```
 
 核对输出中的项目绝对路径及 `entry.py` 后的角色：`web` 是 Web，`agent` 是 A，`scheduler-bridge` 是通信代理。安装后运行中的旧进程仍指向原冻结目录，只有重启才会使用新版本。
@@ -100,6 +102,8 @@ tail -n 100 .website-control/agent-state/service.log
 ```
 
 前台运行的日志在原终端，未必有这三份日志文件。具体研究任务的输入、结果和 runner 日志从网页“执行记录 → 查看”进入。
+
+发布目录只供本机运行，含冻结配置，不得作为静态站点公开或纳入文档读取范围。启动脚本、`.website-control/current`、账号、IPC、作业库、日志及模型身份仍在控制目录。A 对整个 `output/web/research/` 只读，不能替换其祖先目录。首次从旧布局迁移时，旧 A 对该路径有写权限，须先按下节停止 Web、核清作业并停止旧 A，再冻结。旧版控制目录下的发布可供切换失败时恢复。
 
 ## 停止与重启
 
@@ -180,7 +184,7 @@ website.json 中的路径及协议登记、网站代码、共享选择器及其�
 
 来源网段按直接连接 IP 校验，不信任转发头；Host 必须匹配实际 socket 目的 IP 和端口，`localhost` 仅可用于回环地址。直接使用数值 IP 或本机 `localhost`，不支持反向代理或自定义域名。Seatbelt 只对同一监听端口放行，非回环监听使用原生通配 host；精确 CIDR 在 HTTP 层实施，范围外返回403，不能视为 TCP 握手拒绝。当前 LAN 使用明文 HTTP；需要传输保密时另行配置 HTTPS。
 
-安装器将代码、schema/完整校验器、业务配置和策略冻结到 `.website-control/release-*`，生成三个独立启动脚本。脚本先进入各自 Seatbelt，再启动 Python；正常启动不在无沙箱父进程加载 `src/` 下的可写业务代码。`.website-control/` 不在业务写入范围内，仅专用状态/临时目录可写。不要从服务或 Agent 内运行安装器，也不要让其他自动程序无审核地执行安装；重新安装是可信操作。
+安装器将代码、schema/完整校验器、业务配置和策略冻结到 `output/web/research/release-*`，生成三个独立启动脚本。脚本先进入各自 Seatbelt，再启动 Python；正常启动不在无沙箱父进程加载 `src/` 下的可写业务代码。`.website-control/` 不在业务写入范围内，仅专用状态/临时目录可写。不要从服务或 Agent 内运行安装器，也不要让其他自动程序无审核地执行安装；重新安装是可信操作。
 
 ## 常见访问问题
 

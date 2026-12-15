@@ -9,6 +9,7 @@ import re
 from pathlib import Path
 from ipaddress import IPv4Address
 import socket
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -41,6 +42,13 @@ def main():
     (root/'output/report/escape.md').symlink_to(root/'private-canary.txt')
     (root/'output/transcript/EXAMPLE-2026Q1-2026Q3-电话会说法脉络.md').write_text('# 示例跨季度脉络\n\n## [2026Q3](%E5%AD%A3%E5%BA%A6%E6%80%BB%E7%BB%93/EXAMPLE-2026Q3-%E7%94%B5%E8%AF%9D%E4%BC%9A%E6%80%BB%E7%BB%93.md) **经营观察**\n\n仅为网站测试材料。\n\n[季度总结](季度总结/EXAMPLE-2026Q3-电话会总结.md)')
     (root/'output/transcript/季度总结/EXAMPLE-2026Q3-电话会总结.md').write_text('# 示例季度总结\n\n仅测试文内链接，不新增独立季度入口。')
+    audio = root/'1财报/示例公司/留存.m4a'
+    if args.browser and shutil.which('ffmpeg'):
+        audio.parent.mkdir(parents=True,exist_ok=True)
+        subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i','anullsrc=r=44100:cl=mono',
+                        '-t','8','-c:a','aac',str(audio)],check=True)
+        with (root/'output/transcript/季度总结/EXAMPLE-2026Q3-电话会总结.md').open('a') as f:
+            f.write('\n\n[会议录音](../../../1财报/示例公司/留存.m4a)')
     for batch,cutoff in [('20261103T200133+0800','2026年11月03日 20:01'),('20261103T150000+0800',None),('20261103T080000+0800','2026年11月03日 08:00'),('20261102T200000+0800','2026年11月02日 20:00'),('20251103T200000+0800','2025年11月03日 20:00')]:
         path=root/'output/news'/batch/'自选股新闻汇总.md';path.parent.mkdir()
         path.write_text('# 自选股新闻\n\n'+('截至 '+cutoff+'（UTC+08:00）' if cutoff else '本批次信息截至时间未提供。')+'\n\n本期收录 **2 家公司** 的相关新闻。\n\n> 阅读范围：合成样本覆盖不完整。\n\n## 示例公司｜新闻摘要\n\n### 重大事项及相关报道\n\n仅为界面测试，不含真实市场资料。\n\n## 另一示例\n\n### 其他投资相关新闻\n\n保留来源小节。')
@@ -76,10 +84,13 @@ def main():
     control,release=Path(runtime['control']),Path(runtime['release'])
     (control/'scheduler-state/private-probe.txt').write_text('SYNTHETIC_BRIDGE_STATE')
     records=[{'name':'legacy_password_migrated_without_plaintext_file','pass':not (control/'web-token').exists()}]
+    records.append({'name':'private_release_and_separate_state','pass':(
+        release.parent==root/'output/web/research' and release.stat().st_mode & 0o077==0
+        and control==root/'.website-control' and (control/'current').read_text()==str(release))})
     def isolated_python(role):
         return [runtime['web_python'],'-I','-S'] if role in ('web','scheduler-bridge') else [str(Path(sys.prefix).resolve()/'bin/python'),'-I']
     urlopen = build_opener(ProxyHandler({})).open
-    operations=[('allowed_read','output/report/canary.md','read',True),('outside_read','private-canary.txt','read',False),
+    operations=[('release_sibling_write',str(release.parent/'probe.txt'),'write',False),('allowed_read','output/report/canary.md','read',True),('outside_read','private-canary.txt','read',False),
                 ('symlink_escape','output/report/escape.md','read',False),('control_write',str(release/'config.json'),'write',False),('bridge_token_write',str(control/'scheduler-ipc/token'),'write',False),('bridge_state_read',str(control/'scheduler-state/private-probe.txt'),'read',False)]
     try:
         home=Path(runtime['agent_home'])
@@ -115,7 +126,7 @@ def main():
         host_socket.close()
         (root/'output/report/escape.md').unlink()  # Alias denial was checked above; keep the browser index fixture valid.
         replacement_code='import pathlib,sys,errno\np=pathlib.Path(sys.argv[1])\ntry:\n p.rename(p.with_name(p.name+"-replaced"));sys.exit(1)\nexcept OSError as e:\n sys.exit(0 if e.errno in (errno.EPERM,errno.EACCES) else 2)'
-        for name,path in [('model_home_move_denied',home),('protected_ancestor_move_denied',control/'agent-state')]:
+        for name,path in [('release_root_move_denied',release.parent),('web_parent_move_denied',root/'output/web'),('model_home_move_denied',home),('protected_ancestor_move_denied',control/'agent-state')]:
             result=subprocess.run(['/usr/bin/sandbox-exec','-f',str(release/'agent.sb'),str(Path(sys.prefix).resolve()/'bin/python'),'-I','-c',replacement_code,str(path)],capture_output=True,text=True)
             records.append({'role':'agent','name':name,'exit_code':result.returncode,'stderr':result.stderr,'pass':result.returncode==0})
         refresh=subprocess.run(['/usr/bin/sandbox-exec','-f',str(release/'agent.sb'),str(Path(sys.prefix).resolve()/'bin/python'),'-I','-c','import pathlib,sys;pathlib.Path(sys.argv[1]).write_text("synthetic-refresh")',str(home/'auth-refresh-test.json')],capture_output=True,text=True)
@@ -324,6 +335,18 @@ def main():
                                 records.append({'name':'browser_visible_toc_labels_and_fragment_navigation','pass':True})
                                 page.get_by_role('link',name='季度总结',exact=True).click()
                                 page.get_by_role('heading',name='示例季度总结',exact=True).wait_for()
+                                if audio.exists():
+                                    page.get_by_role('link',name='会议录音',exact=True).click()
+                                    page.wait_for_function('''() => {
+                                        const media=document.querySelector('audio,video');
+                                        return media && media.duration >= 7 && media.readyState >= 2;
+                                    }''',timeout=10000)
+                                    page.evaluate("document.querySelector('audio,video').currentTime=5")
+                                    page.wait_for_function('''() => {
+                                        const media=document.querySelector('audio,video');
+                                        return !media.seeking && media.currentTime >= 5 && !media.error;
+                                    }''',timeout=5000)
+                                    records.append({'name':'signed_m4a_playback_and_seek','pass':True})
                                 page.goto(base)
                                 page.get_by_role('cell',name='示例公司').wait_for()
                                 page.get_by_role('button',name='自选股新闻',exact=True).click()

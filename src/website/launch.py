@@ -175,9 +175,20 @@ def install(root, config, port=8765, provider=None, agent_source=None, local_por
         if not stat.S_ISSOCK(endpoint.stat().st_mode):
             raise ValueError('调度端点不是 Unix socket')
         settings.data['execution']['scheduler']['remote'] = 'unix://' + str(endpoint)
+    # Keep private state out of output and reserve this subtree for frozen releases.
+    releases = root / 'output/web/research'
+    if any(path.is_symlink() for path in (root / 'output', releases.parent, releases)):
+        raise ValueError('发布目录及其父目录不能为符号链接')
+    reserved = Path(str(releases).casefold())
+    for directory in settings.public_roots:
+        public = Path(str((root / directory).resolve()).casefold())
+        if public.is_relative_to(reserved) or reserved.is_relative_to(public):
+            raise ValueError('网站发布目录不能与文档读取范围重叠')
+    releases.mkdir(mode=0o700, parents=True, exist_ok=True)
+    releases.chmod(0o700)
     migrate_legacy(control)
-    release = control / ('release-' + datetime.now().strftime('%Y%m%dT%H%M%S') + '-' + uuid.uuid4().hex[:8])
-    release.mkdir()
+    release = releases / ('release-' + datetime.now().strftime('%Y%m%dT%H%M%S') + '-' + uuid.uuid4().hex[:8])
+    release.mkdir(mode=0o700)
     shutil.copytree(Path(__file__).parent, release / 'website', ignore=shutil.ignore_patterns('__pycache__', 'tests', 'mockups', 'experiments'))
     freeze_web_dependencies(release / 'web-libs')
     for section in ('watchlist', 'disclosure_plan'):
@@ -261,7 +272,7 @@ def install(root, config, port=8765, provider=None, agent_source=None, local_por
     remote = settings.data['execution']['scheduler']['remote']
     remote_path = remote[len('unix://'):] if remote else None
     bridge_socket, bridge_token = control / 'scheduler-ipc/bridge.sock', control / 'scheduler-ipc/token'
-    protected = [release, control / 'ipc/token']
+    protected = [releases, control / 'ipc/token']
     if agent_home:
         protected += [agent_home / 'config.toml', agent_home / (selected_provider + '.config.toml'), agent_home / 'rules']
     a_profile = profile(common + agent_dirs + exceptions + [str(agent_state), str(control / 'ipc')],
