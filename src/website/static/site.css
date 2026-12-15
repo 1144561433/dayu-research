@@ -32,6 +32,10 @@ dialog { width: min(660px,94vw); max-height: 90dvh; overflow: auto; padding: 26p
 dialog h2 { margin-bottom: 16px }
 dialog::backdrop { background: #081e3966 }
 .dialog-actions { justify-content: flex-end; margin-top: 24px }
+#job-dialog[open] { display: flex; flex-direction: column; overflow: hidden; padding: 0 }
+#job-dialog>header { display: flex; align-items: center; justify-content: space-between; padding: 16px 24px; border-bottom: 1px solid var(--line) }
+#job-dialog h2 { margin: 0 }
+#job-content { overflow: auto; overscroll-behavior: contain; padding: 0 24px 24px }
 .danger { color: light-dark(#a6322c,#ffaead); margin-right: auto; border: 0 }
 .log-actions { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line) }
 .log-button { color: var(--accent); font-size: 13px }

@@ -31,7 +31,10 @@
 </dialog>
 
 <dialog id="task-dialog"><form id="task-form"><h2 id="task-title">维护调度任务</h2><label>任务名称<input name="task" required></label><label>任务定义<textarea name="definition" rows="9" required></textarea></label><label>触发规则<textarea name="schedule" rows="4" required placeholder="填写运行时间或 Cron。未指定时区时沿用当前调度时区。"></textarea></label><p class="muted">请在“执行记录”查看原调度 Agent 的处理结果。修改已暂停的任务会保留暂停状态。</p><div class="dialog-actions"><button type="button" id="task-delete" class="danger">删除任务</button><button type="button" data-close>取消</button><button class="primary">提交维护请求</button></div></form></dialog>
-<dialog id="job-dialog"><h2>执行详情</h2><div id="job-content"></div><div class="dialog-actions"><button data-close>关闭</button></div></dialog>
+<dialog id="job-dialog" aria-labelledby="job-title">
+  <header><h2 id="job-title">执行详情</h2><button type="button" data-close>关闭</button></header>
+  <div id="job-content"></div>
+</dialog>
 <dialog id="task-run-dialog">
   <form id="task-run-form">
     <h2>立即执行任务</h2>
