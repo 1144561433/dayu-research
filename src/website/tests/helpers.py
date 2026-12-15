@@ -52,3 +52,29 @@ def fixture():
     (root / 'config/schedule/tasks/示例.md').write_text('# 示例任务\n只处理示例。')
     register(root)
     return temporary, Settings(root, data)
+
+
+def example_activity(root):
+    from src.tasks.ir_public_events import catalog
+    from src.website.activities import PROTOCOL
+    text = root / '1财报/Example/发言.md'
+    text.parent.mkdir(parents=True, exist_ok=True)
+    text.write_text('# 示例发言\n仅为本机测试')
+    review = 'records/reviews/example/source.md'
+    (root / review).parent.mkdir(parents=True, exist_ok=True)
+    (root / review).write_text('PRIVATE_REVIEW')
+    material = dict(path=text.relative_to(root).as_posix(), sha256=catalog.digest(text),
+                    kind='reading', label='原稿', preferred=True, preference_basis='已核',
+                    version=None, source=None)
+    event = dict(event_id='opaque:one', company='Example', display_name='Example', ticker=None,
+                 title='示例投资者大会', event_date='2026-03-02', latest_added_date='2026-03-03',
+                 source_url=None, source_label=None, limitations='见[说明](../' + review + ')',
+                 review_paths=[review], materials=[material])
+    data = dict(schema_version='1.0.0', updated_on='2026-03-03', summary_md='', notes_md='', events=[event])
+    (root / catalog.FOLLOWUP).write_text(json.dumps({'events': {event['event_id']: event}}))
+    (root / catalog.CATALOG).write_text(json.dumps(data))
+    (root / catalog.VIEW).write_bytes(catalog.render(data))
+    (root / PROTOCOL).write_text('示例活动协议')
+    library = root / 'output/web/public-events'
+    library.mkdir(parents=True)
+    return library

@@ -198,6 +198,17 @@ def install(root, config, port=8765, provider=None, agent_source=None, local_por
     # small import closure beside them, without importing writable project code.
     source_root = Path(__file__).resolve().parents[2]
     for rel in ('src/tasks/company_scope.py', 'src/research_tools/artifacts.py',
+                'src/research_tools/media.py', 'src/research_tools/media_common.py',
+                'src/web_transcript/events.py',
+                'src/web_transcript/library.py', 'src/web_transcript/site.py',
+                'src/web_transcript/templates/index.html', 'src/web_transcript/templates/report.html',
+                'src/tasks/material_catalog.py', 'src/tasks/ir_public_events/catalog.py',
+                'src/tasks/financial_reports/meeting_catalog.py', 'src/tasks/financial_reports/meetings.py',
+                'schemas/file_transactions.py', 'schemas/ir-public-events/v1.0.0/schema.json',
+                'schemas/shareholder-meetings/v0.1.0/schema.json',
+                'schemas/shareholder-meeting-catalog/v1.0.0/schema.json',
+                'schemas/web-transcript/v1.0.0/site-config.schema.json',
+                'schemas/web-transcript/v1.0.0/report-data.schema.json',
                 'schemas/company-registry/v0.1.0/schema.json',
                 'schemas/watchlist/v0.1.0/validate.py', 'schemas/watchlist/v0.1.0/schema.json'):
         target = release / rel
@@ -258,6 +269,7 @@ def install(root, config, port=8765, provider=None, agent_source=None, local_por
     (release / 'runtime.json').write_text(json.dumps(runtime, indent=2))
     common = [str(release), str(root / '.venv'), str((root / '.venv').resolve()), *SYSTEM_READ, str(Path(sys.executable).resolve().parent.parent)]
     web_dirs = [str(root / path) for path in settings.public_roots] + [str(control / 'web-state')]
+    web_dirs.append(str(root / 'output/web/public-events'))
     web_files = [str(settings.path(x)) for x in ('watchlist', 'disclosure_plan')] + [str(control / 'ipc/token'), str(control / 'ipc/broker.sock'), str(settings.path('watchlist').parent)]
     writable, patterns = [], []
     if settings.shared_watchlist:

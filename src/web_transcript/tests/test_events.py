@@ -169,7 +169,14 @@ class EventTests(unittest.TestCase):
         self.assertFalse(data["audioFile"])
         self.assertIsNone(data["segments"][0]["startSec"])
         self.assertEqual(library.catalog(source="meetings")["events"][0]["status"], "同版")
-        self.assertIn('data-category="临时股东大会"', (self.out / rep["html"]).read_text())
+        page = BeautifulSoup((self.out / rep["html"]).read_text(), "html.parser")
+        home = BeautifulSoup((self.out / "index.html").read_text(), "html.parser")
+        self.assertEqual(page.body["data-category"], "临时股东大会")
+        self.assertEqual(page.select_one("#category").get_text(), "临时股东大会")
+        self.assertEqual(page.select_one("#backLink")["href"], "index.html")
+        self.assertEqual(home.select_one(".item .category").get_text(), "临时股东大会")
+        self.assertEqual([t["href"] for t in home.select(".categories a")],
+                         ["#all", "#events", "#agm", "#egm"])
 
     def test_new_catalog_and_index_are_independent_of_archived_site(self):
         old = self.root / "output/web/dayu-research-site"

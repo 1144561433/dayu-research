@@ -86,7 +86,7 @@ class Jobs:
         if payload['id'] != str(uuid.UUID(payload['id'])):
             raise ValueError('请求 ID 必须为规范 UUID')
         if payload.get('action') == 'execute':
-            if set(payload) - {'id', 'action', 'protocol', 'prompt', 'parent_id'} or not {'id', 'action', 'protocol', 'prompt'} <= set(payload):
+            if set(payload) - {'id', 'action', 'protocol', 'prompt', 'parent_id', 'activities'} or not {'id', 'action', 'protocol', 'prompt'} <= set(payload):
                 raise ValueError('未知执行请求字段')
             protocols = self.settings.data['execution']['protocols']
             if payload['protocol'] not in protocols or payload['protocol'] == 'schedule':
@@ -95,6 +95,13 @@ class Jobs:
                 raise ValueError('请填写公司名称、证券代码或本次补充说明（最多 30000 字）。')
             if not self.settings.data['execution']['provider'] or not self.agent_home:
                 raise ValueError('尚未配置 runner provider 和专用 Codex home')
+            if payload['protocol'] == 'activity' and 'parent_id' not in payload:
+                from .activities import PROTOCOL, validate_selection
+                if protocols['activity']['path'] != PROTOCOL:
+                    raise ValueError('请核对活动协议登记。')
+                validate_selection(self.settings, payload.get('activities'))
+            elif 'activities' in payload:
+                raise ValueError('仅新建活动任务时可以选择场次。')
             if 'parent_id' in payload:
                 parent = self.get(payload['parent_id'])
                 if parent['payload']['action'] != 'execute' or parent['payload']['protocol'] != payload['protocol'] or parent['status'] not in ('finished', 'failed', 'interrupted_checked'):
@@ -243,6 +250,9 @@ class Jobs:
                 '按本次请求保存的协议副本执行。用户明确输入优先，未填写的可选项采用本轮协议内置默认值。'
                 '首次启动时固定并记录授权范围、信息截止及时区。默认值足以确定的事项直接推进。\n'
             )
+        if 'activities' in payload:
+            from .activities import instructions as activity_instructions
+            instructions += activity_instructions(payload['activities'])
         instructions += (
             '按 handbook/README.md 的“分步执行与接续”核定本轮交付终点，按所选协议读取适用的总纲、模板和规则，'
             '在任务记录中保留实际依赖版本、已核成果和接续依据。预填的公司及证券列表仅提供身份，不等于授权全部上市市场的全部资料。'

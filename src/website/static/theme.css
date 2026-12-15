@@ -1,4 +1,5 @@
-/* 工作台通过静态路由加载，活动页在构建时内嵌。 */
+/* Initial visual design generated with AI and adapted by dayu-research contributors.
+   工作台通过静态路由加载，活动页在构建时内嵌。 */
 :root {
   color-scheme: light dark;
   --bg: light-dark(#f6f5f0, #101925);

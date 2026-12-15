@@ -40,6 +40,9 @@ class Server(socketserver.ThreadingUnixStreamServer):
     def dispatch(self, method, args):
         if method == 'submit' and set(args) == {'payload'}:
             return self.jobs.submit(args['payload'])
+        if method == 'activities' and not args:
+            from .activities import activities
+            return activities(self.jobs.settings)
         if method == 'company_scope' and not args:
             from .registry import company_scope
             return company_scope(self.jobs.settings)

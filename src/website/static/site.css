@@ -83,6 +83,33 @@ tbody tr:hover { background: color-mix(in srgb,var(--soft) 38%,var(--surface)) }
 .plan-item .document-fields { grid-template-columns: 1fr; gap: 2px }
 .plan-item dd { margin-bottom: 8px }
 
+/* 公司活动 */
+.activity-bar { margin: 8px 0 16px; font-size: 13px }
+.activity-bar>a { margin-left: auto }
+.activity-company { display: flex; gap: 8px; align-items: baseline }
+.activity-company input { accent-color: var(--accent); margin: 0; width: 16px; height: 16px; flex: none }
+.activities-table table { table-layout: fixed }
+.activities-table th:first-child { width: 25% }
+.activities-table th:last-child { width: 20% }
+.activities-table td { overflow-wrap: anywhere }
+.activities-table details { margin-top: 5px }
+.activities-table details p { margin: 5px 0 0 }
+.activity-tag { display: inline-block; background: var(--soft); color: var(--accent); font-size: 12px; border-radius: 4px; padding: 1px 6px; margin: 0 8px 2px 0 }
+.activity-actions { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; font-size: 13px }
+.activity-actions .muted { flex-basis: 100% }
+#run-activities { max-height: 22dvh; overflow-y: auto; padding-left: 20px; font-size: 14px; overflow-wrap: anywhere }
+@media (max-width: 900px) {
+  .activities-table table { display: block; min-width: 0 }
+  .activities-table thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden }
+  .activities-table tbody { display: block }
+  .activities-table tr { display: grid; padding: 16px; gap: 10px }
+  .activities-table tr+tr { border-top: 1px solid var(--line) }
+  .activities-table td { padding: 0; border: none }
+  .activities-table td:first-child>div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap }
+  .activity-actions { border-top: 1px solid var(--line); padding-top: 8px }
+  .activity-bar { gap: 8px 14px }
+}
+
 /* 列表和正文保持同一标题层次。 */
 details { margin-top: 12px }
 summary:hover { color: var(--accent) }
@@ -147,7 +174,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.8 var(--mono)
   .heading h1 { font-size: 22px }
   .toolbar .search { flex-basis: 160px; max-width: none }
   .table-wrap table { min-width: 660px }
-  .plan-table table,.stocks-table table,.tasks-table table { min-width: 0 }
+  .activities-table table,.plan-table table,.stocks-table table,.tasks-table table { min-width: 0 }
   .stocks-table thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden }
   .stocks-table tbody { display: block }
   .stocks-table tbody tr { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: start; gap: 8px; padding: 16px }

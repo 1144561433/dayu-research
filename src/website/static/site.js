@@ -28,8 +28,8 @@ if ($('#content')) {
   let requestId=null, submittedPayload=null, loadGeneration=0, viewState='loading';
   let runDrafts={}, runProtocol=null, runCompany=null;
   let runningTask=null;
-  const names={stocks:'股票列表',news:'自选股新闻',reports:'研究报告',plan:'财报日历',jobs:'执行记录',tasks:'调度任务',transcript:'电话会跨季度脉络'};
-  const notes={stocks:'新登记公司自动纳入自选股新闻和公开活动资料收集。启停不影响财报下载。',news:'按信息截止日期分组，无法识别时按批次日期归档。列表时间为北京时间。',reports:'阅读业绩摘要、公司定性分析和估值报告。',plan:'按公司和实际财务期间汇总，日期采用官方公布的当地日期。可展开查看业绩公告或发布活动的依据。',jobs:'关闭网页不会取消任务。“运行结束”只表示执行进程已结束，交付结果和缺口请查看详情。',tasks:'由原调度 Agent 处理请求。维护是否生效、手动请求是否受理，请查看“执行记录”。',transcript:'按观察区间查看管理层的说法、行动与结果。如有季度总结，可从报告正文链接打开。'};
+  const names={activities:'公司活动',stocks:'股票列表',news:'自选股新闻',reports:'研究报告',plan:'财报日历',jobs:'执行记录',tasks:'调度任务',transcript:'电话会跨季度脉络'};
+  const notes={activities:'活动日期按举办地，资料新增日按北京时间。选择缺篇或旧版制作本地双语网页。',stocks:'新登记公司自动纳入自选股新闻和公开活动资料收集。启停不影响财报下载。',news:'按信息截止日期分组，无法识别时按批次日期归档。列表时间为北京时间。',reports:'阅读业绩摘要、公司定性分析和估值报告。',plan:'按公司和实际财务期间汇总，日期采用官方公布的当地日期。可展开查看业绩公告或发布活动的依据。',jobs:'关闭网页不会取消任务。“运行结束”只表示执行进程已结束，交付结果和缺口请查看详情。',tasks:'由原调度 Agent 处理请求。维护是否生效、手动请求是否受理，请查看“执行记录”。',transcript:'按观察区间查看管理层的说法、行动与结果。如有季度总结，可从报告正文链接打开。'};
   const states={queued:'等待执行',running:'执行中',finished:'运行结束',failed:'失败',interrupted:'已中断，需核对',interrupted_checked:'中断已核对',dispatching:'正在投递',submitted:'已投递，待回执',unknown:'结果未核清',applied:'已生效',needs_input:'待补充'};
   const jobState=job=>job.payload.action==='schedule'&&job.payload.operation==='run'&&job.status==='applied'?'手动请求已受理':(states[job.status]??job.status);
   function button(text, fn, cls='link-button') {const b=el('button',text,cls); b.type='button';b.addEventListener('click',guard(fn));return b;}
@@ -116,9 +116,80 @@ if ($('#content')) {
     reports:'暂无研究报告。',
     transcript:'暂无电话会跨季度脉络。'
   };
+  const chosen = new Set();
+  let warnings=[], runActivities=null;
+  const activityLabel = row => [row.company, row.event_date || '日期待核', row.title].join(' · ');
+  function activityLink(label,url) {
+    const a=link(label,url);
+    a.target='_blank';a.rel='noopener';
+    return a;
+  }
+  function showActivities(content, status) {
+    const kind=$('#activity-kind').value, order=$('#activity-date').value;
+    const query=$('#search').value.trim().toLowerCase();
+    const rows=data.filter(r=>(!kind || r.category===kind) && (!status || r.status===status)
+      && [activityLabel(r),r.display_name,r.ticker,r.latest_added_date].join(' ').toLowerCase().includes(query))
+      .sort((a,b)=>(b[order]||'').localeCompare(a[order]||''));
+    for(const warning of warnings)content.append(el('p',warning,'error'));
+    if (!data.length) {
+      if(!warnings.length) content.append(el('p','暂无已收录的公司活动。','empty'));
+      return;
+    }
+    const bar=el('div',undefined,'activity-bar row-actions');
+    const selected=()=>data.filter(r=>chosen.has(r));
+    const start=button('制作所选',()=>openRun('activity',null,null,selected()),'primary');
+    const clear=button('清空选择',()=>{chosen.clear();show();});
+    function update(){
+      start.textContent='制作所选（'+chosen.size+'）';
+      start.disabled=!chosen.size;
+      clear.hidden=!chosen.size;
+    }
+    const missing=rows.filter(r=>r.status==='缺篇');
+    bar.append(el('span',rows.length+' 场 · 缺篇 '+missing.length+' 场','muted'));
+    if($('#run-form option[value="activity"]')){
+      if(missing.length)bar.append(button('选择当前缺篇',()=>{chosen.clear();for(const r of missing)chosen.add(r);show();}));
+      bar.append(clear,start);
+      update();
+    }else bar.append(el('span','尚未登记活动双语协议，仅供阅读。','muted'));
+    if(data.some(r=>r.page))bar.append(activityLink('双语报告库 ↗','/public-events/index.html'));
+    content.append(bar);
+    if(!rows.length){content.append(el('p','没有匹配的活动。','empty'));return;}
+    content.append(table(['公司 / 活动日期','场次 / 资料','双语网页'],rows.map(r=>{
+      const company=el('div'), label=el('label',undefined,'activity-company');
+      const canMake=r.selection && $('#run-form option[value="activity"]');
+      if(canMake){
+        const box=el('input');box.type='checkbox';box.checked=chosen.has(r);
+        box.setAttribute('aria-label','选择 '+activityLabel(r));
+        box.addEventListener('change',()=>{if(box.checked)chosen.add(r);else chosen.delete(r);update();});
+        label.append(box);
+      }
+      label.append(el('strong',r.company));
+      company.append(label,el('span',[r.ticker,r.event_date||'日期待核'].filter(Boolean).join(' · '),'muted'));
+      const event=el('div');
+      event.append(el('span',r.category,'activity-tag'),el('span',r.title));
+      const detail=el('details'), types={reading:'原稿',bilingual:'对照稿',audio:'录音',attachment:'附件'};
+      const kinds=[...new Set(r.materials.map(m=>types[m.kind]))];
+      detail.append(el('summary',(kinds.join(' · ')||'资料')+'　新增 '+(r.latest_added_date||'日期待核')));
+      for(const m of r.materials){
+        const line=el('p');line.append(m.url?activityLink(m.label,m.url):el('span',m.label+'（未开放）'));detail.append(line);
+      }
+      if(r.limitations)detail.append(el('p',r.limitations,'muted'));
+      event.append(detail);
+      const actions=el('div',undefined,'activity-actions');
+      actions.append(el('span',r.status,'status'));
+      if(r.page)actions.append(activityLink(r.status==='旧版'?'阅读旧版':'阅读 ↗','/public-events/'+encodeURIComponent(r.page)));
+      if(canMake)actions.append(button(r.status==='缺篇'?'制作双语网页':'更新双语网页',()=>openRun('activity',null,null,[r])));
+      if(r.reason)actions.append(el('span',r.reason,'muted'));
+      return [company,event,actions];
+    })));
+  }
+  for(const id of ['#activity-kind','#activity-date'])$(id).addEventListener('change',show);
   function show() {
     if(viewState!=='ready')return;
-    const content=$('#content');content.replaceChildren();let rows=data.filter(searchMatch), filter=$('#filter').value;
+    const content=$('#content');content.replaceChildren();
+    const filter=$('#filter').value;
+    if(page==='activities')return showActivities(content, filter);
+    let rows=data.filter(searchMatch);
     if (!data.length && emptyMessages[page]) {
       const message = page==='stocks' && !stocksEnabled ? '暂无停用的公司。' : emptyMessages[page];
       content.append(el('p',message,'empty'));
@@ -164,11 +235,16 @@ if ($('#content')) {
   }
   async function load(next=page, company=next===page?activeCompany:null) {
     const generation=++loadGeneration, target=next;if(target!==page||company!==activeCompany)$('main').scrollTop=0;setViewState('loading');data=[];
-    page=target;activeCompany=company;$('#page-title').textContent=names[target];$('#page-note').textContent=notes[target];$('#run-open').hidden=target==='tasks';$('#filter').hidden=target==='plan';$('#add').hidden=target!=='tasks';$('#search').value='';
+    page=target;activeCompany=company;$('#page-title').textContent=names[target];$('#page-note').textContent=notes[target];$('#run-open').hidden=target==='tasks'||target==='activities';
+    chosen.clear();warnings=[];
+    $('#activity-kind').hidden=$('#activity-date').hidden=target!=='activities';
+    if(target!=='activities')$('#activity-kind').value='';
+    $('#search').placeholder=target==='activities'?'搜索公司、活动或日期':'搜索公司、证券或事项';
+    $('#filter').hidden=target==='plan';$('#add').hidden=target!=='tasks';$('#search').value='';
     document.querySelectorAll('[data-page]').forEach(n=>n.setAttribute('aria-current',n.dataset.page===target?'page':'false'));
     $('#content').replaceChildren(el('p','正在读取…','empty'));
     try {
-      const routes={stocks:stocksEnabled?'/api/companies':'/api/companies?enabled=false',plan:'/api/plan',jobs:'/api/jobs',tasks:'/api/tasks'};
+      const routes={activities:'/api/activities',stocks:stocksEnabled?'/api/companies':'/api/companies?enabled=false',plan:'/api/plan',jobs:'/api/jobs',tasks:'/api/tasks'};
       const value=await api(routes[target]??('/api/documents/'+target+(company?'?company='+encodeURIComponent(company):'')));
       if(generation!==loadGeneration)return;
       if(target==='stocks'){
@@ -179,6 +255,10 @@ if ($('#content')) {
         $('#page-note').textContent = (stocksEnabled?'已启用':'已停用')+' '+data.length+' 家。'+
           (watchVersion ? notes.stocks : '自定义名单只读。这里的状态仅供查看，任务使用共用的停用设置。')+
           (value.unmatched_count ? ' 另有 '+value.unmatched_count+' 个停用名称未匹配登记。' : '');
+      }
+      else if(target==='activities'){
+        data=value.items;warnings=value.warnings;
+        configureFilters(['缺篇','同版','旧版','待核']);
       }
       else if(target==='plan'){data=disclosureGroups(value.items);$('#page-note').textContent=notes[target]+(value.updated_at?' 更新于 '+value.updated_at:'');configureFilters([]);}
       else if(target==='jobs'){data=value;configureFilters([...new Set(data.map(jobState))]);}
@@ -220,19 +300,31 @@ if ($('#content')) {
     guide.textContent = continuing ? '' : (form.protocol.selectedOptions[0]?.dataset.guide ?? '');
     guide.hidden = !guide.textContent;
   }
-  function openRun(protocol=null, company=null, parent=null) {
+  function openRun(protocol=null, company=null, parent=null, activities=null) {
     beginRequest();
     parentId = parent?.id ?? null;
     const form = $('#run-form');
     form.reset();
     const fields = form.elements;
     if (protocol) fields.protocol.value = protocol;
-    fields.protocol.disabled = !!parent;
+    runActivities=activities;
+    fields.protocol.disabled = !!parent || !!activities;
+    const list=$('#run-activities');
+    list.replaceChildren();list.hidden=!activities;
+    const submit=form.querySelector('button.primary');
+    submit.disabled=!!activities && submit.dataset.ready!=='yes';
+    fields.prompt.required=!activities;
     runDrafts = Object.create(null);
     runProtocol = fields.protocol.value;
     runCompany = company;
     fields.prompt.value = parent ? '继续原任务。补充说明：\n' : initialRunPrompt(company);
     showRunInputHelp(fields);
+    if(activities){
+      $('#run-title').textContent='制作双语网页 · '+activities.length+' 场';
+      for(const row of activities)list.append(el('li',activityLabel(row)));
+      fields.prompt.placeholder='可补充资料要求或范围限制（选填）';
+      $('#run-input-note').textContent='仅处理以上场次，制作双语稿和本地网页。对外发布需另行授权。';
+    }
     $('#run-dialog').showModal();
   }
   $('#run-form').elements.protocol.addEventListener('change', () => {
@@ -243,7 +335,15 @@ if ($('#content')) {
     showRunInputHelp(fields);
   });
   $('#run-open').addEventListener('click',()=>openRun());
-  $('#run-form').addEventListener('submit',guard(async e=>{e.preventDefault();const f=e.target.elements;const payload={id:requestId,action:'execute',protocol:f.protocol.value,prompt:f.prompt.value};if(parentId)payload.parent_id=parentId;await submitJob(payload);$('#run-dialog').close();notice('请求已保存');await load('jobs');}));
+  $('#run-form').addEventListener('submit',guard(async e=>{e.preventDefault();const f=e.target.elements;const payload={id:requestId,action:'execute',protocol:f.protocol.value,prompt:f.prompt.value};if(parentId)payload.parent_id=parentId;
+    if(runActivities){
+      payload.activities=runActivities.map(row=>row.selection);
+      if(!payload.prompt.trim())payload.prompt='为所选场次制作双语译稿和本地网页。';
+    }
+    const submit=e.target.querySelector('button.primary');
+    submit.disabled=true;
+    try{await submitJob(payload);}catch(error){$('#run-input-note').textContent=error.message;return;}finally{submit.disabled=false;}
+    $('#run-dialog').close();notice('请求已保存');await load('jobs');}));
   function editTask(task=null){editingTask=task;beginRequest();const f=$('#task-form');f.reset();f.elements.task.value=task?.name??'';f.elements.task.readOnly=!!task;f.elements.definition.value=task?.definition??'';f.elements.schedule.value=task?taskData.crontab:'';$('#task-delete').hidden=!task;$('#task-title').textContent=task?'修改调度任务':'新增调度任务';f.querySelector('button.primary').disabled=!taskData.available;$('#task-delete').disabled=!taskData.available;$('#task-dialog').showModal();}
   async function saveTask(operation){const f=$('#task-form').elements;await submitJob({id:requestId,action:'schedule',operation,task:f.task.value,definition:f.definition.value,schedule:f.schedule.value,version:editingTask?.version??taskData.version});$('#task-dialog').close();notice('维护请求已保存，等待原调度 Agent 处理');await load('jobs');}
   $('#task-form').addEventListener('submit',guard(async e=>{e.preventDefault();await saveTask(editingTask?'update':'create');}));
@@ -303,7 +403,7 @@ if ($('#content')) {
     const scope=payload.scope==='whole'?'按任务定义执行整项':payload.scope||'旧请求未记录范围，请核对原授权';
     return '立即执行：'+payload.task+'\n本次执行范围：'+scope;
   }
-  function showJob(job){currentJob=job;const n=$('#job-content');n.replaceChildren(el('p',jobState(job)));if(job.payload.operation==='run')n.append(el('p','“手动请求已受理”表示原调度已登记请求。实际执行进度和结果请查原调度记录。','meta'));if(job.receipt_error)n.append(el('p',job.receipt_error,'error'));const result=job.result;if(result){const final=result.runner?.final_answer??result.summary??result.error??result.message;if(final)n.append(el('pre',final));if(result.exit_code!==undefined)n.append(el('p','实际退出码：'+result.exit_code+' · 耗时：'+Math.round(result.elapsed_seconds??0)+'秒','meta'));}const prompt=el('details');prompt.append(el('summary','本次输入'),el('pre',job.payload.prompt??job.payload.definition??manualInput(job.payload)));n.append(prompt);if(job.status==='interrupted')n.append(button('确认原执行已结束',async()=>{if(!confirm('请先核对原执行进程已经结束，且已记录其实际副作用。确认后才恢复后续队列；不会重派原请求。'))return;await api('/api/jobs/'+job.id+'/reconcile',{confirmed:true});$('#job-dialog').close();await load('jobs');}));if(job.payload.action==='execute'&&['finished','failed','interrupted_checked'].includes(job.status))n.append(button('补充 / 继续',()=>{$('#job-dialog').close();openRun(job.payload.protocol,null,job);}));const logs=el('div',undefined,'log-actions');logs.id='job-log-actions';for(const channel of ['stdout','stderr','events.jsonl','runtime.stderr'])logs.append(button('查看 '+channel,()=>loadLog(job.id,channel),'log-button'));n.append(logs);$('#job-dialog').showModal();}
+  function showJob(job){currentJob=job;const n=$('#job-content');n.replaceChildren(el('p',jobState(job)));if(job.payload.operation==='run')n.append(el('p','“手动请求已受理”表示原调度已登记请求。实际执行进度和结果请查原调度记录。','meta'));if(job.receipt_error)n.append(el('p',job.receipt_error,'error'));const result=job.result;if(result){const final=result.runner?.final_answer??result.summary??result.error??result.message;if(final)n.append(el('pre',final));if(result.exit_code!==undefined)n.append(el('p','实际退出码：'+result.exit_code+' · 耗时：'+Math.round(result.elapsed_seconds??0)+'秒','meta'));}if(job.payload.activities)n.append(el('pre',job.payload.activities.map(activityLabel).join('\n')));const prompt=el('details');prompt.append(el('summary','本次输入'),el('pre',job.payload.prompt??job.payload.definition??manualInput(job.payload)));n.append(prompt);if(job.status==='interrupted')n.append(button('确认原执行已结束',async()=>{if(!confirm('请先核对原执行进程已经结束，且已记录其实际副作用。确认后才恢复后续队列；不会重派原请求。'))return;await api('/api/jobs/'+job.id+'/reconcile',{confirmed:true});$('#job-dialog').close();await load('jobs');}));if(job.payload.action==='execute'&&['finished','failed','interrupted_checked'].includes(job.status))n.append(button('补充 / 继续',()=>{$('#job-dialog').close();openRun(job.payload.protocol,null,job);}));const logs=el('div',undefined,'log-actions');logs.id='job-log-actions';for(const channel of ['stdout','stderr','events.jsonl','runtime.stderr'])logs.append(button('查看 '+channel,()=>loadLog(job.id,channel),'log-button'));n.append(logs);$('#job-dialog').showModal();}
   async function loadLog(id,channel){let offset=0;const pre=el('pre','');$('#job-content').append(pre);for(;;){const value=await api('/api/jobs/'+id+'/log?channel='+channel+'&offset='+offset);pre.textContent+=value.text;offset=value.next_offset;if(value.eof)break;}}
   document.querySelectorAll('[data-page]').forEach(n=>n.addEventListener('click',()=>load(n.dataset.page)));
   $('#refresh').addEventListener('click',()=>load());$('#search').addEventListener('input',show);$('#filter').addEventListener('change',()=>{

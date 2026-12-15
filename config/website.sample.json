@@ -59,6 +59,10 @@
         "name": "公司定性分析",
         "path": "handbook/公司定性分析.md"
       },
+      "activity": {
+        "name": "活动双语译稿与网页",
+        "path": "handbook/活动双语译稿与网页.md"
+      },
       "schedule": {
         "name": "调度维护",
         "path": "handbook/schedudle.md"

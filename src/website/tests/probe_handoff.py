@@ -25,6 +25,9 @@ class Broker(ScopeClient):
     def call(self, method, **arguments):
         if method == 'company_scope':
             return super().call(method, **arguments)
+        if method == 'activities':
+            from src.website.activities import activities
+            return activities(self.settings)
         if method == 'submit':
             self.submitted.append(arguments['payload'])
             return {'ok': True}
@@ -118,6 +121,22 @@ def run(page, broker, plan_path, seed, output, check):
     dialog.get_by_role('button', name='提交任务', exact=True).click()
     page.get_by_role('columnheader', name='提交时间').wait_for()
     check('continuation_submits_without_optional_inputs', broker.submitted[-1]['parent_id'] == original['id'] and broker.submitted[-1]['prompt'] == '继续原任务。补充说明：\n')
+    page.locator('[data-page=activities]').click()
+    activity = page.locator('.activities-table tbody tr')
+    activity.first.wait_for()
+    check('activity_reading_link_is_opaque',activity.locator('a').first.get_attribute('href').startswith('/activity-source/'))
+    page.select_option('#activity-kind', label='临时股东大会')
+    check('activity_type_filter', activity.count() == 0)
+    page.select_option('#activity-kind', label='公开活动')
+    page.select_option('#filter', label='缺篇')
+    page.get_by_role('button',name='选择当前缺篇').click()
+    page.get_by_role('button',name='制作所选（1）').click()
+    check('activity_bound_selection',dialog.locator('select').input_value()=='activity' and
+          dialog.locator('select').is_disabled() and '示例投资者大会' in dialog.inner_text())
+    dialog.get_by_role('button',name='提交任务').click()
+    page.get_by_role('columnheader',name='提交时间').wait_for()
+    check('activity_request',broker.submitted[-1]['protocol']=='activity' and
+          [s['event_id'] for s in broker.submitted[-1]['activities']]==['opaque:one'])
     page.locator('[data-page=plan]').click()
     rows = page.locator('.plan-table tbody tr')
     page.wait_for_function('()=>document.querySelectorAll(".plan-table tbody tr").length===3')
@@ -187,6 +206,9 @@ def main():
         reference.parent.mkdir(parents=True)
         reference.write_text('# 合成来源')
         before = hashlib.sha256(plan.read_bytes()).hexdigest()
+        from src.website.tests.helpers import example_activity
+        example_activity(settings.root)
+        settings.data['execution']['provider']='synthetic'
         broker = Broker(settings)
         auth = AuthStore.initialize(settings.root / 'auth/auth.sqlite3', 'SYNTHETIC-ONLY')
         with TestClient(create_app(settings, auth, broker), base_url='http://127.0.0.1:8765', client=('127.0.0.1', 50000)) as client:
@@ -206,7 +228,7 @@ def main():
                     page.route('http://127.0.0.1:8765/**', request)
                     run(page, broker, plan, seed, args.output, check)
                     check('no_script_errors', not errors)
-                    check('no_unexpected_task_calls', len(broker.submitted) == 10)
+                    check('no_unexpected_task_calls', len(broker.submitted) == 11)
                 finally:
                     browser.close()
         check('only_test_fixture_writes', hashlib.sha256(plan.read_bytes()).hexdigest() == before)

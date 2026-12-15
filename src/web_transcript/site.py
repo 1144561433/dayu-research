@@ -299,6 +299,8 @@ def _card_html(merged, filename, category=""):
     tags = merged.get("cardTags") or [str(len(merged["segments"])) + " 段",
                                       "可回听" if playable else "双语文字"]
     tag_html = "".join("<span>" + _esc(t) + "</span>" for t in tags)
+    if category:
+        tag_html = '<span class="category">' + _esc(category) + '</span>' + tag_html
     description = merged.get("cardDescription") or merged.get("material") or ""
     source = merged.get("cardTicker") or merged.get("sourceLabel") or ""
     if source and (merged.get("cardTicker") or source not in description):

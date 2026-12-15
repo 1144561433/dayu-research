@@ -141,19 +141,22 @@ The [sample configuration](config/website.sample.json) allows access from this c
 | Read existing research | Browse **Watchlist news** (自选股新闻) by date. Open **Research reports** (研究报告) for earnings summaries, qualitative analyses, and valuations. In a stock row, select **查看电话会梳理** to compare calls across quarters and follow links in the text to quarterly summaries. |
 | Check earnings dates | The **Earnings calendar** (财报日历) groups releases by company and fiscal quarter. Expand **披露依据** to check the underlying announcements, sources, and dates awaiting confirmation. |
 | Start research | Stock row shortcuts let you download financial reports, request a translated call transcript and quarterly summary, or track themes across quarters. **Run protocol** (执行协议) also offers financial data extraction and qualitative analysis. Your instructions take priority. The protocol determines any period or scope you leave open. |
+| Review company events | In **Company events** (公司活动), check public event and shareholder meeting materials, select sessions, and create or read bilingual pages. |
 | Follow up | Open **Execution history → View** (执行记录 → 查看) to inspect inputs, results, and logs. Check the deliverables and any items awaiting review. Use **补充 / 继续** on the original record to provide more information or continue the task. |
 | Manage scheduled work | In **Scheduled tasks** (调度任务), view, add, edit, delete, or manually run tasks. The [resident scheduler agent](handbook/schedudle.md) handles requests. Once it accepts a manual request, check the scheduler records for progress and results. |
 
-### Creating a bilingual page for a public event
+### Creating bilingual pages for company events
 
-With the [default schedule](config/schedule/crontab) enabled, the scheduler agent runs [public event collection](config/schedule/tasks/公司公开活动资料收集.md) daily. Pick a session of interest, such as a presentation at an investor conference, from the cumulative catalog.
+With the [default schedule](config/schedule/crontab) enabled, the scheduler agent runs [public event collection](config/schedule/tasks/公司公开活动资料收集.md) and [financial report downloads](config/schedule/tasks/财报到期下载.md) daily. The latter covers annual and extraordinary shareholder meetings. **Company events** (公司活动) brings both catalogs together.
 
 ```text
-Daily collection by the scheduler agent → output/公司公开活动资料.json
+Daily collection by the scheduler agent
+    ├── Public events → output/公司公开活动资料.json
+    └── Shareholder meetings → output/股东大会.json
     ↓
-Browse and select events in the workspace (planned)
+Company events → select sessions → submit a task
     ↓
-Run the bilingual event protocol → translate, verify, build HTML, prepare matching audio
+Run the bilingual event protocol → translate, verify, build HTML, prepare available audio
     ↓
 Update output/web/public-events/index.html → verify the entire site
     ↓
@@ -162,15 +165,11 @@ Separately authorize a deployment agent to publish the static site
     └── ChatGPT Sites
 ```
 
-**How do I select a session today?** Open `output/公司公开活动资料.md` and choose a session by company, event date, and name. You can also ask an agent in chat to [check the catalog](handbook/活动双语译稿与网页.md#从公开活动清单选篇) for missing pages first.
+1. **Select sessions.** Search for a company and filter by event type and page status. Expand the materials under **场次 / 资料** to check transcripts, recordings, and limitations. You can read a matching edition (同版) immediately. Entries awaiting verification (待核) explain what is missing.
+2. **Create pages.** Select missing (缺篇) or outdated (旧版) pages individually, or use **选择当前缺篇** to select all missing pages in the filtered list. Choose **制作所选**, review every session in the dialog, add any instructions, and submit. Track the [bilingual event task](handbook/活动双语译稿与网页.md#从累计清单选篇) in **执行记录**.
+3. **Read.** Refresh **公司活动** and choose **阅读** or **双语报告库**. The index counts only generated pages, grouped into public events, annual meetings, and extraordinary meetings. Search transcripts, switch languages, and play matched recordings from verified timestamps.
 
-> Compare `output/公司公开活动资料.json` with the local bilingual pages. List only events confirmed to have no page yet. Include the company, event date, and name. Wait for my selection.
-
-**Once you’ve chosen a session**, send the agent your selection with this instruction.
-
-> Follow `handbook/活动双语译稿与网页.md` to create English–Chinese transcripts and local pages for the sessions I selected. Verify the entire site and give me links to the index and each page. Keep everything local.
-
-Open a page from the index to search the transcript, switch languages, or play audio from a verified timestamp. Before publishing, check [distribution rights for third-party materials](#licensing-scope). Choose WorkBuddy or ChatGPT Sites and give the deployment agent only the complete, verified `output/web/public-events/` directory. Keep the workspace, accounts, and local configuration private.
+Before publishing, check [distribution rights for third-party materials](#licensing-scope). Choose WorkBuddy or ChatGPT Sites and give the deployment agent only the complete, verified `output/web/public-events/` directory. Keep the workspace, accounts, and local configuration private.
 
 ## Dependencies
 
@@ -229,6 +228,8 @@ The `.venv/bin/python` path in the documentation is for macOS / Linux. On Window
 ### Licensing scope
 
 Original project protocols and code use the [Apache License 2.0](LICENSE); see [NOTICE](NOTICE) for attribution. PDF text extraction uses pdfplumber / pdfminer.six, and page rendering uses pypdfium2 / PDFium. See the [third-party notices](THIRD_PARTY_NOTICES.md) for upstream MIT, BSD, Apache and other license information and source links. Third-party components retain their own licenses.
+
+**Website design credit**  A generative AI model produced the initial visual design shared by the research workspace and the bilingual company event pages. Contributors adapted the design for this project.
 
 **Third-party research materials remain under the copyright of their respective rights holders.** The project's Apache 2.0 license grants no rights to copy, translate, or distribute third-party materials such as financial filings, research reports, earnings calls, and interviews. Check the source terms and applicable law. Before sharing a report or publishing a web page, review the original text, translations, charts, and any audio or video copied into the site. Share only what you have the right to distribute.
 

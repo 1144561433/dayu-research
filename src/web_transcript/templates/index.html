@@ -17,6 +17,12 @@ body { min-height: 100vh; display: flex; flex-direction: column }
 .k { font-size: 13px; color: #d1e1f2 }
 .v { font-weight: 600; font-size: 18px; font-variant-numeric: tabular-nums }
 main.wrap { flex: 1; width: 100%; padding-block: 28px 50px }
+.categories { display: flex; flex-wrap: wrap; gap: 4px 26px; border-bottom: 1px solid var(--line); margin-bottom: 20px }
+.categories a { display: flex; align-items: center; gap: 8px; padding-block: 6px 12px; color: var(--muted); font-size: 15px; border-bottom: 3px solid transparent }
+.categories a[aria-current=true] { border-color: var(--accent); color: var(--accent); font-weight: 650 }
+.categories b { font-size: 12px; padding: 0 7px; border-radius: 10px; background: var(--soft); font-variant-numeric: tabular-nums }
+.categories a[aria-current=true] b { background: var(--accent); color: var(--onaccent) }
+.meta .category { background: var(--soft); color: var(--accent); padding: 1px 8px; border-radius: 4px }
 .toolbar { display: flex; align-items: center; gap: 10px 16px; margin-bottom: 18px; flex-wrap: wrap }
 .toolbar h2 { font-size: 17px; font-weight: 600 }
 .toolbar span { color: var(--muted); font-size: 13px }
@@ -41,6 +47,8 @@ footer { border-top: 1px solid var(--line); padding-block: 18px 32px; font-size:
   .facts div { padding: 0; border: 0; display: flex; align-items: baseline; gap: 8px }
   .v { font-size: 14px }
   main.wrap { padding-block: 20px }
+  .categories { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 4px 16px; margin-bottom: 16px }
+  .categories a { justify-content: space-between; font-size: 14px; padding-bottom: 6px; gap: 2px }
   .toolbar { margin-bottom: 12px }
   .toolbar span { margin-left: auto }
   .search { flex-basis: 100% }
@@ -67,6 +75,12 @@ __FACTS__
   </div>
 </header>
 <main class="wrap">
+  <nav class="categories" aria-label="活动类型" hidden>
+    <a href="#all">全部 <b></b></a>
+    <a href="#events" data-category="公开活动">公开活动 <b></b></a>
+    <a href="#agm" data-category="年度股东大会">年度股东大会 <b></b></a>
+    <a href="#egm" data-category="临时股东大会">临时股东大会 <b></b></a>
+  </nav>
   <div class="toolbar">
     <h2>__SECTION_LABEL__</h2>
     <span id="summary" role="status">__SORT_NOTE__</span>
@@ -84,20 +98,48 @@ __CARDS__
   const search = document.querySelector('#search');
   const summary = document.querySelector('#summary');
   const sortNote = summary.textContent;
-  for (const item of items) item.href = item.dataset.href + location.search;
+  const nav = document.querySelector('.categories');
+  const tabs = [...nav.querySelectorAll('a')];
+  const inTab = (item, tab) => !tab.dataset.category || item.dataset.category === tab.dataset.category;
+  nav.hidden = ![...items].some(item => item.dataset.category);
+  for (const tab of tabs) tab.querySelector('b').textContent = [...items].filter(item => inTab(item, tab)).length;
+  for (const item of items) {
+    item.href = item.dataset.href + location.search;
+    item.addEventListener('click', () => {
+      const state = {list: active.hash.slice(1), q: search.value, y: Math.round(scrollY)};
+      history.replaceState(state, '');
+      item.href = item.dataset.href + location.search + '#' + new URLSearchParams(state);
+    });
+  }
+  let active;
   function filter() {
+    active = tabs.find(tab => tab.hash === location.hash) || tabs[0];
+    for (const tab of tabs) tab.setAttribute('aria-current', String(tab === active));
     const query = search.value.trim().toLowerCase();
     let shown = 0;
     for (const item of items) {
       const haystack = item.querySelector('time').dateTime + ' ' + item.textContent;
-      item.hidden = !haystack.toLowerCase().includes(query);
+      item.hidden = !inTab(item, active) || !haystack.toLowerCase().includes(query);
       if (!item.hidden) shown++;
     }
     summary.textContent = query ? '匹配 ' + shown + ' 篇' : sortNote;
     document.querySelector('#empty').hidden = !!shown;
   }
   search.addEventListener('input', filter);
-  window.addEventListener('pageshow', filter);
+  window.addEventListener('hashchange', filter);
+  // Explicit return from a report and ordinary browser history both work offline.
+  const back = new URLSearchParams(location.hash.slice(1));
+  if (back.has('list')) {
+    const tab = tabs.find(a => a.hash === '#' + back.get('list')) || tabs[0];
+    history.replaceState({q: back.get('q'), y: Number(back.get('y'))}, '', tab.hash);
+  }
+  window.addEventListener('pageshow', () => {
+    const state = history.state;
+    if (state) search.value = state.q || '';
+    filter();
+    if (state) window.scrollTo(0, state.y || 0);
+  });
+  filter();
 })();
 </script>
 </body>

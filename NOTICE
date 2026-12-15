@@ -5,6 +5,10 @@ Original contributions are licensed under the Apache License, Version 2.0.
 Third-party software and materials retain their respective copyrights and
 licenses; this notice does not relicense them.
 
+A generative AI model produced the initial visual design shared by the
+research workspace and the bilingual company event pages. Contributors
+adapted the design for this project.
+
 PDF text extraction uses pdfplumber and pdfminer.six (MIT).
 Page rendering uses pypdfium2 and PDFium, under their respective upstream
 licenses. See THIRD_PARTY_NOTICES.md and licenses/ for scoped notices.

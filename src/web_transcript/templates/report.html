@@ -119,6 +119,7 @@ body.only-en .en-block { margin: 0 }
     <h1 id="heroTitle">__HEADING__</h1>
     <div id="heroSub"></div>
     <div class="facts">
+      <span id="category" hidden>__CATEGORY__</span>
       <time id="fDate"></time>
       <span id="tickerText"></span>
       <span id="fCount"></span>
@@ -173,7 +174,9 @@ body.only-en .en-block { margin: 0 }
 <script>
 (function(){
   var q=location.search;
-  if(q) document.getElementById('backLink').href='index.html'+q;
+  const back = location.hash.startsWith('#list=') ? location.hash : '';
+  document.getElementById('backLink').href = 'index.html' + q + back;
+  document.getElementById('category').hidden = !document.body.dataset.category;
   var D = JSON.parse(document.getElementById('payload').textContent);
   var $ = function(s){return document.querySelector(s)};
   var esc = function(s){var d=document.createElement('div');d.textContent=s;return d.innerHTML};

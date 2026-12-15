@@ -54,7 +54,7 @@ def _current(*, root=None):
     if out.exists() and any(out.iterdir()):
         raise ValueError("站点已存在但缺少配置，请先核实原清单")
     return {"schema_version": "1.0.0", "reports": [], "site": {
-        "title": "活动双语报告库", "outDir": OUT.relative_to(ROOT).as_posix(),
+        "title": "公司活动双语报告库", "outDir": OUT.relative_to(ROOT).as_posix(),
     }}
 
 
@@ -334,6 +334,8 @@ def _preview(cfg, data_by_id, selected, before, owners, inputs, config_hash, con
     preview = folder / "site"
     preview.mkdir()
     settings = {**site.SITE_DEFAULTS, **cfg["site"]}
+    if settings["title"] == "活动双语报告库":
+        settings["title"] = "公司活动双语报告库"
     entries, resources, pages = [], [], []
 
     def stage(name, content, owner):

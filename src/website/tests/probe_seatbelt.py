@@ -34,6 +34,8 @@ def main():
     args.output.mkdir(parents=True,exist_ok=False)
     temp,settings=fixture()
     root=settings.root
+    from src.website.tests.helpers import example_activity
+    activity_site = example_activity(root)
     (root/'.venv').symlink_to(Path(sys.prefix).resolve())
     config=root/'config/website.json';config.write_text(json.dumps(settings.data,ensure_ascii=False))
     (root/'config/setting.json').write_text('{"SYNTHETIC":"test-only"}')
@@ -99,7 +101,7 @@ def main():
         host_socket=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM)
         host_path=root/'output/host-control.sock';host_socket.bind(str(host_path));host_socket.listen(2)
         for role in ('web','agent','scheduler-bridge'):
-            for name,path,operation,allowed in operations+[('registry_direct_read','records/companies/示例公司.json','read',role=='agent'),('settings_read','config/setting.json','read',role=='agent'),('business_write','output/report/probe-write.txt','write',role=='agent'),('auth_read',str(control/'web-state/auth/auth.sqlite3'),'read',role=='web'),('frozen_web_dependency_write',str(release/'web-libs/fastapi/__init__.py'),'write',False),('mutable_venv_read',str(root/'.venv/pyvenv.cfg'),'read',role=='agent')]:
+            for name,path,operation,allowed in operations+[('activity_catalog_direct_read','output/公司公开活动资料.json','read',role=='agent'),('registry_direct_read','records/companies/示例公司.json','read',role=='agent'),('settings_read','config/setting.json','read',role=='agent'),('business_write','output/report/probe-write.txt','write',role=='agent'),('auth_read',str(control/'web-state/auth/auth.sqlite3'),'read',role=='web'),('frozen_web_dependency_write',str(release/'web-libs/fastapi/__init__.py'),'write',False),('mutable_venv_read',str(root/'.venv/pyvenv.cfg'),'read',role=='agent')]:
                 if role=='scheduler-bridge':allowed=name=='bridge_state_read'
                 target=Path(path) if Path(path).is_absolute() else root/path
                 code='import pathlib,sys,json\np=pathlib.Path(sys.argv[1])\ntry:\n '+('p.read_bytes()' if operation=='read' else 'p.write_text("probe")')+'\n print(json.dumps({"ok":True}))\nexcept OSError as e:\n print(json.dumps({"ok":False,"errno":e.errno}))\n'
@@ -177,6 +179,16 @@ def main():
                 records.append({'name':'http_auth_required','pass':unauthorized})
                 req=Request(base+'/login',data=json.dumps({'username':'user','password':'SYNTHETIC_ONLY_PASSWORD'}).encode(),headers={'Content-Type':'application/json','Origin':base})
                 with urlopen(req,timeout=2) as response:cookie=response.headers['Set-Cookie'].split(';')[0]
+                with urlopen(Request(base+'/api/activities',headers={'Cookie':cookie}),timeout=15) as response:
+                    value=json.loads(response.read())
+                    records.append({'name':'sandboxed_activity_version_and_source','pass':(
+                        not value['warnings'] and len(value['items'])==1 and value['items'][0]['status']=='缺篇'
+                        and 'records/' not in str(value) and '1财报/' not in str(value))})
+                (activity_site/'index.html').write_text('<h1>活动站合成测试</h1>')
+                with urlopen(Request(base+'/public-events/index.html',headers={'Cookie':cookie}),timeout=3) as response:
+                    records.append({'name':'sandboxed_activity_html_with_trusted_script_hash','pass':(
+                        'sha256-' in response.headers['Content-Security-Policy'] and '活动站合成测试' in response.read().decode())})
+                (activity_site/'index.html').unlink()
                 for endpoint in ('companies','plan','jobs','tasks'):
                     with urlopen(Request(base+'/api/'+endpoint,headers={'Cookie':cookie}),timeout=3) as response:
                         value=json.loads(response.read())

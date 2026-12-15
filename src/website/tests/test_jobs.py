@@ -71,6 +71,9 @@ class JobTests(unittest.TestCase):
 
     def test_protocol_defaults_and_explicit_input_survive_the_runner_boundary(self):
         self.settings.data['execution']['protocols']['custom']={'name':'合成扩展入口','path':'handbook/custom.md'}
+        from src.website.activities import activities
+        from src.website.tests.helpers import example_activity
+        example_activity(self.settings.root)
         for protocol in self.settings.data['execution']['protocols']:
             if protocol=='schedule':
                 continue
@@ -80,6 +83,8 @@ class JobTests(unittest.TestCase):
             for user in ('公司：示例公司（HK:00700、US:EXAMPLE）',
                          '公司：示例公司\n期间：2022Q1 至2023Q4\n目标市场：HK\n用途：仅港股主来源\n信息截止日：2024-01-31\n'):
                 payload=dict(self.payload(),protocol=protocol,prompt=user)
+                if protocol == 'activity':
+                    payload['activities'] = [activities(self.settings)['items'][0]['selection']]
                 self.jobs.submit(payload)
                 def process(argv,**kwargs):
                     directory=Path(argv[argv.index('--prompt-file')+1]).parent

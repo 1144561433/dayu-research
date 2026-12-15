@@ -1,4 +1,6 @@
 """Network-restricted web surface; files and runner requests have separate owners."""
+import base64
+import hashlib
 import hmac
 import os
 import re
@@ -13,6 +15,7 @@ from markupsafe import Markup
 from starlette.concurrency import run_in_threadpool
 
 from .data import Conflict, Repository
+from .files import Files
 from .render import render_markdown
 from .auth import SESSION_SECONDS
 
@@ -58,10 +61,21 @@ def recording_response(handle, media_type, byte_range):
                              media_type=media_type, headers=headers)
 
 
+def report_policy(template):
+    # Only allow the renderer in the trusted template, never arbitrary output scripts.
+    script, = re.findall(r'<script>(.*?)</script>', template.read_text(), re.S)
+    checksum = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
+    return (f"default-src 'none'; script-src 'sha256-{checksum}'; style-src 'unsafe-inline'; "
+            "media-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
+
+
 def create_app(settings, auth, client, port=8765):
     application = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     templates = Environment(loader=FileSystemLoader(Path(__file__).parent / 'templates'), autoescape=select_autoescape())
     repository = Repository(settings, auth.signing_key, client)
+    library_dir = 'output/web/public-events'
+    library_files = Files(settings.root, [library_dir])
+    activity_sources = {}
 
     def page(name, request, **context):
         account = request.state.account
@@ -88,7 +102,8 @@ def create_app(settings, auth, client, port=8765):
             response = JSONResponse({'error': '请先登录'}, status_code=401) if request.url.path.startswith('/api/') else RedirectResponse('/login', status_code=303)
         else:
             response = await call_next(request)
-        response.headers.update({'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'", 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY'})
+        response.headers.setdefault('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
+        response.headers.update({'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY'})
         return response
 
     async def error(request, exc):
@@ -152,6 +167,53 @@ def create_app(settings, auth, client, port=8765):
     def documents(kind: str, company: str | None = None):
         return repository.documents(kind, company)
 
+    @application.get('/api/activities')
+    def activities():
+        nonlocal activity_sources
+        data = client.call('activities')
+        sources = {}
+        for row in data['items']:
+            for material in row['materials']:
+                path = material.pop('path')
+                try:
+                    signature = repository.files.sign(path)
+                except ValueError:
+                    continue
+                sources[signature] = path
+                material['url'] = '/activity-source/' + signature
+        activity_sources = sources
+        return data
+
+    @application.get('/activity-source/{signature}')
+    def activity_source(request: Request, signature: str):
+        path = activity_sources.get(signature)
+        if not path:
+            raise ValueError('资料链接已失效，请刷新公司活动。')
+        return read(request, path, signature)
+
+    @application.get('/public-events/{name:path}')
+    def event_page(request: Request, name: str):
+        path = library_dir + '/' + name
+        if re.fullmatch(r'[\w.-]+\.html', name):
+            template = 'index.html' if name == 'index.html' else 'report.html'
+            source = settings.contracts / 'src/web_transcript/templates' / template
+            if settings.contracts == settings.root:
+                source = Path(__file__).resolve().parents[1] / 'web_transcript/templates' / template
+            try:
+                content = library_files.read(path)
+            except (ValueError, OSError):
+                pass
+            else:
+                return HTMLResponse(content, headers={'Content-Security-Policy': report_policy(source)})
+        elif re.fullmatch(r'assets/[\w.-]+/audio\.(?:m4a|mp3)', name):
+            try:
+                handle = library_files.open(path)
+            except (ValueError, OSError):
+                pass
+            else:
+                return recording_response(handle, AUDIO_TYPES[Path(name).suffix], request.headers.get('range', ''))
+        return JSONResponse({'error': '未找到该活动页面或录音'}, status_code=404)
+
     @application.get('/api/plan')
     def plan():
         data = repository.plan()
@@ -173,7 +235,7 @@ def create_app(settings, auth, client, port=8765):
     def read(request: Request, path: str, sig: str):
         repository.files.verify(path, sig)
         suffix = Path(path).suffix.lower()
-        if suffix in ('.md', '.txt', '.json', '.xml', '.html'):
+        if suffix in ('.md', '.txt', '.json', '.xml', '.html', '.vtt'):
             raw = repository.files.read(path)
             content = raw.decode('utf-8', errors='replace')
             display = None
