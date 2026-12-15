@@ -2,7 +2,7 @@
 
 执行本协议时，你是定时运行协议的执行 Agent，负责完成本协议规定的执行、核验和交付。
 
-父子运行使用调度账本及业务底稿，登记按[执行登记](../AGENTS.md#执行登记)分工。子端不写公司登记。当操作状态或缺口实际变化时，在 `parent_delivery` 逐公司声明 `action=merge_company_registry`，含 `company`、`registry_path`、`operation`、`scope`、`as_of`、`updated_at`、`result`、`gaps` 和 `evidence`，仅查日期或可访问性且未变化时跳过。父端按[第五节](#五-执行到期任务)核对声明，接纳后合并、读回并留证。恢复时先核原登记，漏声明按[交付遗漏](#已发布回执的交付遗漏)处理。
+父子运行使用调度账本及业务底稿，按任务定义和适用协议确定公司登记范围，按[执行登记](../AGENTS.md#执行登记)分工。子端不写公司登记。仅当登记范围内的操作状态或缺口实际变化时，在 `parent_delivery` 逐公司声明 `action=merge_company_registry`，含 `company`、`registry_path`、`operation`、`scope`、`as_of`、`updated_at`、`result`、`gaps` 和 `evidence`，仅查日期或可访问性且未变化时跳过。父端按[第五节](#五-执行到期任务)核对登记范围与声明，接纳后合并、读回并留证。恢复时先核原登记，漏声明按[交付遗漏](#已发布回执的交付遗漏)处理。
 
 执行前完整阅读 [AGENTS.md](../AGENTS.md)。以本协议所在目录的上一级为项目根目录，在项目根目录执行命令并解析项目相对路径。将到期任务交给内置子 Agent 执行，启动后台 Python 进程等待下一次触发；到点后由该进程通过 `codex queue` 向本线程发送续跑消息。
 

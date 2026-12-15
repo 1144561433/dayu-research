@@ -8,7 +8,7 @@
 2. 读[下载工程索引](../../research_tools/WORKFLOW.md#download)与[官方入口采集](../../research_tools/README.md#官方入口采集)。官方页面、公开接口和附件复用 `src.research_tools.capture` 的显式目标及下载工具；IR入口可只读借鉴新闻sources，但不得用它替代当前登记公司范围或未经核实的活动事实。
 3. 查源原始响应/解析放 `orch/workpapers/<run_id>/`。需要分页或格式核验时使用公共disclosures/cninfo/文件工具；机械报告只证明声明的范围。启动浏览器前（含自动回退）遵守[本机浏览器启动与恢复](../../research_tools/BROWSER_RUNTIME.md)，不重复已知受限启动、探测或接管其他任务浏览器。
 4. 原件、媒体与转录按下载协议及 `src/research_tools/AUDIO.md`；仅在实际需要时调用适用工具。先查已有同活动/同版本结果，尤其避免与已登记外部任务重复处理。
-5. 子任务只在自己的manifest身份下保存选择/执行证据及receipt；父端使用既有scheduler ledger接纳、统一登记、按任务书发送新资料通知及维护等待。
+5. 子任务只在自己的 manifest 身份下保存选择、执行证据及回执。父端使用既有调度账本接纳回执，按任务书发送新资料通知并维护等待。
 
 ## 新轮公司范围
 
