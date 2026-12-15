@@ -8,6 +8,7 @@ import math
 from pathlib import Path
 import re
 import shutil
+import subprocess
 import tempfile
 
 from bs4 import BeautifulSoup
@@ -18,9 +19,9 @@ from src.research_tools.media import probe
 from . import events, site
 
 ROOT = site.ROOT
-CONFIG = site.LOCAL_CONFIG
+CONFIG = site.LIBRARY_CONFIG
 OUT = site.LIBRARY
-WORK = ROOT / "orch/workpapers/web-transcript"
+WORK = ROOT / "orch/workpapers/public-events"
 
 
 def _digest(path):
@@ -89,7 +90,23 @@ def _match(reports, previous, path, data):
     return {"id": rid, "html": f"{rid}.html", "data": f"assets/{rid}/data.json"}
 
 
-def _recording(src, link, data, rep):
+def _continuous_copy(source, dest):
+    """Rebuild timestamps for single-track AAC-LC timed by contiguous decoded samples."""
+    command = ["ffmpeg", "-nostdin", "-v", "error", "-xerror", "-protocol_whitelist", "file",
+               "-format_whitelist", "mov", "-i"]
+    def pcm(path):
+        return subprocess.check_output([*command, str(path), "-map", "0:a:0", "-af", "asetpts=N/SR/TB",
+                                        "-c:a", "pcm_f32le", "-f", "hash", "-hash", "sha256", "-"],
+                                       timeout=300).strip()
+    subprocess.run([*command, str(source), "-map", "0:a:0", "-c:a", "copy", "-bsf:a",
+                    "setts=ts=STARTPTS+N*1024:duration=1024", "-map_metadata", "-1", "-n", str(dest)],
+                   check=True, timeout=300)
+    original = pcm(source)
+    if not original.startswith(b"SHA256=") or original != pcm(dest):
+        raise ValueError("站内音频与原录音的解码内容不一致")
+
+
+def _recording(src, link, data, rep, continuous_audio):
     audio = (src.parent / link).resolve(strict=True)
     if not audio.is_relative_to(ROOT / "1财报" / src.relative_to(ROOT).parts[1]):
         raise ValueError("音频须位于同一公司目录")
@@ -102,15 +119,28 @@ def _recording(src, link, data, rep):
     ext = audio.suffix.lower()[1:]
     if ext not in fmt["format_name"].split(",") or not any(s["codec_type"] == "audio" for s in media["streams"]):
         raise ValueError(f"音频容器与扩展名不符：{audio.name}")
+    if continuous_audio:
+        streams = media["streams"]
+        if (ext != "m4a" or len(streams) != 1 or streams[0].get("codec_name") != "aac"
+                or streams[0].get("profile") != "LC"
+                or streams[0].get("time_base") != "1/" + streams[0]["sample_rate"]):
+            raise ValueError("连续时间轴仅支持以采样为时基的单轨 AAC-LC M4A")
+        return  # Check the actual playback timeline after remuxing.
+    _check_duration(fmt, data)
+
+
+def _check_duration(fmt, data):
     if not fmt.get("duration"):
         raise ValueError("无法核实音频播放时长")
     duration = float(fmt["duration"])
     for i, seg in enumerate(data["segments"], 1):
+        if seg["startSec"] is None:
+            continue
         if seg["startSec"] >= duration or site.seconds(seg["end"]) > math.ceil(duration):
             raise ValueError(f"第 {i} 段超出录音时长 {duration} 秒")
 
 
-def _read_source(src, reports, previous, inputs, local_id=None):
+def _read_source(src, reports, previous, inputs, local_id=None, continuous_audio=False):
     src = (ROOT / src).resolve(strict=True)
     if (not src.is_relative_to(ROOT / "1财报") or len(src.relative_to(ROOT).parts) < 3
             or src.suffix.lower() != ".md"):
@@ -132,7 +162,7 @@ def _read_source(src, reports, previous, inputs, local_id=None):
     rep = _match(reports, previous, path, data)
     rep["sourceMd"] = path
     if link:
-        _recording(src, link, data, rep)
+        _recording(src, link, data, rep, continuous_audio)
         inputs[rep["audio"]] = data["audioHash"]
     elif previous.get(rep["id"], {}).get("audioFile"):
         raise ValueError("旧篇有录音，请核实稿件音频链接")
@@ -197,8 +227,10 @@ def catalog(event_ids=None):
     return {"checks": checks, "events": rows}
 
 
-def build(sources, *, local_id=None, event_id=None, catalog_sha256=None, reading_sha256=None):
+def build(sources, *, local_id=None, event_id=None, catalog_sha256=None, reading_sha256=None, continuous_audio=False):
     """Fix the comparison baseline before preparing the candidate. No lock during review."""
+    if continuous_audio and not event_id:
+        raise ValueError("调整站内播放时间轴须绑定清单活动及原录音")
     if local_id is not None and len(sources) != 1:
         raise ValueError("指定旧篇标识时只接收一份修订稿")
     if any(x is not None for x in (event_id, catalog_sha256, reading_sha256)):
@@ -224,7 +256,7 @@ def build(sources, *, local_id=None, event_id=None, catalog_sha256=None, reading
                 local_id = _identity(previous[matches[0]["id"]])
     for source in sources:
         try:
-            rep, data = _read_source(source, reports.values(), previous, inputs, local_id)
+            rep, data = _read_source(source, reports.values(), previous, inputs, local_id, continuous_audio)
         except ValidationError as exc:
             raise ValueError(f"{source} {exc.json_path}：{exc.message}") from exc
         except (ValueError, OSError, RuntimeError) as exc:
@@ -241,15 +273,30 @@ def build(sources, *, local_id=None, event_id=None, catalog_sha256=None, reading
             if not matches and rid in reports:
                 raise ValueError("旧篇缺少同场依据，请核实活动及稿件身份")
             events.bind(event, checks, text, rep, data, inputs)
+            if continuous_audio and not data.get("audioFile"):
+                raise ValueError("缺少录音，不能调整播放时间轴")
         reports[rid] = rep
         selected.add(rid)
         previous[rid] = data
     cfg["reports"] = list(reports.values())
     site.validate_config(cfg, CONFIG)
-    return _preview(cfg, previous, selected, before, owners, inputs, config_hash)
+    return _preview(cfg, previous, selected, before, owners, inputs, config_hash, continuous_audio)
 
 
-def _preview(cfg, data_by_id, selected, before, owners, inputs, config_hash):
+def restyle():
+    """Preview the current edition with new templates. Only HTML can be applied."""
+    with locked(CONFIG):
+        cfg = _current()
+        if not cfg["reports"]:
+            raise ValueError("没有可更新样式的网页")
+        previous, before, owners = _snapshot(cfg)
+        config = CONFIG.read_bytes()
+    return _preview(cfg, previous, set(), before, owners, {}, hashlib.sha256(config).hexdigest(),
+                    False, unchanged_config=config)
+
+
+def _preview(cfg, data_by_id, selected, before, owners, inputs, config_hash, continuous_audio,
+             *, unchanged_config=None):
     WORK.mkdir(parents=True, exist_ok=True)
     folder = Path(tempfile.mkdtemp(dir=WORK))
     preview = folder / "site"
@@ -272,33 +319,47 @@ def _preview(cfg, data_by_id, selected, before, owners, inputs, config_hash):
         else:
             path.write_bytes(content)
 
+    def reuse(name, owner):
+        stage(name, _target(name), owner)
+        if _digest(preview / name) != before[name]:
+            raise ValueError("旧资源在预览期间改变 " + name)
+
     for rep in cfg["reports"]:
         rid = rep["id"]
         data = data_by_id[rid]
         if rid in selected:
             if data.get("audioFile"):
-                stage(data["audioFile"], ROOT / rep["audio"], rid)
+                source = ROOT / rep["audio"]
+                if continuous_audio:
+                    copy = folder / "playback.m4a"
+                    _continuous_copy(source, copy)
+                    receipt = probe(copy)
+                    _check_duration(receipt["media"]["format"], data)
+                    data["audioHash"] = rep["publicEvent"]["playback_sha256"] = receipt["source"]["sha256"]
+                    source = copy
+                stage(data["audioFile"], source, rid)
                 resources.append(data["audioFile"])
             stage(rep["data"], _json(data), rid)
             resources.append(rep["data"])
-            page = site.report_page(settings, data)
+        else:
+            reuse(rep["data"], rid)
+            if data.get("audioFile"):
+                reuse(data["audioFile"], rid)
+        merged = site.page_data(preview, rep, json.loads((preview / rep["data"]).read_bytes()))
+        if rid in selected or unchanged_config is not None:
+            page = site.report_page(settings, merged)
             stage(rep["html"], page.encode(), rid)
             pages.append(rep["html"])
             embedded = BeautifulSoup(page, "html.parser").select_one("#payload")
-            if not embedded or json.loads(embedded.string) != data:
+            if not embedded or json.loads(embedded.string) != merged:
                 raise ValueError(f"{rid}：网页与稿件数据不一致")
         else:
-            for name in [rep["html"], rep["data"], data.get("audioFile")]:
-                if name:
-                    stage(name, _target(name), rid)
-                    if _digest(preview / name) != before[name]:
-                        raise ValueError("旧资源在预览期间改变 " + name)
-        merged = site.page_data(preview, rep, json.loads((preview / rep["data"]).read_bytes()))
+            reuse(rep["html"], rid)
         entries.append((merged, rep["html"]))
 
     home = site.home_page(settings, entries)
     stage("index.html", home.encode(), None)
-    (folder / "config.json").write_bytes(_json(cfg))
+    (folder / "config.json").write_bytes(unchanged_config if unchanged_config is not None else _json(cfg))
     plan = {"inputs": inputs, "before": before, "configBefore": config_hash,
             "configAfter": _digest(folder / "config.json"),
             "targets": {name: _digest(preview / name) for name in resources + pages + ["index.html"]}}
@@ -374,6 +435,9 @@ def main():
     prepare.add_argument("--event-id")
     prepare.add_argument("--catalog-sha256")
     prepare.add_argument("--reading-sha256")
+    prepare.add_argument("--continuous-audio", action="store_true",
+                         help="仅在原段按连续解码采样定位且容器时间轴失真时，无重编码重封装站内录音")
+    actions.add_parser("restyle", help="使用现有站内数据和录音预览全站样式，只更新 HTML")
     install = actions.add_parser("apply")
     install.add_argument("plan", type=Path)
     install.add_argument("--resume", action="store_true", help="按仍获授权的原预览完成已部分写入的版本")
@@ -381,14 +445,16 @@ def main():
     try:
         if args.action == "catalog":
             print(json.dumps(catalog(args.event_id), ensure_ascii=False))
-        elif args.action == "build":
-            plan = build(args.source, local_id=args.local_id, event_id=args.event_id,
-                         catalog_sha256=args.catalog_sha256, reading_sha256=args.reading_sha256)
+        elif args.action in ("build", "restyle"):
+            plan = restyle() if args.action == "restyle" else build(
+                args.source, local_id=args.local_id, event_id=args.event_id,
+                catalog_sha256=args.catalog_sha256, reading_sha256=args.reading_sha256,
+                continuous_audio=args.continuous_audio)
             print("预览", plan.parent / "site/index.html")
             print("清单", plan.relative_to(ROOT))
         else:
             apply(args.plan, resume=args.resume)
-    except (ValueError, OSError, RuntimeError, ValidationError) as exc:
+    except (ValueError, OSError, RuntimeError, ValidationError, subprocess.SubprocessError) as exc:
         parser.error(str(exc))
 
 

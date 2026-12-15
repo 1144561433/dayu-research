@@ -96,7 +96,7 @@ The [offline CLI examples](src/EXAMPLES.md) require no configuration. Tools or t
 
 Prepare the system tools, browsers, and models required by the task, as described in the Dependencies section. An agent first reads `AGENTS.md` and the selected protocol, then executes the authorized scope. Installing dependencies does not start research, patrol, or scheduling.
 
-Ask an agent to follow the [research website setup and maintenance protocol](handbook/投研网站建设与维护.md) to set up or take over a local workspace (currently macOS only). See the [website guide](src/website/README.md) for manual installation, account initialization, and startup. The public sample permits loopback access only and sets the provider, scheduler thread, and socket to `null`. Users explicitly configure execution models, LAN access, and scheduler connections in their local configuration.
+Ask an agent to follow the [research website setup and maintenance protocol](handbook/投研网站建设与维护.md) to set up or take over a local workspace (currently macOS only). See [Research website](#research-website) for setup and everyday use.
 
 ## Quick start examples
 
@@ -122,6 +122,55 @@ Ask an agent to follow the [research website setup and maintenance protocol](han
 You can run this example in WorkBuddy. Before publishing the report as a web app, check [your rights to use and share third-party material](#licensing-scope).
 
 > Follow `handbook/投研网站建设与维护.md` to install and start the research workspace on this Mac. Restrict access to this machine and give me the login URL after verification.
+
+## Research website
+
+Use the research workspace in your browser to follow companies, read local reports, start research tasks, and check the results.
+
+To follow a quarterly release, open the earnings calendar and expand **披露依据** to check the fiscal quarter and announcement date. After the release, find the company in the stock list and select **下载财报**. Check the execution history to confirm that the required materials arrived. You can then request an earnings call review or financial data extraction. Review the extracted data and explicitly approve the version and scope before it enters the financial database.
+
+### Everyday use
+
+On a Mac, follow the [website guide](src/website/README.md) to set up your account and start the services. The default login address is `http://127.0.0.1:8765`. To register your first company, ask an agent to [download its financial reports](handbook/财报下载.md). Refresh the page to see newly registered companies and updated reports.
+
+The [sample configuration](config/website.sample.json) allows access from this computer only and sets the execution `provider`, scheduler thread, and socket to `null`. You can read existing news, reports, and the earnings calendar without configuring an execution model. To enable research execution, scheduler access, or LAN access, edit your local `config/website.json`. Follow the website guide to rebuild the configuration snapshot and restart the affected services.
+
+| Goal | Where to go in the workspace |
+| --- | --- |
+| Follow a company | Search **Stocks** (股票列表) by company or security. News and public event collection include newly registered companies by default. Disabling or re-enabling a company takes effect on the next run and leaves financial report downloads unchanged. |
+| Read existing research | Browse **Watchlist news** (自选股新闻) by date. Open **Research reports** (研究报告) for earnings summaries, qualitative analyses, and valuations. In a stock row, select **查看电话会梳理** to compare calls across quarters and follow links in the text to quarterly summaries. |
+| Check earnings dates | The **Earnings calendar** (财报日历) groups releases by company and fiscal quarter. Expand **披露依据** to check the underlying announcements, sources, and dates awaiting confirmation. |
+| Start research | Stock row shortcuts let you download financial reports, request a translated call transcript and quarterly summary, or track themes across quarters. **Run protocol** (执行协议) also offers financial data extraction and qualitative analysis. Your instructions take priority. The protocol determines any period or scope you leave open. |
+| Follow up | Open **Execution history → View** (执行记录 → 查看) to inspect inputs, results, and logs. Check the deliverables and any items awaiting review. Use **补充 / 继续** on the original record to provide more information or continue the task. |
+| Manage scheduled work | In **Scheduled tasks** (调度任务), view, add, edit, delete, or manually run tasks. The [resident scheduler agent](handbook/schedudle.md) handles requests. Once it accepts a manual request, check the scheduler records for progress and results. |
+
+### Creating a bilingual page for a public event
+
+With the [default schedule](config/schedule/crontab) enabled, the scheduler agent runs [public event collection](config/schedule/tasks/公司公开活动资料收集.md) daily. Pick a session of interest, such as a presentation at an investor conference, from the cumulative catalog.
+
+```text
+Daily collection by the scheduler agent → output/公司公开活动资料.json
+    ↓
+Browse and select events in the workspace (planned)
+    ↓
+Run the bilingual event protocol → translate, verify, build HTML, prepare matching audio
+    ↓
+Update output/web/public-events/index.html → verify the entire site
+    ↓
+Separately authorize a deployment agent to publish the static site
+    ├── WorkBuddy
+    └── ChatGPT Sites
+```
+
+**How do I select a session today?** Open `output/公司公开活动资料.md` and choose a session by company, event date, and name. You can also ask an agent in chat to [check the catalog](handbook/活动双语译稿与网页.md#从公开活动清单选篇) for missing pages first.
+
+> Compare `output/公司公开活动资料.json` with the local bilingual pages. List only events confirmed to have no page yet. Include the company, event date, and name. Wait for my selection.
+
+**Once you’ve chosen a session**, send the agent your selection with this instruction.
+
+> Follow `handbook/活动双语译稿与网页.md` to create English–Chinese transcripts and local pages for the sessions I selected. Verify the entire site and give me links to the index and each page. Keep everything local.
+
+Open a page from the index to search the transcript, switch languages, or play audio from a verified timestamp. Before publishing, check [distribution rights for third-party materials](#licensing-scope). Choose WorkBuddy or ChatGPT Sites and give the deployment agent only the complete, verified `output/web/public-events/` directory. Keep the workspace, accounts, and local configuration private.
 
 ## Dependencies
 

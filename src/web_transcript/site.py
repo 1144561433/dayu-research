@@ -21,11 +21,14 @@ from markdown_it import MarkdownIt
 
 ROOT = Path(__file__).resolve().parents[2]
 TPL_DIR = Path(__file__).resolve().parent / "templates"
+THEME = Path(__file__).resolve().parents[1] / "website/static/theme.css"
 SCHEMA_DIR = ROOT / "schemas" / "web-transcript" / "v1.0.0"
 LOCAL_CONFIG = ROOT / "config/web_transcript.json"
 SAMPLE_CONFIG = ROOT / "config/web_transcript.sample.json"
 
-LIBRARY = ROOT / "output/web/dayu-research-site"
+LIBRARY = ROOT / "output/web/public-events"
+LIBRARY_CONFIG = ROOT / "config/web_public_events.json"
+ARCHIVED_LIBRARY = ROOT / "output/web/dayu-research-site"
 
 SITE_DEFAULTS = {
     "ticker": "投资研究 · Research Library",
@@ -56,7 +59,7 @@ def load_config(config_arg, *, standalone=False):
 def validate_config(cfg, p, *, standalone=False):
     _validate(cfg, "site-config.schema.json")
     root = (ROOT / cfg["site"]["outDir"]).resolve()
-    inputs = {p.resolve(), LOCAL_CONFIG.resolve()}
+    inputs = {p.resolve(), LOCAL_CONFIG.resolve(), LIBRARY_CONFIG.resolve()}
     targets = ["index.html", "serve.py"] if standalone else ["index.html"]
     ids = set()
     for report in cfg["reports"]:
@@ -68,10 +71,11 @@ def validate_config(cfg, p, *, standalone=False):
         if report.get("audio") and report.get("sourceMd"):
             targets.append(audio_target(report))
     seen = {str(path).casefold() for path in inputs}
+    protected = [Path(str(d.resolve()).casefold()) for d in (LIBRARY, ARCHIVED_LIBRARY)]
     for name in targets:
         path = (root / name).resolve()
         key = str(path).casefold()
-        if standalone and Path(key).is_relative_to(Path(str(LIBRARY.resolve()).casefold())):
+        if standalone and any(Path(key).is_relative_to(d) for d in protected):
             raise ValueError("正式报告库请使用 python -m src.web_transcript.library build --source 稿件.md")
         if (root not in path.parents or key in seen
                 or path.exists() and (not path.is_file() or path.stat().st_nlink > 1)):
@@ -199,7 +203,7 @@ def parse_markdown(text):
         raise ValueError("全文须逐段使用三级时间标题")
     for n, chunk in enumerate(chunks, 1):
         heading, _, content = chunk.partition("\n")
-        match = re.fullmatch(r"([\d:]+)-([\d:]+)[ \t]+(.+)", heading.strip())
+        match = re.fullmatch(r"(?:([\d:]+)-([\d:]+)|未定位)[ \t]+(.+)", heading.strip())
         blocks = re.split(r"\n\s*\n", content.strip())
         # A source-only paragraph followed by an annotation is not a translation pair.
         # Legacy drafts may lack the marker. Leave ambiguous text for source review.
@@ -210,7 +214,7 @@ def parse_markdown(text):
             raise ValueError(f"第 {n} 段标题或中英对照不完整：{heading.strip()}")
         start, end, speaker = match.groups()
         data["segments"].append({
-            "start": start, "end": end, "startSec": seconds(start),
+            "start": start, "end": end, "startSec": seconds(start) if start is not None else None,
             "speaker": speaker, "role": "host" if speaker.startswith("主持人") or "（主持人）" in speaker else "guest",
             "en": blocks[0].strip(), "cn": "\n".join(b.strip() for b in blocks[1:]),
         })
@@ -223,7 +227,7 @@ def validate_data(data):
     if data.get("sourceUrl") and urlsplit(data["sourceUrl"]).scheme not in {"http", "https"}:
         raise ValueError("来源链接协议无效")
     for n, seg in enumerate(data["segments"], 1):
-        if not seconds(seg["start"]) == seg["startSec"] <= seconds(seg["end"]):
+        if seg["start"] is not None and not seconds(seg["start"]) == seg["startSec"] <= seconds(seg["end"]):
             raise ValueError(f"第 {n} 段起止或跳转秒数错误")
 
 
@@ -282,40 +286,47 @@ def parse_report(cfg, rep, *, for_render=False):
     return data
 
 
+def _display_title(merged):
+    # The page and the library already identify the bilingual format.
+    title = merged["title"]
+    return title.removesuffix("（中英文对照）").strip() or title
+
+
 def _card_html(merged, filename):
     year, month, day = merged["date"].split("-")
-    ym = year + "." + month
-    mat = merged.get("material") or ""
-    cnt = len(merged.get("segments") or [])
-    tags = merged.get("cardTags") or [t for t in (mat, str(cnt) + " 段", "EN / 中文") if t]
-    tag_html = "".join('<span class="tag">' + _esc(t) + "</span>" for t in tags)
-    description = merged.get("cardDescription") or (
-        f"{mat} · {cnt} 段中英文逐段对照"
-        + ("，点击时间戳回听录音" if merged.get("audioFile") else ""))
+    playable = merged.get("audioFile") and any(s["startSec"] is not None for s in merged["segments"])
+    tags = merged.get("cardTags") or [str(len(merged["segments"])) + " 段",
+                                      "可回听" if playable else "双语文字"]
+    tag_html = "".join("<span>" + _esc(t) + "</span>" for t in tags)
+    description = merged.get("cardDescription") or merged.get("material") or ""
+    source = merged.get("cardTicker") or merged.get("sourceLabel") or ""
+    if source and (merged.get("cardTicker") or source not in description):
+        tag_html += '<span class="source">' + _esc(source) + '</span>'
     f = _esc(filename)
     return """    <a class="item" href="{f}" data-href="{f}">
-      <div class="datebox"><span class="d">{day}</span><span class="m">{ym}</span></div>
+      <time class="datebox" datetime="{date}"><b>{month}.{day}</b><span>{year}</span></time>
       <div class="body">
-        <div class="tk">{src}</div>
         <h3>{title}</h3>
         <p>{desc}</p>
-        <div class="tags">{tags}</div>
+        <div class="meta">{tags}</div>
       </div>
-      <div class="arrow">→</div>
-    </a>""".format(f=f, day=_esc(day), ym=_esc(ym),
-                   src=_esc(merged.get("cardTicker") or merged.get("sourceLabel") or ""),
-                   title=_esc(merged.get("cardTitle") or merged.get("title") or ""),
+      <span class="arrow" aria-hidden="true"></span>
+    </a>""".format(f=f, date=_esc(merged["date"]), year=_esc(year), month=_esc(month), day=_esc(day),
+                   title=_esc(merged.get("cardTitle") or _display_title(merged)),
                    desc=_esc(description), tags=tag_html)
 
 
 def _fill(template, values):
     text = (TPL_DIR / template).read_text(encoding="utf-8")
+    values["THEME"] = THEME.read_text(encoding="utf-8")
     return re.sub(r"__([A-Z_]+)__", lambda m: values[m[1]], text)
 
 
 def report_page(site, merged):
     return _fill("report.html", {
         "TITLE": _esc(merged["title"]),
+        "HEADING": _esc(_display_title(merged)),
+        "SITE_TICKER": _esc(site["ticker"]),
         "DATA": json.dumps(merged, ensure_ascii=False).replace("<", r"\u003c"),
         "BACK_LABEL": _esc(site["backLabel"]),
     })

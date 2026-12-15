@@ -32,6 +32,8 @@
 /config/website.json
 /config/web_transcript.json
 /config/.web_transcript.json.*
+/config/web_public_events.json
+/config/.web_public_events.json.*
 
 # 本机自选股、通知设置及各公司展示配置。
 /config/portfolio/

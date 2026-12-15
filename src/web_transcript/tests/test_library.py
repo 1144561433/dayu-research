@@ -23,10 +23,10 @@ class LibraryTests(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         root = Path(folder.name).resolve()
-        self.out = root / "output/web/dayu-research-site"
-        self.cfg = root / "config/web_transcript.json"
+        self.out = root / library.OUT.relative_to(library.ROOT)
+        self.cfg = root / library.CONFIG.relative_to(library.ROOT)
         self.enterContext(patch.multiple(library, ROOT=root, CONFIG=self.cfg, OUT=self.out,
-                                         WORK=root / "orch/workpapers/web-transcript"))
+                                         WORK=root / library.WORK.relative_to(library.ROOT)))
         self.enterContext(patch.object(site, "ROOT", root))
         self.src = root / "1财报/Example/论坛.md"
         self.src.parent.mkdir(parents=True)
@@ -79,6 +79,21 @@ Three
                     self.build()
                 self.assertEqual(page.read_bytes(), previous)
 
+    def test_explicit_unlocated_segment_keeps_text_and_no_seek(self):
+        self.src.write_text(self.text.replace("00:01-00:02 乙", "未定位 乙"))
+        library.apply(self.build())
+        report, = read(self.cfg)["reports"]
+        data = read(self.out / report["data"])
+        one, missing, zero = data["segments"]
+        self.assertEqual([one["startSec"], zero["startSec"]], [1, 0])
+        self.assertEqual([missing[k] for k in ("start", "end", "startSec")], [None]*3)
+        self.assertEqual((missing["speaker"], missing["en"], missing["cn"]), ("乙 · §2", "Two", "二。"))
+        for key in ("start", "end", "startSec"):
+            with self.subTest(key=key), self.assertRaises(ValidationError):
+                site.validate_data(dict(data, segments=[dict(missing, **{key: zero[key]})]))
+        with self.assertRaises(ValueError):
+            site.parse_markdown(self.src.read_text().replace("未定位 乙", "乙"))
+
     def test_first_build_round_trip_resume_and_rebuild(self):
         plan = self.build()
         self.assertFalse(self.out.exists())
@@ -111,6 +126,53 @@ Three
         with patch.object(library, "write_bytes", side_effect=AssertionError):
             library.apply(plan)
             library.apply(self.build())
+
+    def test_titles_and_card_details_keep_source_identity(self):
+        self.src.write_text(self.text.replace("# A & B", "# A & B（中英文对照）"))
+        plan = self.build()
+        rep, = read(plan.parent / "config.json")["reports"]
+        folder = plan.parent / "site"
+        home = BeautifulSoup((folder / "index.html").read_text(), "html.parser")
+        page = BeautifulSoup((folder / rep["html"]).read_text(), "html.parser")
+        self.assertEqual(home.select_one(".item h3").text, "A & B")
+        self.assertEqual(page.select_one("#heroTitle").text, "A & B")
+        self.assertEqual(json.loads(page.select_one("#payload").string)["title"], "A & B（中英文对照）")
+        self.assertEqual(home.select_one(".item time")["datetime"], "2026-03-02")
+        self.assertNotIn("可回听", home.select_one(".item").text)
+        self.assertEqual(page.select_one(".toc-toggle")["aria-expanded"], "false")
+
+    def test_restyle_keeps_the_reviewed_edition_and_rejects_concurrent_change(self):
+        with self.assertRaisesRegex(ValueError, "没有可更新"):
+            library.restyle()
+        library.apply(self.build())
+        rep, = read(self.cfg)["reports"]
+        data, page = self.out / rep["data"], self.out / rep["html"]
+        self.src.write_text("尚未核验的新稿")
+        # A change in presentation must not normalize local configuration bytes.
+        self.cfg.write_text(json.dumps(read(self.cfg)))
+        original = {p: p.read_bytes() for p in (self.cfg, data, page)}
+        theme = self.src.with_name("style.css")
+        theme.write_text(":root{--test-color:blue}")
+        with patch.object(site, "THEME", theme):
+            plan = library.restyle()
+        self.assertEqual(set(read(plan)["targets"]), {"index.html", rep["html"]})
+        self.assertEqual(page.read_bytes(), original[page])
+        data.write_bytes(original[data] + b" ")
+        with self.assertRaisesRegex(ValueError, "并发变化"):
+            library.apply(plan)
+        self.assertEqual(page.read_bytes(), original[page])
+        data.write_bytes(original[data])
+        with patch.object(library, "write_bytes", wraps=library.write_bytes) as save:
+            library.apply(plan)
+            self.assertEqual([c.args[0] for c in save.call_args_list], [page, self.out / "index.html"])
+        for p in (self.cfg, data):
+            self.assertEqual(p.read_bytes(), original[p])
+        for p in (page, self.out / "index.html"):
+            dom = BeautifulSoup(p.read_text(), "html.parser")
+            self.assertIn(theme.read_text(), dom.style.string)
+            self.assertFalse(dom.select('link[rel="stylesheet"],script[src]'))
+        self.assertEqual(json.loads(BeautifulSoup(page.read_text(), "html.parser").select_one("#payload").string),
+                         read(data))
 
     def test_incremental_update_preserves_legacy_urls_and_other_pages(self):
         library.apply(self.build())
@@ -320,6 +382,16 @@ Three
         data = read(self.out / read(self.cfg)["reports"][0]["data"])
         self.assertTrue(data["audioFile"].endswith(".wav"))
         self.assertEqual(clip.read_bytes(), (self.out / data["audioFile"]).read_bytes())
+        # A static host receives just this directory, at an arbitrary location.
+        moved = shutil.copytree(self.out, self.src.parents[2] / "standalone")
+        index = BeautifulSoup((moved / "index.html").read_text(), "html.parser")
+        page = moved / index.select_one("a.item")["href"]
+        self.assertEqual(page.parent, moved)
+        dom = BeautifulSoup(page.read_text(), "html.parser")
+        self.assertEqual(dom.select_one("#backLink")["href"], "index.html")
+        recording = page.parent / json.loads(dom.select_one("#payload").string)["audioFile"]
+        self.assertTrue(recording.resolve().is_relative_to(moved))
+        self.assertEqual(recording.read_bytes(), clip.read_bytes())
         clip.with_suffix(".mp3").write_bytes(clip.read_bytes())
         for change in (text.replace("00:03", "00:04"), text.replace(sha, "0"*64),
                        text.replace(".wav", ".mp3"), self.text):

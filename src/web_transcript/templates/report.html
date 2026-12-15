@@ -5,203 +5,167 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>__TITLE__</title>
 <style>
-:root{
-  --bg:#f4f2ec; --paper:#ffffff; --ink:#1b2430; --ink2:#4a5563; --muted:#8a929c;
-  --line:#e6e3da; --line2:#d8d5cb; --accent:#0b4a8f; --accent2:#0e5cb3;
-  --amber:#b8761c; --host-bg:#eaf1fb; --host-ink:#1c4f8f;
-  --guest-bg:#e7f4ef; --guest-ink:#1c7a5a;
-  --shadow:0 1px 2px rgba(20,28,40,.05),0 8px 28px rgba(20,28,40,.06);
-  --serif:Georgia,"Times New Roman","Songti SC","Noto Serif CJK SC",serif;
-  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
-  --mono:"SF Mono",ui-monospace,Menlo,Consolas,monospace;
+__THEME__
+html { scroll-padding-top: 84px }
+#progress { position: fixed; top: 0; left: 0; height: 3px; width: 0; background: var(--gold); z-index: 120 }
+.masthead .wrap { padding-block: 28px 32px }
+.navline { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; font-size: 14px }
+.brand { color: #e0ebfa }
+#backLink { font-weight: 600 }
+.ctlbtn:disabled { cursor: default }
+.masthead h1 { font-size: clamp(23px,3vw,32px); margin: 18px 0 8px; text-wrap: balance }
+#heroSub { color: #d6e5f4; max-width: 80ch; overflow-wrap: anywhere }
+.facts { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; font-variant-numeric: tabular-nums; margin-top: 16px }
+.facts time { font-weight: 600; color: #ffda9e }
+.metabar { border-bottom: 1px solid var(--line) }
+.metabar .wrap { display: flex; flex-wrap: wrap; gap: 6px 20px; padding-block: 12px; font-size: 13px; color: var(--muted); overflow-wrap: anywhere }
+.metabar a { font-weight: 550 }
+.controls { position: sticky; top: 0; z-index: 100; background: var(--surface); border-bottom: 1px solid var(--line) }
+.controls .wrap { display: flex; align-items: center; gap: 12px; padding-block: 12px; font-size: 14px }
+.seg { display: inline-flex; background: var(--bg); border-radius: 9px; padding: 3px; gap: 2px }
+.seg button { border: 0; background: transparent; color: var(--ink2); padding: 6px 14px; border-radius: 6px }
+.seg button.on { background: var(--accent); color: var(--onaccent) }
+.search { flex: 1 }
+.ctlbtn { white-space: nowrap }
+.count { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap }
+.preface { margin-top: 22px }
+.afterword { padding-bottom: 98px }
+.layout { display: grid; grid-template-columns: 218px minmax(0,1fr); gap: 26px; padding-block: 24px 8px; align-items: start }
+.notes,.seg-item { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px 24px; box-shadow: var(--shadow) }
+.notes { border-left: 3px solid var(--gold) }
+.notes h2 { font-size: 14px; color: var(--amber); margin: 0 0 8px }
+.notes ol { margin: 0; padding-left: 20px }
+.notes li { font-size: 14px; color: var(--ink2); margin: 4px 0; line-height: 1.75; overflow-wrap: anywhere }
+.toc { top: 84px; max-height: calc(100dvh - 166px) }
+.toc a { display: flex; align-items: center; gap: 10px }
+.toc .time { flex: none; font-size: 12px; color: var(--accent); font-family: var(--mono) }
+.toc .spk { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.stream { min-width: 0; overflow-wrap: anywhere }
+.seg-item { margin-bottom: 14px }
+.seg-item:target { border-color: var(--accent) }
+.seg-item .head { display: flex; align-items: center; gap: 6px 12px; margin-bottom: 14px; flex-wrap: wrap; font-size: 13px }
+.ts,.timestamp { font-family: var(--mono); font-weight: 600; font-size: 13px; line-height: 1.6; padding: 5px 10px; border-radius: 7px; border: 0 }
+.ts { background: var(--soft); color: var(--accent) }
+.ts:hover { background: var(--accent); color: var(--onaccent) }
+.ts .play { font-size: 10px; margin-right: 6px }
+.timestamp { color: var(--ink2); background: var(--bg) }
+.role { color: var(--amber); font-weight: 600 }
+.spkname { color: var(--ink2); flex: 1 1 200px }
+.copy { margin-left: auto; background: transparent; border: 0; color: var(--muted); padding: 6px }
+.copy:hover { color: var(--accent); background: var(--soft) }
+.en-block,.cn-block { border-radius: 8px; padding: 14px 17px }
+.en-block { background: light-dark(#f2f6fa,#202f42); border-left: 3px solid #94b6d8; margin-bottom: 12px }
+.cn-block { background: light-dark(#fffbf2,#2e2c29); border-left: 3px solid var(--gold) }
+.lang-tag { font-size: 12px; font-weight: 600; letter-spacing: .06em; color: var(--accent); display: block; margin-bottom: 6px }
+.cn-block .lang-tag { color: var(--amber) }
+.en-text,.cn-text { white-space: pre-line; font-size: 16px; line-height: 1.8 }
+.cn-text { line-height: 1.9 }
+body.only-cn .en-block,body.only-en .cn-block { display: none }
+body.only-en .en-block { margin: 0 }
+.empty { text-align: center; color: var(--muted); padding: 40px 0; display: none }
+.player { position: fixed; bottom: 0; left: 0; right: 0; z-index: 110; background: var(--navy); padding-bottom: env(safe-area-inset-bottom) }
+.player .wrap { display: flex; align-items: center; gap: 18px; padding-block: 12px; color: #e1edfa; white-space: nowrap; font-size: 13px }
+.player audio { flex: 1; height: 38px; min-width: 0; color-scheme: light }
+#toTop { position: fixed; right: 18px; bottom: calc(80px + env(safe-area-inset-bottom)); width: 42px; height: 42px; border-radius: 50%; box-shadow: 0 3px 12px #091f3917; color: var(--accent); font-size: 18px; display: none }
+.footnote { color: var(--muted); font-size: 13px; padding-top: 18px; border-top: 1px solid var(--line); overflow-wrap: anywhere }
+@media (max-width: 1280px) {
+  .player .wrap { padding-right: 68px }
+  .player:has(audio[src]) + #toTop {
+    bottom: calc(12px + env(safe-area-inset-bottom)); right: 14px;
+    width: 38px; height: 38px; padding: 0; border-color: #ffffff60; background: transparent; color: white;
+  }
 }
-*{box-sizing:border-box}
-html{scroll-behavior:smooth;scroll-padding-top:132px}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);
-  -webkit-font-smoothing:antialiased;line-height:1.6;font-size:16px}
-a{color:var(--accent);text-decoration:none}
-a:hover{text-decoration:underline}
-
-/* 顶部进度条 */
-#progress{position:fixed;top:0;left:0;height:3px;width:0;
-  background:linear-gradient(90deg,var(--accent),var(--amber));z-index:120;transition:width .08s linear}
-
-/* Hero */
-.hero{background:linear-gradient(160deg,#0c2b52 0%,#12457f 55%,#0e5ba0 100%);color:#fff;
-  padding:52px 24px 44px;position:relative;overflow:hidden}
-.hero::after{content:"";position:absolute;right:-80px;top:-80px;width:320px;height:320px;
-  border:1px solid rgba(255,255,255,.12);border-radius:50%;
-  box-shadow:0 0 0 60px rgba(255,255,255,.04),0 0 0 120px rgba(255,255,255,.03)}
-.wrap{max-width:1180px;margin:0 auto}
-.hero .wrap{position:relative;z-index:2}
-.ticker{display:inline-flex;align-items:center;gap:9px;font-family:var(--mono);
-  font-size:12px;letter-spacing:.14em;text-transform:uppercase;
-  background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);
-  padding:6px 12px;border-radius:100px}
-.ticker .dot{width:7px;height:7px;border-radius:50%;background:#f0b352;box-shadow:0 0 0 4px rgba(240,179,82,.2)}
-.hero h1{font-size:clamp(28px,4.4vw,46px);line-height:1.18;margin:20px 0 12px;font-weight:700;letter-spacing:-.02em}
-.hero .sub{font-size:clamp(15px,2vw,18px);color:rgba(255,255,255,.82);max-width:760px}
-.hero .facts{display:flex;flex-wrap:wrap;gap:10px 26px;margin-top:26px;font-size:13px}
-.hero .facts div{display:flex;flex-direction:column;gap:3px}
-.hero .facts .k{color:rgba(255,255,255,.55);letter-spacing:.08em;text-transform:uppercase;font-size:10px}
-.hero .facts .v{font-family:var(--mono);color:#fff}
-
-/* 元信息条 */
-.metabar{background:#fbfaf6;border-bottom:1px solid var(--line)}
-.metabar .wrap{display:flex;flex-wrap:wrap;gap:8px 22px;padding:12px 24px;font-size:12.5px;color:var(--ink2);overflow-wrap:anywhere}
-.metabar a{font-weight:600}
-
-/* 控制栏 */
-.controls{position:sticky;top:0;z-index:100;background:rgba(255,255,255,.94);
-  backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
-.controls .wrap{display:flex;align-items:center;gap:12px;padding:11px 24px;flex-wrap:wrap}
-.seg{display:inline-flex;background:#eef0f3;border-radius:9px;padding:3px;gap:2px}
-.seg button{border:0;background:transparent;color:var(--ink2);font-size:12.5px;font-weight:600;
-  padding:6px 12px;border-radius:7px;cursor:pointer;transition:.15s}
-.seg button.on{background:#fff;color:var(--accent);box-shadow:0 1px 3px rgba(0,0,0,.1)}
-.search{flex:1;min-width:160px;position:relative}
-.search input{width:100%;border:1px solid var(--line2);background:#fff;border-radius:9px;
-  padding:8px 34px 8px 12px;font-size:13px;font-family:var(--sans);outline:none}
-.search input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(11,74,143,.1)}
-.search .ico{position:absolute;right:11px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:14px}
-.ctlbtn{border:1px solid var(--line2);background:#fff;color:var(--ink2);border-radius:9px;
-  padding:7px 11px;font-size:12.5px;cursor:pointer;white-space:nowrap}
-.ctlbtn:hover{border-color:var(--accent);color:var(--accent)}
-.count{font-family:var(--mono);font-size:12px;color:var(--muted);white-space:nowrap}
-
-/* 布局：全宽块与两列正文分离，正文用显式 grid 行列，避免自动排布歧义 */
-.preface,.afterword{max-width:1180px;margin:0 auto;padding:0 24px}
-.preface{padding-top:26px}
-.afterword{padding-top:6px;padding-bottom:80px}
-.layout{max-width:1180px;margin:0 auto;padding:22px 24px 8px;display:grid;
-  grid-template-columns:230px minmax(0,1fr);gap:34px;align-items:start}
-@media(max-width:860px){.layout{grid-template-columns:1fr;gap:0;padding:18px 24px 8px}
-  .stream{grid-column:1;grid-row:1}}
-
-/* 阅读说明 */
-.notes{background:#fff;border:1px solid var(--line);border-left:3px solid var(--amber);
-  border-radius:12px;padding:18px 22px;margin:0;box-shadow:0 1px 2px rgba(0,0,0,.03)}
-.notes h2{font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--amber);margin:0 0 10px}
-.notes ol{margin:0;padding-left:20px}
-.notes li{font-size:13.5px;color:var(--ink2);margin:5px 0;line-height:1.65;overflow-wrap:anywhere}
-
-/* 侧栏时间轴 */
-.toc{grid-column:1;grid-row:1;min-width:0;position:sticky;top:70px;max-height:calc(100vh - 90px);overflow-y:auto;
-  border-right:1px solid var(--line);padding-right:12px}
-.toc .cap{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);
-  margin:4px 0 10px;padding-left:6px}
-.toc a{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:7px;
-  color:var(--ink2);font-size:12px;font-family:var(--mono);transition:.12s}
-.toc a:hover{background:#eef1f5;text-decoration:none}
-.toc a.active{background:var(--accent);color:#fff}
-.toc a .spk{font-family:var(--sans);font-size:11px;opacity:.7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.toc a .bar{width:3px;height:12px;border-radius:2px;flex:0 0 3px}
-@media(max-width:860px){.toc{display:none}}
-
-/* 段落 */
-.stream{grid-column:2;grid-row:1;min-width:0}
-.seg-item{background:#fff;border:1px solid var(--line);border-radius:12px;
-  padding:20px 22px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,.03);scroll-margin-top:130px}
-.seg-item .head{display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap}
-.ts{font-family:var(--mono);font-size:13px;font-weight:600;color:var(--accent);
-  background:#eaf1f9;border:1px solid #d5e4f3;border-radius:7px;padding:3px 9px;cursor:pointer;transition:.15s}
-.ts:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
-.ts .play{font-size:10px;margin-right:5px}
-.role{font-size:11px;font-weight:700;letter-spacing:.04em;padding:3px 9px;border-radius:100px}
-.role.host{background:#fdf0e3;color:#a2621f}
-.role.guest{background:#e7f1ec;color:#1d7a55}
-.spkname{font-size:12.5px;color:var(--muted)}
-.copy{margin-left:auto;border:0;background:transparent;color:var(--muted);cursor:pointer;
-  font-size:11.5px;padding:4px 8px;border-radius:6px}
-.copy:hover{background:#f0f2f5;color:var(--accent)}
-.en-block,.cn-block{border-radius:9px;padding:13px 16px}
-.en-block{background:#f7f8fa;border-left:3px solid #b9c6d6;margin-bottom:10px}
-.cn-block{background:#fffdf7;border-left:3px solid #e6c98a}
-.lang-tag{font-size:10px;font-family:var(--mono);letter-spacing:.12em;text-transform:uppercase;
-  color:var(--muted);display:block;margin-bottom:6px}
-.en-text{font-family:var(--sans);font-size:14.5px;color:#33404f;line-height:1.72}
-.cn-text{font-size:15.5px;color:var(--ink);line-height:1.85}
-/* 语言模式 */
-body.only-cn .en-block,body.only-en .cn-block{display:none}
-body.only-cn .seg-item,body.only-en .seg-item{padding-top:16px;padding-bottom:16px}
-
-.empty{text-align:center;color:var(--muted);padding:60px 20px;font-size:14px;display:none}
-
-/* 播放器 */
-.player{position:fixed;bottom:0;left:0;right:0;z-index:110;background:rgba(16,30,50,.97);
-  backdrop-filter:blur(10px);border-top:1px solid rgba(255,255,255,.1)}
-.player .wrap{display:flex;align-items:center;gap:14px;padding:10px 24px}
-.player .lab{font-family:var(--mono);font-size:11px;color:#8fa6c4;white-space:nowrap}
-.player audio{flex:1;height:34px;max-width:760px}
-.player .hint{font-size:11px;color:#6f86a6;white-space:nowrap}
-@media(max-width:700px){.player .hint{display:none}}
-
-/* 回到顶部 */
-#toTop{position:fixed;right:20px;bottom:78px;z-index:105;width:40px;height:40px;border-radius:50%;
-  background:#fff;border:1px solid var(--line2);box-shadow:0 3px 12px rgba(0,0,0,.12);
-  color:var(--accent);font-size:18px;cursor:pointer;display:none}
-#toTop:hover{background:var(--accent);color:#fff}
-
-.footnote{color:var(--muted);font-size:11.5px;margin-top:24px;padding-top:18px;
-  border-top:1px solid var(--line);font-family:var(--mono)}
-
-@media print{.controls,.toc,.player,#toTop,#progress{display:none}.layout{display:block}
-  .seg-item{break-inside:avoid;box-shadow:none}
-  .en-text{display:block!important;-webkit-line-clamp:unset!important;overflow:visible!important}}
+@media (max-width: 800px) {
+  html { scroll-padding-top: 128px }
+  .masthead .wrap { padding-block: 20px }
+  .masthead h1 { margin-top: 12px }
+  .controls .wrap { display: grid; grid-template-columns: auto 1fr; gap: 8px; padding-block: 9px }
+  .seg button { padding: 7px 12px }
+  .ctlbtn,.count { justify-self: end }
+  .search { grid-row: 2 }
+  .search input { padding-block: 6px }
+  .layout { display: block; padding-top: 16px }
+  .toc { position: static; max-height: none }
+  .preface { margin-top: 16px }
+  .seg-item,.notes { padding: 16px }
+  .en-block,.cn-block { padding: 12px }
+  .spkname { flex-basis: 100%; order: 1 }
+  .player .hint { display: none }
+  .player .wrap { gap: 10px }
+}
+@media (max-width: 400px) {
+  .player .lab { display: none }
+  .controls .wrap { grid-template-columns: minmax(0,1fr) auto }
+  .seg { justify-self: start }
+  .seg button { padding-inline: 9px }
+  .ctlbtn { padding-inline: 8px }
+  .count { font-size: 12px }
+}
+@media print {
+  .controls,.toc,.player,#toTop,#progress { display: none }
+  .masthead :is(.brand,#heroSub,time) { color: inherit }
+  .layout { display: block }
+  .seg-item { break-inside: avoid; box-shadow: none }
+  .en-text { display: block !important; -webkit-line-clamp: unset !important; overflow: visible !important }
+}
 </style>
 </head>
 <body>
 <div id="progress"></div>
 
-<header class="hero">
+<header class="masthead">
   <div class="wrap">
-    <span class="ticker"><span class="dot"></span><span id="tickerText"></span></span>
-    <h1 id="heroTitle"></h1>
-    <div class="sub" id="heroSub"></div>
+    <div class="navline"><span class="brand">__SITE_TICKER__</span><a id="backLink" href="index.html">← __BACK_LABEL__</a></div>
+    <h1 id="heroTitle">__HEADING__</h1>
+    <div id="heroSub"></div>
     <div class="facts">
-      <div><span class="k">日期</span><span class="v" id="fDate"></span></div>
-      <div><span class="k">资料</span><span class="v" id="fMaterial"></span></div>
-      <div><span class="k">段落</span><span class="v" id="fCount"></span></div>
-      <div><span class="k">语言</span><span class="v">EN / 中文</span></div>
+      <time id="fDate"></time>
+      <span id="tickerText"></span>
+      <span id="fCount"></span>
+      <span>中英对照</span>
     </div>
   </div>
 </header>
 
 <div class="metabar"><div class="wrap">
-  <a id="backLink" href="index.html" style="font-weight:600;white-space:nowrap">← __BACK_LABEL__</a>
-  <span>来源：<a id="srcLink" target="_blank" rel="noopener"></a></span>
+  <span id="fMaterial"></span>
+  <span>来源 <a id="srcLink" target="_blank" rel="noopener"></a></span>
   <span id="audioNote"></span>
 </div></div>
 
 <div class="controls"><div class="wrap">
   <div class="seg" id="langSeg">
-    <button data-mode="both" class="on">双语</button>
-    <button data-mode="only-cn">中文</button>
-    <button data-mode="only-en">EN</button>
+    <button data-mode="both" aria-pressed="true" class="on">双语</button>
+    <button data-mode="only-cn" aria-pressed="false">中文</button>
+    <button data-mode="only-en" aria-pressed="false">EN</button>
   </div>
-  <div class="search"><input id="q" placeholder="搜索关键词 / Search…"><span class="ico">⌕</span></div>
+  <label class="search"><input type="search" id="q" aria-label="搜索发言人或关键词" placeholder="搜索发言人或关键词"></label>
   <button class="ctlbtn" id="expandBtn">收起英文</button>
-  <span class="count" id="count"></span>
+  <span class="count" id="count" role="status"></span>
 </div></div>
 
-<div class="preface">
-  <div class="notes" id="notesBox"><h2>阅读说明 · Notes</h2><ol id="notesList"></ol></div>
+<div class="preface wrap">
+  <div class="notes" id="notesBox"><h2>阅读说明</h2><ol id="notesList"></ol></div>
 </div>
 
-<div class="layout">
-  <aside class="toc"><div class="cap">时间轴 · Timeline</div><div id="tocList"></div></aside>
+<div class="layout wrap">
+  <nav class="toc" aria-label="段落目录">
+    <span class="eyebrow">时间轴</span>
+    <button type="button" class="toc-toggle" aria-expanded="false" aria-controls="tocList">时间轴<span aria-hidden="true">⌄</span></button>
+    <div id="tocList" class="toc-links"></div>
+  </nav>
   <main class="stream" id="stream"></main>
 </div>
 
-<div class="afterword">
+<div class="afterword wrap">
   <div class="empty" id="empty">没有匹配的段落 · No matching segments</div>
   <div class="footnote" id="footnote"></div>
 </div>
 
 <div class="player"><div class="wrap">
-  <span class="lab">♪ 音频</span>
-  <audio id="audio" controls preload="none"></audio>
-  <span class="hint">点击段落时间戳可从该处播放</span>
+  <label for="audio" class="lab">录音</label>
+  <audio id="audio" controls preload="metadata"></audio>
+  <span class="hint">点击时间戳回听对应片段</span>
 </div></div>
 <button id="toTop" title="回到顶部">↑</button>
 
@@ -214,24 +178,38 @@ body.only-cn .seg-item,body.only-en .seg-item{padding-top:16px;padding-bottom:16
   var $ = function(s){return document.querySelector(s)};
   var esc = function(s){var d=document.createElement('div');d.textContent=s;return d.innerHTML};
 
-  $('#tickerText').textContent = (D.ticker ? D.ticker + ' · ' : '') + D.date;
-  $('#heroTitle').textContent = D.title;
-  $('#heroSub').textContent = D.subtitle || (D.audioFile ? '中英文逐段对照 · 时间戳对应录音，可点击跳转播放' : '中英文逐段对照 · 无附带录音');
-  $('#fDate').textContent = D.date;
+  $('#tickerText').textContent = D.ticker || '';
+  $('#tickerText').hidden = !D.ticker;
+  $('#heroSub').textContent = D.subtitle || D.material;
   $('#fMaterial').textContent = D.material;
+  $('#fMaterial').hidden = !D.subtitle || D.subtitle === D.material;
+  $('#fDate').textContent = $('#fDate').dateTime = D.date;
   $('#fCount').textContent = D.segments.length + ' 段';
   var sl=$('#srcLink'); sl.textContent=D.sourceLabel||'';
   if(D.sourceUrl){ sl.href=D.sourceUrl; } else { sl.removeAttribute('href'); }
   $('#audioNote').textContent = D.audioNote || '';
+  $('#audioNote').hidden = !D.audioNote;
+  sl.parentElement.hidden = !D.sourceLabel;
+  $('.metabar').hidden = !D.sourceLabel && !D.audioNote && $('#fMaterial').hidden;
 
   var ol=$('#notesList');
   if(D.notes && D.notes.length){
     D.notes.forEach(function(n){var li=document.createElement('li');li.textContent=n;ol.appendChild(li)});
-  }else{ $('#notesBox').style.display='none'; }
+  }else{ $('.preface').hidden=true; }
 
   if(D.audioFile){ $('#audio').src = D.audioFile; } else { $('.player').style.display='none'; }
 
+  const tocToggle = $('.toc-toggle');
+  tocToggle.addEventListener('click',function(){
+    tocToggle.setAttribute('aria-expanded',String(tocToggle.getAttribute('aria-expanded')!=='true'));
+  });
+
+  $('#tocList').addEventListener('click',function(event){
+    if (event.target.closest('a')) tocToggle.setAttribute('aria-expanded','false');
+  });
+
   var mode='both';
+  function timeLabel(seg){ return seg.start === null ? '未定位' : seg.start+'–'+seg.end; }
   function render(){
     var q=$('#q').value.trim().toLowerCase();
     var stream=$('#stream'), toc=$('#tocList');
@@ -245,8 +223,8 @@ body.only-cn .seg-item,body.only-en .seg-item{padding-top:16px;padding-bottom:16
       // 段落
       var art=document.createElement('article');
       art.className='seg-item'; art.id=id;
-      var times = esc(seg.start)+'–'+esc(seg.end);
-      var timestamp = D.audioFile
+      var times = esc(timeLabel(seg));
+      var timestamp = D.audioFile && seg.startSec !== null
         ? '<button class="ts" data-seek="'+seg.startSec+'"><span class="play">▶</span>'+times+'</button>'
         : '<span class="timestamp">'+times+'</span>';
       art.innerHTML=
@@ -260,10 +238,11 @@ body.only-cn .seg-item,body.only-en .seg-item{padding-top:16px;padding-bottom:16
       stream.appendChild(art);
       // 目录
       var a=document.createElement('a'); a.href='#'+id; a.dataset.target=id;
-      a.innerHTML='<span class="bar" style="background:'+(seg.role==='host'?'#d08a35':'#2c8a63')+'"></span>'+
-        '<span>'+seg.start+'</span><span class="spk">'+esc(seg.speaker)+'</span>';
+      a.innerHTML='<span class="time">'+(seg.start ?? '未定位')+'</span><span class="spk">'+esc(seg.speaker)+'</span>';
+      a.title=seg.speaker;
       toc.appendChild(a);
     });
+    $('.toc').hidden = shown===0;
     $('#count').textContent = shown + ' / ' + D.segments.length + ' 段';
     $('#empty').style.display = shown? 'none':'block';
     applyMode();
@@ -276,8 +255,9 @@ body.only-cn .seg-item,body.only-en .seg-item{padding-top:16px;padding-bottom:16
   $('#langSeg').addEventListener('click',function(e){
     var b=e.target.closest('button'); if(!b)return;
     mode=b.dataset.mode;
-    [].forEach.call(this.querySelectorAll('button'),function(x){x.classList.toggle('on',x===b)});
-    $('#expandBtn').textContent = (mode==='only-en'?'收起英文':(expanded?'收起英文':'展开英文'));
+    [].forEach.call(this.querySelectorAll('button'),function(x){x.classList.toggle('on',x===b);x.setAttribute('aria-pressed',String(x===b))});
+    $('#expandBtn').disabled = mode!=='both';
+    $('#expandBtn').textContent = (mode==='only-en'||expanded)?'收起英文':'展开英文';
     applyMode();
     clampEn();
   });
@@ -310,7 +290,7 @@ body.only-cn .seg-item,body.only-en .seg-item{padding-top:16px;padding-bottom:16
     if(ts){ var a=$('#audio'); if(a.src){ a.currentTime=+ts.dataset.seek; a.play().catch(function(){}); } return; }
     var cp=e.target.closest('.copy');
     if(cp){ var seg=D.segments[+cp.dataset.copy];
-      var txt='【'+seg.start+'–'+seg.end+' '+seg.speaker+'】\nEN: '+seg.en+'\n中: '+seg.cn;
+      var txt='【'+timeLabel(seg)+' '+seg.speaker+'】\nEN: '+seg.en+'\n中: '+seg.cn;
       navigator.clipboard.writeText(txt).then(function(){var o=cp.textContent;cp.textContent='已复制 ✓';setTimeout(function(){cp.textContent=o},1400)});
     }
   });

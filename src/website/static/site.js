@@ -34,7 +34,21 @@ if ($('#content')) {
   const jobState=job=>job.payload.action==='schedule'&&job.payload.operation==='run'&&job.status==='applied'?'手动请求已受理':(states[job.status]??job.status);
   function button(text, fn, cls='link-button') {const b=el('button',text,cls); b.type='button';b.addEventListener('click',guard(fn));return b;}
   function link(text,url) {const a=el('a',text);a.href=url;return a;}
-  function table(headers, rows) {const wrap=el('div',undefined,'table-wrap'), t=el('table'), head=el('tr'); headers.forEach(h=>head.append(el('th',h)));const thead=el('thead');thead.append(head);t.append(thead);const body=el('tbody');rows.forEach(cells=>{const row=el('tr');cells.forEach(value=>{const cell=el('td');cell.append(value instanceof Node?value:document.createTextNode(String(value??'未知')));row.append(cell);});body.append(row);});t.append(body);wrap.append(t);return wrap;}
+  function table(headers, rows) {
+    const wrap=el('div',undefined,'table-wrap '+page+'-table'), t=el('table');
+    const head=t.createTHead().insertRow(), body=t.createTBody();
+    for (const label of headers) head.append(el('th',label));
+    for (const cells of rows) {
+      const row=body.insertRow();
+      cells.forEach((value,i)=>{
+        const cell=row.insertCell();
+        cell.dataset.label=headers[i];
+        cell.append(value instanceof Node?value:document.createTextNode(String(value??'未知')));
+      });
+    }
+    wrap.append(t);
+    return wrap;
+  }
   function documentCard(doc, heading='h2') {
     const card=el('article',undefined,'card'), title=el(heading);title.append(link(doc.display.title,doc.url));card.append(title);
     if(doc.display.subtitle)card.append(el('p',doc.display.subtitle,'document-subtitle'));
@@ -136,7 +150,7 @@ if ($('#content')) {
         for(const documents of groups.values()){const card=documentCard(documents[0]);if(documents.length>1){const history=el('details',undefined,'report-history');history.append(el('summary','历史版本（'+(documents.length-1)+'）'));for(const doc of documents.slice(1))history.append(documentCard(doc,'h3'));card.append(history);}content.append(card);}
       } else for(const doc of rows)content.append(documentCard(doc));
     } else if(page==='plan') {
-      const calendar=table(['公司','财报发布日期'],rows.map(disclosureRow));calendar.classList.add('plan-table');content.append(calendar);
+      content.append(table(['公司','财报发布日期'],rows.map(disclosureRow)));
     } else if(page==='jobs') {
       if(filter)rows=rows.filter(x=>jobState(x)===filter);
       content.append(table(['任务','提交时间','状态','详情'],rows.map(x=>[x.payload.action==='schedule'?(x.payload.operation==='run'?'立即执行 · ':'')+x.payload.task:$('#run-form').elements.protocol.querySelector('option[value="'+x.payload.protocol+'"]')?.textContent??x.payload.protocol,new Date(x.created).toLocaleString(),jobState(x),button('查看',()=>showJob(x))])));

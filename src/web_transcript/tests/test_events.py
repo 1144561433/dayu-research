@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 import shutil
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -14,10 +15,10 @@ from src.web_transcript import library, site
 class EventTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
-        self.out = self.root / "output/web/dayu-research-site"
-        self.cfg = self.root / "config/web_transcript.json"
+        self.out = self.root / library.OUT.relative_to(library.ROOT)
+        self.cfg = self.root / library.CONFIG.relative_to(library.ROOT)
         self.enterContext(patch.multiple(library, ROOT=self.root, CONFIG=self.cfg, OUT=self.out,
-                                         WORK=self.root / "orch/workpapers/web-transcript"))
+                                         WORK=self.root / library.WORK.relative_to(library.ROOT)))
         self.enterContext(patch.object(site, "ROOT", self.root))
         self.src = self.root / "1财报/Example/会场/对照稿.md"
         self.src.parent.mkdir(parents=True)
@@ -54,6 +55,26 @@ class EventTests(unittest.TestCase):
 
     def row(self):
         return library.catalog([self.event["event_id"]])["events"][0]
+
+    def test_new_catalog_and_index_are_independent_of_archived_site(self):
+        old = self.root / "output/web/dayu-research-site"
+        old.mkdir(parents=True)
+        (old / "index.html").write_text("archived")
+        previous = self.root / "config/web_transcript.json"
+        previous.parent.mkdir(exist_ok=True)
+        previous.write_text("archived config")
+        self.assertEqual(self.row()["status"], "缺篇")
+        self.assertFalse(self.out.exists())
+        library.apply(library.build([self.src], **self.args))
+        self.assertEqual(self.row()["status"], "同版")
+        self.assertEqual(self.out, self.root / "output/web/public-events")
+        self.assertEqual(self.cfg, self.root / "config/web_public_events.json")
+        report, = json.loads(self.cfg.read_bytes())["reports"]
+        self.assertEqual({p.relative_to(self.out).as_posix() for p in self.out.rglob("*") if p.is_file()},
+                         {"index.html", report["html"], report["data"]})
+        self.assertEqual(previous.read_text(), "archived config")
+        self.assertEqual(list(old.iterdir()), [old / "index.html"])
+        self.assertEqual((old / "index.html").read_text(), "archived")
 
     def test_missing_bound_relocated_and_updated(self):
         other = dict(self.event, event_id="same-day", title="同日另一场")
@@ -165,3 +186,37 @@ class EventTests(unittest.TestCase):
         alt.update(preferred=True, preference_basis="待比较")
         self.save()
         self.assertEqual(self.row()["status"], "待核")
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "FFmpeg required")
+    def test_continuous_playback_is_opt_in_and_keeps_original_identity(self):
+        track = self.src.with_name("short.m4a")
+        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-f", "lavfi", "-i",
+                        "sine=sample_rate=48000:duration=2.4", "-c:a", "aac", "-bsf:a",
+                        "setts=ts=STARTPTS+N*768:duration=768", str(track)], check=True)
+        item = self.item(track, "audio")
+        self.text["audio_sha256"] = item["sha256"]
+        self.event["materials"].append(item)
+        self.src.write_text(self.src.read_text().replace("## 全文", "音频：[录音](short.m4a)\n\n## 全文")
+                            .replace("00:01-00:02", "00:02-00:03"))
+        self.save()
+        with self.assertRaisesRegex(ValueError, "超出录音时长"):
+            library.build([self.src], **self.args)
+        library.apply(library.build([self.src], continuous_audio=True, **self.args))
+        report, = json.loads(self.cfg.read_bytes())["reports"]
+        meta = report["publicEvent"]
+        self.assertEqual(catalog.digest(track), item["sha256"])
+        self.assertEqual(meta["audio_sha256"], item["sha256"])
+        self.assertNotEqual(meta["playback_sha256"], item["sha256"])
+        self.assertEqual(meta["playback_sha256"], catalog.digest(self.out / site.audio_target(report)))
+        with patch.object(library, "_continuous_copy", side_effect=AssertionError):
+            plan = library.restyle()
+            self.assertEqual(catalog.digest(plan.parent / "site" / site.audio_target(report)),
+                             meta["playback_sha256"])
+            library.apply(plan)
+        self.assertEqual(self.row()["status"], "同版")
+
+    def test_changed_decoded_content_blocks_playback_copy(self):
+        with patch.object(subprocess, "run"), patch.object(subprocess, "check_output",
+                                                          side_effect=[b"SHA256=aaaa", b"SHA256=bbbb"]):
+            with self.assertRaisesRegex(ValueError, "解码内容不一致"):
+                library._continuous_copy(self.src, self.root / "playback.m4a")

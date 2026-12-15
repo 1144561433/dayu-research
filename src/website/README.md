@@ -262,6 +262,8 @@ GUI 自动化和外部浏览器/MCP 服务不能隐式绕过文件边界。协�
 
 ## 验证
 
+工作台直接加载 [theme.css](static/theme.css)，各页面的专用布局在 [site.css](static/site.css)。活动站[构建器](../web_transcript/site.py)在生成 HTML 时内嵌同一份基础样式，成品可独立使用。改动共用样式后，工作台按纯页面变更验证和生效，活动站按[构建与验收](../../handbook/活动双语译稿与网页.md#构建与验收)预览，分别核对桌面和手机上的搜索、目录跳转和正文可读性。
+
 ```sh
 .venv/bin/python -m unittest discover -s src/website/tests -p 'test_*.py' -v
 node --check src/website/static/site.js

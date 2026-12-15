@@ -94,7 +94,7 @@ def inspect(event, reports, previous, digest):
     rep = matches[0]
     old = rep["publicEvent"]
     page = previous[rep["id"]]
-    if page["date"] != event["event_date"] or (page.get("audioHash") or None) != old["audio_sha256"]:
+    if page["date"] != event["event_date"] or (page.get("audioHash") or None) != old.get("playback_sha256", old["audio_sha256"]):
         return dict(result, reason="旧篇日期或录音与关联不一致")
     if any(old[k] != result[k] for k in ("reading_sha256", "audio_sha256")):
         return dict(result, status="旧版")

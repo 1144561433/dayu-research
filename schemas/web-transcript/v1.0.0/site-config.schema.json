@@ -62,6 +62,7 @@
               "catalog_sha256": {"$ref": "#/$defs/sha256"},
               "reading_sha256": {"$ref": "#/$defs/sha256"},
               "audio_sha256": {"oneOf": [{"$ref": "#/$defs/sha256"}, {"type": "null"}]},
+              "playback_sha256": {"$ref": "#/$defs/sha256", "description": "时间轴修复后站内副本的摘要，audio_sha256 仍绑定原录音。"},
               "bilingual_sha256": {"$ref": "#/$defs/sha256"}
             }
           },

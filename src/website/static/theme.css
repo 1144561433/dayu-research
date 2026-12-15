@@ -1,0 +1,87 @@
+/* 工作台通过静态路由加载，活动页在构建时内嵌。 */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f6f5f0, #101925);
+  --surface: light-dark(#fff, #182435);
+  --soft: light-dark(#ebf1f8, #223954);
+  --text: light-dark(#142b47, #edf3fa);
+  --ink2: light-dark(#344c64, #cbd7e6);
+  --muted: light-dark(#586b80, #a7bacf);
+  --line: light-dark(#dedfdc, #34465a);
+  --border: light-dark(#c8cfd5, #53657a);
+  --accent: light-dark(#124e8b, #9ecbff);
+  --onaccent: light-dark(#fff, #0b2745);
+  --amber: light-dark(#905b13, #edbd71);
+  --gold: #edbb6c;
+  --navy: #102f53;
+  --mast: linear-gradient(112deg, #0c2849, #123d68 66%, #195483);
+  --sans: -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  --mono: ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --radius: 12px;
+  --gutter: clamp(16px, 4vw, 36px);
+  --shadow: 0 2px 5px #0b294207, 0 1px 1px #0b294204;
+  font: 15px/1.65 var(--sans);
+  color: var(--text);
+  background: var(--bg);
+  accent-color: var(--accent);
+}
+* { box-sizing: border-box }
+body { margin: 0; -webkit-font-smoothing: antialiased }
+a { color: var(--accent); text-decoration: none; text-underline-offset: .22em }
+a:hover { text-decoration: underline }
+h1,h2,h3,h4 { margin: 0; font-weight: 650; line-height: 1.4; overflow-wrap: anywhere }
+h1 { font-size: clamp(24px, 3.2vw, 36px); letter-spacing: -.015em }
+h2 { font-size: 21px }
+h3 { font-size: 18px }
+input,textarea,button,select { color: inherit; font: inherit; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; min-width: 0 }
+input::placeholder,textarea::placeholder { color: var(--muted); opacity: 1 }
+button,select,summary { cursor: pointer }
+button { font-weight: 550; line-height: 1.5 }
+button:where(:hover:enabled) { background: var(--soft); border-color: var(--accent); color: var(--accent) }
+button:disabled { opacity: .55; cursor: wait }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+input:focus,textarea:focus,select:focus { border-color: var(--accent); outline: 3px solid var(--soft); outline-offset: 0 }
+[hidden] { display: none !important }
+.wrap { max-width: 1216px; margin-inline: auto; padding-inline: var(--gutter) }
+.masthead { background: var(--mast); color: #fff; position: relative; isolation: isolate }
+.masthead::after {
+  content: ""; position: absolute; inset: 0 0 0 auto; width: min(55%,780px); z-index: -1;
+  background: repeating-radial-gradient(ellipse 80% 160% at 95% 148%, transparent 0 13px, #bfddff24 14px, transparent 15px 19px);
+  mask-image: linear-gradient(100deg, transparent, #000);
+  pointer-events: none;
+}
+.masthead a { color: inherit }
+.masthead :focus-visible { outline-color: var(--gold) }
+.brand { display: inline-flex; align-items: center; gap: 12px; font-weight: 650; letter-spacing: .04em }
+.brand::before {
+  content: ""; width: 24px; height: 22px; flex: none; transform: skew(-12deg);
+  background: linear-gradient(var(--gold) 0 0) left bottom/5px 44%,
+              linear-gradient(var(--gold) 0 0) center bottom/5px 72%,
+              linear-gradient(var(--gold) 0 0) right bottom/5px 100%;
+  background-repeat: no-repeat;
+}
+.eyebrow { color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: .08em }
+.search { display: flex; position: relative; min-width: 0 }
+.search::before { content: ""; position: absolute; left: 14px; top: calc(50% - 8px); width: 11px; height: 11px; border: 1.6px solid var(--muted); border-radius: 50%; pointer-events: none }
+.search::after { content: ""; position: absolute; left: 25px; top: calc(50% + 5px); width: 6px; height: 1.6px; background: var(--muted); transform: rotate(45deg); pointer-events: none }
+.search input { width: 100%; padding-left: 38px }
+.toc { align-self: start; position: sticky; min-width: 0; overflow-y: auto; scrollbar-width: thin; padding-right: 12px; font-size: 13px }
+.toc .eyebrow { display: block; margin: 0 10px 10px }
+.toc a { display: block; padding: 7px 10px; border-radius: 6px; color: var(--ink2); overflow-wrap: anywhere }
+.toc a:hover,.toc a.active { color: var(--accent); background: var(--soft); text-decoration: none }
+.toc a.active { font-weight: 600; box-shadow: inset 3px 0 var(--accent) }
+.toc-toggle { display: none }
+@media (max-width: 800px) {
+  input,select,textarea { font-size: 16px }
+  .toc { position: static; max-height: none; overflow: visible; padding: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); margin-bottom: 16px }
+  .toc:empty,.toc .eyebrow { display: none }
+  .toc-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 12px 14px; background: transparent; border: 0; color: var(--accent); font-size: 14px }
+  .toc-toggle[aria-expanded=true]>span { transform: rotate(180deg) }
+  .toc-toggle[aria-expanded=false]+.toc-links { display: none }
+  .toc-links { padding: 0 6px 8px }
+}
+@media print {
+  :root { color-scheme: light; background: white }
+  .masthead { background: white; color: black }
+  .masthead::after,.brand::before { display: none }
+}

@@ -23,6 +23,9 @@ class TranscriptSiteTests(unittest.TestCase):
         for path in ("src/web_transcript", "schemas/web-transcript"):
             shutil.copytree(ROOT / path, self.root / path,
                             ignore=shutil.ignore_patterns("tests", "__pycache__"))
+        theme = Path("src/website/static/theme.css")
+        (self.root / theme.parent).mkdir(parents=True)
+        shutil.copyfile(ROOT / theme, self.root / theme)
         self.local = self.root / "config/web_transcript.json"
         self.local.parent.mkdir()
         self.sample = Path("config/web_transcript.sample.json")
@@ -45,7 +48,7 @@ class TranscriptSiteTests(unittest.TestCase):
 
     def test_standalone_checks_each_output_including_server_script(self):
         self.config["site"]["outDir"] = "output/web"
-        for dest in ("dayu-research-site/index.html", "serve.py"):
+        for dest in ("public-events/index.html", "dayu-research-site/index.html", "serve.py"):
             self.config["reports"][0]["html"] = dest
             self.local.write_text(json.dumps(self.config))
             self.cli("all", success=False)
