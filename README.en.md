@@ -2,31 +2,27 @@
 
 [简体中文](README.md) | English
 
-[Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md) · [Automated checks](.github/workflows/ci.yml)
+[Installation](#installation) · [Quick start](#quick-start-examples) · [Research website](#research-website) · [Local configuration](#local-configuration) · [Dependencies](#dependencies)
 
 ## Introduction
 
-This project provides an investment research workflow carried out jointly by AI agents and the user. It covers company disclosures, financial extraction, research adjustments, review and data admission, earnings analysis, qualitative research, earnings calls, and valuation. The repository contains execution protocols, Python tools, data contracts, and sample configuration. Source materials, research data, account information, and local configuration are managed by each user.
+Ask an AI agent to research a company and read the results on a local website. Start with a quarterly filing, then ask the agent to summarize earnings or compare management’s comments across calls. Open the original disclosures to check the numbers.
 
-The main financial data workflow is:
+After installation, follow the [quick start examples](#quick-start-examples) to generate your first report. If you just cloned the repository, ask the agent to [check your environment](#clone-with-git) first. The [research website](#research-website) currently runs only on macOS. You can also open the files your agent delivers directly.
 
-`Official disclosures → Download and verification → Raw extraction / Normalize → User review and approval → Admission checks and publication → Published-data reading → Calculation and display`
+You can get your first earnings summary from the relevant disclosures. To compare results over time, ask the agent to extract financial data and submit any adjustments for your review. Only after you approve the version and scope can the agent store, verify and publish the data for reuse in later research.
 
-Earnings summaries, qualitative research, quarterly call summaries, and cross-quarter call research can run independently within their authorized scope. They preferentially reuse suitable published financial data and obtain and verify additional source materials under their own protocols. Data obtained for a research task does not automatically enter the formal data store.
+**Use the valuation protocol solely to compare the relative value of companies. The ranking depends on your assumptions.** Apply the same protocol to each company. Confirm assumptions about growth, investment, cash flow and share count, value each company independently, then use each market price to estimate the payback period. The gap between one company’s valuation and its share price alone cannot tell you whether it’s cheap or expensive. Changing the assumptions can reverse the ranking.
 
-Current status:
-
-- **The financial display protocol is unfinished.** Existing calculation and display code is still being developed and verified.
-- **The portfolio management protocol is unfinished.** Its documentation describes the intended workflow, rather than a fully implemented and validated portfolio application.
-- **The valuation protocol is used solely to compare the relative value of companies. The result depends on the assumptions you adopt.** Apply the same protocol to each company independently, then use its market price to estimate the payback period for an investment at that price. The gap between one company’s estimated value and its market price alone cannot establish whether its shares are cheap or expensive. An agent can propose company-specific assumptions about growth, investment, cash flow and share count. You decide which to adopt. Changing those assumptions can reverse the ranking. Keep forecasts separate from reported facts.
-
-See the [protocol guide](handbook/README.md) for the full workflow. Before execution, read [AGENTS.md](AGENTS.md) and specify the company, periods, information cutoff, authorized stages, and delivery endpoint. A successful program run does not establish financial review, user approval, or the validity of a research conclusion. The handbook protocols are currently written in Chinese; this README provides an English entry point.
+The financial data display and portfolio management protocols are still in development. The [protocol guide](handbook/README.md) and individual protocols are in Chinese.
 
 ## Installation
 
-### 1. Download and install
+Use Python 3.11 or later (tested with 3.11.15). Choose one method below. If you already have the project, open its directory in your agent and follow the environment check under **Clone with Git**.
 
-Use Python 3.11 or newer and `curl`. The tested Python version is 3.11.15. Run the command for your platform from the parent directory where you want the project. These URLs will work once the `main` branch of [noho/dayu-research](https://github.com/noho/dayu-research) is public.
+### Run the installer
+
+Run the command for your platform from the parent directory where you want the project. These commands use `curl` to download and run the [installer](src/install.py). Check that you trust the source first. The installer downloads a ZIP of the `main` branch of [noho/dayu-research](https://github.com/noho/dayu-research), creates a virtual environment in a new `dayu-research` directory, installs dependencies and checks the environment. It stops if the directory already exists.
 
 **macOS / Linux**
 
@@ -48,130 +44,204 @@ try {
 }
 ```
 
-These commands run the [installer](src/install.py) directly. Use them only if you trust the source. The script downloads a ZIP of `main`, creates a virtual environment in a new `dayu-research` directory, installs platform dependencies and checks the environment. It stops if the destination exists. Open `dayu-research` and have your agent read [AGENTS.md](AGENTS.md). Windows support is partial.
+Open `dayu-research` in your agent and go to the [quick start examples](#quick-start-examples). The installer tries to add missing FFmpeg, Tesseract, OCR language data, Playwright Chromium and, on Apple Silicon Macs, MLX speech recognition dependencies. You may need administrator privileges. Append `--skip-optional` to the line that invokes `python3` or `py` to install only the platform Python requirements and run checks. Setup leaves speech model downloads and website startup for later.
 
-By default the installer tries to add missing FFmpeg, Tesseract, OCR language data and Playwright Chromium. On Apple Silicon Macs it also installs MLX speech recognition dependencies. System packages may require administrator privileges. Append `--skip-optional` to the line that invokes `python3` or `py` to install only the platform Python requirements and run checks. Setup does not download ASR weights or start services.
+### Clone with Git
+
+```sh
+git clone https://github.com/noho/dayu-research.git
+cd dayu-research
+```
+
+Open this directory in your agent and send the prompt below.
+
+> Read `AGENTS.md` and the installation section of the README. Check my operating system and Python version. Create or reuse `.venv` in the project root, install the requirements for my platform and run `python -m src.check_environment` using that environment. Tell me what I still need to download filings and read reports.
 
 <details>
-<summary>Manual installation from an existing source tree</summary>
+<summary>Install Python dependencies and check the environment manually</summary>
 
-From the root of your downloaded source tree, choose the commands for your operating system.
-
-macOS:
+**macOS**
 
 ```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements-macos.txt
+.venv/bin/python -m src.check_environment
 ```
 
-Linux:
+**Linux**
 
 ```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements-linux.txt
+.venv/bin/python -m src.check_environment
 ```
 
-Windows PowerShell:
+**Windows PowerShell**
 
 ```powershell
 py -3 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-windows.txt
+.\.venv\Scripts\python.exe -m src.check_environment
 ```
-
-The scope of each dependency file is described below. The Windows requirements file does not imply that the entire project supports native Windows execution.
 
 </details>
 
-### 2. Configure features as needed
-
-The [offline CLI examples](src/EXAMPLES.md) require no configuration. Tools or the agent create directories on first write. Git ignores the following local files.
-
-- On first SEC access the downloader creates a missing `config/setting.json` from the [blank template](config/setting.sample.json). Fill in a valid `SEC_USER_AGENT` and retry. Add registration details only for webcasts that require them.
-- The agent creates or updates the [company registry](schemas/company-registry/README.md) when it follows the [financial download protocol](handbook/财报下载.md). News and public event collection include newly registered companies by default. To exclude a company from both tasks, add its registered name to `config/watchlist.json`, for example `{"disabled":["Example Company"]}`. See the [watchlist contract](schemas/watchlist/v0.1.0/README.md). The [sample](config/watchlist.sample.json) and the default settings exclude no companies. After registering a company, run `.venv/bin/python -m src.tasks.company_scope` for a read-only preview.
-- With the default schedule enabled, the [financial download task](config/schedule/tasks/财报到期下载.md) checks the disclosure plan daily at 06:00 Beijing time. It also checks all registered companies for [annual and extraordinary shareholder meetings](handbook/财报下载.md#年度股东大会与临时股东大会), regardless of watchlist exclusions. It archives materials by meeting under `公司治理/` in each company's directory. The public events task only passes along leads for these meetings.
-- For news, you can maintain a local `sources.json` alongside the [source registry example](src/tasks/watchlist_news/sources.sample.json). Without that file, the agent searches by registered name and must verify the official sources.
-- iMessage is off by default. To opt in on macOS, create `config/schedule/news_notifications.json` from the [notification sample](config/schedule/news_notifications.sample.json) and explicitly enable it. Keep recipient numbers out of files.
-
-### 3. Enable the tools and protocols you need
-
-Prepare the system tools, browsers, and models required by the task, as described in the Dependencies section. An agent first reads `AGENTS.md` and the selected protocol, then executes the authorized scope. Installing dependencies does not start research, patrol, or scheduling.
-
-Ask an agent to follow the [research website setup and maintenance protocol](handbook/投研网站建设与维护.md) to set up or take over a local workspace (currently macOS only). See [Research website](#research-website) for setup and everyday use.
+Check [dependencies](#dependencies) for any missing tools. Some tasks still require Unix file locks and cannot run on native Windows.
 
 ## Quick start examples
 
-> Follow `handbook/财报下载.md` for company xxx.
+Open the project root (the folder containing [AGENTS.md](AGENTS.md)) in an agent that can read and write local files, run commands and access disclosure websites. Ask it to read that file first and follow the protocol you name. Send these prompts one at a time, replacing `xxx` with the same company name or ticker in both.
 
-> Follow `handbook/财务数据提取.md` for company xxx. Stop and submit the results to me for review.
+**1. Register a company and download its filings**
 
-> Follow `handbook/业绩摘要.md` for company xxx.
+> Follow `handbook/财报下载.md` for company xxx. Download only the financial reports, earnings releases and call materials for the latest reported quarter.
 
-> Follow `handbook/公司定性分析.md` for company xxx.
+The only way to register a company is to run the [financial report download protocol](handbook/财报下载.md). The agent registers the company during the download and saves the originals under `1财报/`. Repeat this prompt for each new company.
 
-> Follow `handbook/财报电话会议.md` for company xxx.
+Keep the quarter limit for your first run. Without a date range, a standalone download covers the fiscal year of the cutoff date and the preceding 14 fiscal years. If the downloader asks for SEC identification, complete the [local configuration](#local-configuration) and resume the download.
 
-> Follow `handbook/电话会跨季度脉络.md` for company xxx.
+**2. Generate your first earnings summary**
 
-> Follow `handbook/估值.md` for company xxx. Use these valuation assumptions.\
-> [Insert your assumptions here.]
+> Follow `handbook/业绩摘要.md` for company xxx. Analyze the latest quarter, explain what drove changes in revenue and operating cash flow, and give me the report path.
 
-> Follow the applicable steps in `handbook/财报下载.md` to download the HBR IdeaCast interview with Morris Chang.
-
-> Follow `handbook/活动双语译稿与网页.md` to create a bilingual transcript and a local web page for AXP’s presentation at the Goldman Sachs Financial Services Conference.
-
-You can run this example in WorkBuddy. Before publishing the report as a web app, check [your rights to use and share third-party material](#licensing-scope).
-
-> Follow `handbook/投研网站建设与维护.md` to install and start the research workspace on this Mac. Restrict access to this machine and give me the login URL after verification.
+Pick a key figure and follow the citation back to the filing to verify it. Reports go in `output/report/<TICKER>/` by default, where `<TICKER>` is the security’s trading symbol. On a Mac, ask your agent to set up the website in the same project so you can read the report in your browser.
 
 ## Research website
 
-Use the research workspace in your browser to follow companies, read local reports, start research tasks, and check the results.
+> Follow `handbook/投研网站建设与维护.md` to install and start the research workspace on this Mac. Restrict access to this machine and give me the login URL after verification.
 
-To follow a quarterly release, open the earnings calendar and expand **披露依据** to check the fiscal quarter and announcement date. After the release, find the company in the stock list and select **下载财报**. Check the execution history to confirm that the required materials arrived. You can then request an earnings call review or financial data extraction. Review the extracted data and explicitly approve the version and scope before it enters the financial database.
+Send the prompt above to your agent. When prompted during setup, set a password in a local terminal. Keep it out of chat. Open the URL the agent gives you (default `http://127.0.0.1:8765`) and [sign in](src/website/README.md#访问与登录) with the username `user` and your new password.
 
-### Everyday use
+1. Open **Stocks** (股票列表) and look up the company by name or ticker. If you set up the website first, have your agent run the [financial report download protocol](handbook/财报下载.md) to register a company, then refresh. Neither **Stocks** nor `config/watchlist.json` can register a company.
+2. Open **Research reports** (研究报告) and find the company’s earnings summary. Refresh this page when the agent delivers new reports in the same project.
+3. Take your next question back to the agent. For example, after reading the summary, send this prompt.
 
-On a Mac, follow the [website guide](src/website/README.md) to set up your account and start the services. The default login address is `http://127.0.0.1:8765`. To register your first company, ask an agent to [download its financial reports](handbook/财报下载.md). Refresh the page to see newly registered companies and updated reports.
+> Follow `handbook/财报电话会议.md` for company xxx. Summarize the earnings call for the same quarter, focusing on how management explained the change in operating cash flow.
 
-The [sample configuration](config/website.sample.json) allows access from this computer only and sets the execution `provider`, scheduler thread, and socket to `null`. You can read existing news, reports, and the earnings calendar without configuring an execution model. To enable research execution, scheduler access, or LAN access, edit your local `config/website.json`. Follow the website guide to rebuild the configuration snapshot and restart the affected services.
+### Where to find results
 
-| Goal | Where to go in the workspace |
+| What you want to see | Where to look |
 | --- | --- |
-| Follow a company | Search **Stocks** (股票列表) by company or security. News and public event collection include newly registered companies by default. Disabling or re-enabling a company takes effect on the next run and leaves financial report downloads unchanged. |
-| Read existing research | Browse **Watchlist news** (自选股新闻) by date. Open **Research reports** (研究报告) for earnings summaries, qualitative analyses, and valuations. In a stock row, select **查看电话会梳理** to compare calls across quarters and follow links in the text to quarterly summaries. |
-| Check earnings dates | The **Earnings calendar** (财报日历) groups releases by company and fiscal quarter. Expand **披露依据** to check the underlying announcements, sources, and dates awaiting confirmation. |
-| Start research | Stock row shortcuts let you download financial reports, request a translated call transcript and quarterly summary, or track themes across quarters. **Run protocol** (执行协议) also offers financial data extraction and qualitative analysis. Your instructions take priority. The protocol determines any period or scope you leave open. |
-| Review company events | In **Company events** (公司活动), check public event and shareholder meeting materials, select sessions, and create or read bilingual pages. |
-| Follow up | Open **Execution history → View** (执行记录 → 查看) to inspect inputs, results, and logs. Check the deliverables and any items awaiting review. Use **补充 / 继续** on the original record to provide more information or continue the task. |
-| Manage scheduled work | In **Scheduled tasks** (调度任务), view, add, edit, delete, or manually run tasks. The [resident scheduler agent](handbook/schedudle.md) handles requests. Once it accepts a manual request, check the scheduler records for progress and results. |
+| Earnings summaries, qualitative research and valuations | Open **Research reports** (研究报告) and look for the company and period. |
+| Changes in management’s comments | After the agent [compares calls across quarters](#earnings-calls-across-quarters), choose **查看电话会梳理** in **Stocks**. Follow the links to individual quarterly summaries. |
+| Next earnings date | Find the company and quarter in **Earnings calendar** (财报日历). Expand **披露依据** to check the announcement and any unconfirmed dates. |
+| News and events | Browse **Watchlist news** (自选股新闻) by date. Open a session in **Company events** (公司活动) to read transcripts, listen to recordings or view bilingual pages. Enable [scheduled execution](#scheduled-execution) for ongoing collection. |
 
-### Creating bilingual pages for company events
+### Start tasks from the website
 
-With the [default schedule](config/schedule/crontab) enabled, the scheduler agent runs [public event collection](config/schedule/tasks/公司公开活动资料收集.md) and [financial report downloads](config/schedule/tasks/财报到期下载.md) daily. The latter covers annual and extraordinary shareholder meetings. **Company events** (公司活动) brings both catalogs together.
+The [sample configuration](config/website.sample.json) limits access to this computer. Reading reports requires no execution model. To start research or manage scheduled tasks from the website, ask the agent to follow the [website guide](src/website/README.md), configure the execution model or scheduler connection in `config/website.json`, rebuild the configuration snapshot and restart the affected services.
 
-```text
-Daily collection by the scheduler agent
-    ├── Public events → output/公司公开活动资料.json
-    └── Shareholder meetings → output/股东大会.json
-    ↓
-Company events → select sessions → submit a task
-    ↓
-Run the bilingual event protocol → translate, verify, build HTML, prepare available audio
-    ↓
-Update output/web/public-events/index.html → verify the entire site
-    ↓
-Separately authorize a deployment agent to publish the static site
-    ├── WorkBuddy
-    └── ChatGPT Sites
-```
+- In **Stocks**, choose **下载财报** to download filings, **译稿与季度总结** for a translated transcript and quarterly summary, or **梳理跨季度脉络** to compare calls. **执行协议** also offers data extraction and qualitative research. In **Execution history** (执行记录), choose **查看** to review results or **补充 / 继续** to add instructions.
+- In **Company events**, select missing or outdated pages, choose **制作所选**, confirm the sessions and submit the [bilingual page task](handbook/活动双语译稿与网页.md#从累计清单选篇). Refresh the page when it finishes and choose **阅读** or **双语报告库**. Jump from a transcript to the matching recording when available.
+- In **Scheduled tasks** (调度任务), manage tasks or choose **立即执行** to run one now. The [resident scheduler agent](handbook/schedudle.md) handles requests. Check the scheduler records for progress and results.
 
-1. **Select sessions.** Search for a company and filter by event type and page status. Expand the materials under **场次 / 资料** to check transcripts, recordings, and limitations. You can read a matching edition (同版) immediately. Entries awaiting verification (待核) explain what is missing.
-2. **Create pages.** Select missing (缺篇) or outdated (旧版) pages individually, or use **选择当前缺篇** to select all missing pages in the filtered list. Choose **制作所选**, review every session in the dialog, add any instructions, and submit. Track the [bilingual event task](handbook/活动双语译稿与网页.md#从累计清单选篇) in **执行记录**.
-3. **Read.** Refresh **公司活动** and choose **阅读** or **双语报告库**. The index counts only generated pages, grouped into public events, annual meetings, and extraordinary meetings. Search transcripts, switch languages, and play matched recordings from verified timestamps.
+Before publishing bilingual pages through WorkBuddy or ChatGPT Sites, check [distribution rights for third-party materials](#licensing-scope). Separately authorize the deployment agent to publish only the verified `output/web/public-events/` directory. Keep the workspace, accounts and local configuration private.
 
-Before publishing, check [distribution rights for third-party materials](#licensing-scope). Choose WorkBuddy or ChatGPT Sites and give the deployment agent only the complete, verified `output/web/public-events/` directory. Keep the workspace, accounts, and local configuration private.
+## Financial report downloads
+
+> Follow [`handbook/财报下载.md`](handbook/财报下载.md) for company xxx. Fill in missing financial reports, earnings releases and call materials for the last four quarters. List any missing materials.
+
+> Follow the applicable steps in `handbook/财报下载.md` to download the HBR IdeaCast interview with Morris Chang.
+
+## Earnings summary
+
+> Follow [`handbook/业绩摘要.md`](handbook/业绩摘要.md) for company xxx. Summarize the latest quarter and explain what drove changes in revenue and operating cash flow.
+
+## Earnings calls
+
+> Follow [`handbook/财报电话会议.md`](handbook/财报电话会议.md) for company xxx. Prepare a bilingual English–Chinese transcript and a quarterly summary of the latest earnings call.
+
+## Earnings calls across quarters
+
+> Follow [`handbook/电话会跨季度脉络.md`](handbook/电话会跨季度脉络.md) for company xxx. Compare the last four earnings calls and trace what management said about inventory, what it did, and the results.
+
+## Bilingual event transcripts and web pages
+
+> Follow [`handbook/活动双语译稿与网页.md`](handbook/活动双语译稿与网页.md) for company xxx and event xxx on YYYY-MM-DD. Create a bilingual English–Chinese transcript and a local web page. Give me the link and keep the page private.
+
+> Follow `handbook/活动双语译稿与网页.md` to create a bilingual transcript and a local web page for AXP’s presentation at the Goldman Sachs Financial Services Conference.
+
+## Research principles
+
+> Read [`handbook/投研总纲.md`](handbook/投研总纲.md), then follow [`handbook/公司定性分析.md`](handbook/公司定性分析.md) for company xxx. Answer each of the four research questions and give the evidence for each answer.
+
+## Qualitative company research
+
+> Follow [`handbook/公司定性分析.md`](handbook/公司定性分析.md) for company xxx. Focus on why customers keep buying, how the company responds to competition, and the cash returns on new investment.
+
+## Qualitative report template
+
+> Follow [`handbook/公司定性分析.md`](handbook/公司定性分析.md) for company xxx. Structure the report using [`handbook/定性分析模板.md`](handbook/定性分析模板.md), choose the sections that fit the business, and list what to monitor next.
+
+## Financial data extraction
+
+> Follow [`handbook/财务数据提取.md`](handbook/财务数据提取.md) for company xxx for fiscal years 2023 through 2025. Submit the complete review package to me and stop before storing anything in the formal dataset.
+
+## Normalize
+
+> Follow [`handbook/Normalize.md`](handbook/Normalize.md) for company xxx for fiscal 2025. Check for gains on asset sales. If you find any, assess whether to exclude them and show me the after-tax impact on profit attributable to the parent for review.
+
+## Reading financial data
+
+> Follow [`handbook/财务数据读取.md`](handbook/财务数据读取.md) for company xxx. Retrieve quarterly revenue and profit attributable to the parent for the last eight quarters from the published dataset. Include units, sources, and any restatements. Flag any gaps in the published dataset.
+
+## Derived financial calculations
+
+> Follow [`handbook/财务数据读取.md`](handbook/财务数据读取.md) for company xxx. Apply [`handbook/财务衍生计算规则.md`](handbook/财务衍生计算规则.md) to calculate trailing twelve-month revenue and year-over-year growth at the end of fiscal 2025. Show the calculation. Flag any gaps in the published dataset.
+
+## Financial data display
+
+> Follow [`handbook/财务数据展示.md`](handbook/财务数据展示.md) for company xxx. Create an HTML page showing reported and adjusted net income side by side for each quarter of fiscal 2025. Explain the adjustments. Flag any gaps in the published dataset.
+
+## Valuation
+
+> Follow [`handbook/估值.md`](handbook/估值.md) separately for companies xxx and yyy. Ask me to confirm the assumptions for each company before valuing them. Once both valuations are fixed, look up market prices and compare payback periods.
+
+## Portfolio management
+
+> Follow [`handbook/portfolio管理.md`](handbook/portfolio管理.md) using the holdings and target weights I provide. Tell me if any required inputs are missing. Show the gap between actual and target weights in Excel. Keep account access read-only and place no trades.
+
+## Scheduled execution
+
+> Read and follow [`handbook/schedudle.md`](handbook/schedudle.md) and comply with `AGENTS.md`. Start the scheduler using `config/schedule/crontab`.
+
+## Patrol and guidance
+
+> Follow [`handbook/巡查与指导.md`](handbook/巡查与指导.md) for active financial data extraction tasks only. Report progress, blockers, and decisions that need my input.
+
+## Research website setup and maintenance
+
+> Follow [`handbook/投研网站建设与维护.md`](handbook/投研网站建设与维护.md) to take over the existing research workspace on this Mac. Check the running version and service status, then give me the login URL.
+
+## Comprehensive protocol review
+
+> Follow [`handbook/协议全面审查.md`](handbook/协议全面审查.md) to review every protocol under `handbook/`. List the issues, their impact, and proposed fixes. Leave the files unchanged.
+
+## Local configuration
+
+Configure each feature when you need it. The agent creates directories on first write. Git ignores the local configuration files below. You can try the [offline CLI examples](src/EXAMPLES.md) without any configuration.
+
+### Download SEC filings or join a webcast
+
+On first SEC access the downloader creates a missing `config/setting.json` from the [blank template](config/setting.sample.json). Set a valid `SEC_USER_AGENT` locally and ask your agent to resume. Enter registration details only for webcasts that require them.
+
+### Change which companies you follow
+
+[Newly registered companies](schemas/company-registry/README.md) are included in [watchlist news](config/schedule/tasks/自选股票新闻.md) and [public event collection](config/schedule/tasks/公司公开活动资料收集.md) by default. In **Stocks**, choose **停用** to pause both for a company. Switch to **已停用** to re-enable it. Changes take effect on the next run and leave filing downloads unchanged.
+
+Without the website, follow the [watchlist instructions](schemas/watchlist/v0.1.0/README.md) and enter the registered name in `config/watchlist.json`, for example `{"disabled":["Example Company"]}`. Remove the name to resume coverage. The [sample](config/watchlist.sample.json) and default settings exclude no companies. After registration, preview coverage with `.venv/bin/python -m src.tasks.company_scope`.
+
+### Track filings and news on a schedule
+
+With the [default schedule](config/schedule/crontab) enabled, the [filing download task](config/schedule/tasks/财报到期下载.md) checks disclosure plans daily at 06:00 Beijing time. It separately checks [annual and extraordinary shareholder meetings](handbook/财报下载.md#年度股东大会与临时股东大会) for all registered companies and saves each meeting’s materials under `公司治理/` in the company directory. The public event task only passes along leads for these two meeting types.
+
+To specify news sources, create `sources.json` alongside the [sample](src/tasks/watchlist_news/sources.sample.json). Without it, the agent searches by registered name and must verify official sources. To receive iMessage notifications on macOS, create `config/schedule/news_notifications.json` from the [notification sample](config/schedule/news_notifications.sample.json) and enable it explicitly. Notifications are off by default. Keep recipient numbers out of files.
 
 ## Dependencies
+
+Ask the agent to check the tools you need for the task. Scanned pages require OCR, and earnings call recordings may require speech recognition (ASR).
+
+> Run `python -m src.check_environment` in the project virtual environment. Tell me which missing dependencies I need for this task and which I can skip.
 
 ### Environment checks
 
@@ -190,7 +260,7 @@ Append `--whisper-dir "/path/to/whisper" --qwen-dir "/path/to/qwen"` to check lo
 | [requirements.txt](requirements.txt) | Shared Python dependencies for data-contract validation, HTML/XML/PDF and document processing, browser automation, and the local website. |
 | [requirements-macos.txt](requirements-macos.txt) | Shared dependencies plus the optional macOS Apple Vision OCR dependencies. |
 | [requirements-linux.txt](requirements-linux.txt) | Reuses shared requirements. Supply an ASR backend separately. |
-| [requirements-windows.txt](requirements-windows.txt) | Currently reuses the shared requirements; task entry points using Unix file locks still require porting. |
+| [requirements-windows.txt](requirements-windows.txt) | Currently reuses the shared requirements. Task entry points using Unix file locks still require porting. |
 | [requirements-asr-mlx.txt](requirements-asr-mlx.txt) | Optional MLX ASR dependencies for Apple Silicon / macOS, excluded from the shared installation. |
 
 ### System tools and models
@@ -204,7 +274,7 @@ Append `--whisper-dir "/path/to/whisper" --qwen-dir "/path/to/qwen"` to check lo
 | Fonts | Document and bilingual PDF export require fonts covering the actual text. Fonts are not bundled, and their redistribution is governed by their own licenses. |
 | Agents and external services | Research execution requires an agent environment with the necessary file, command, browser, and other tool permissions. Users configure model services, accounts, and data services. |
 
-Install Chromium when needed:
+To install Chromium, run the following command.
 
 ```sh
 .venv/bin/python -m playwright install chromium
@@ -212,57 +282,32 @@ Install Chromium when needed:
 
 ### Platform conditions and current limitations
 
-- **ASR:** The coordinator accepts an explicitly selected adapter through `ASRRuntime` and the CLI's `--runtime` option. The built-in implementation uses MLX Whisper / Qwen and requires Apple Silicon, macOS, and access to Metal. Actual CPU / CUDA inference backends have not been implemented or verified. Other environments need an implementation that meets the runtime interface and receipt contract. See the [media and transcription guide](src/research_tools/AUDIO.md). For manual installation on a compatible Mac, run
+- To transcribe recordings with the built-in **ASR** models (MLX Whisper / Qwen), use an Apple Silicon Mac with Metal access. CPU and CUDA inference backends have not been implemented or verified. On other systems, supply an `ASRRuntime` implementation and select it with `--runtime`. See the [media and transcription guide](src/research_tools/AUDIO.md). For manual installation on a compatible Mac, run
 
   ```sh
   .venv/bin/python -m pip install -r requirements-asr-mlx.txt
   ```
 
-- **OCR:** Tesseract is the cross-platform default. Apple Vision is an explicitly selected, optional macOS engine. Linux / Windows branches have been tested with simulated platforms, but have not been validated on actual Linux / Windows installations.
-- **iMessage:** An optional macOS notification capability that requires a verified local interface and permissions. On other platforms it reports unavailability before sending. Research and artifact delivery can proceed with notifications disabled.
-- **Patrol communication:** Codex communication is an optional protocol adapter. The existing patrol tools implement Codex App Server / CLI entry points; other environments need their actual messaging and reminder capabilities verified. Existing scheduling and website execution integrations still have Codex runtime dependencies.
-- **Website and file locks:** Production website startup currently requires macOS Seatbelt. Multiple tasks use Unix `fcntl.flock`. Website portability and project-wide Windows file-lock support are unfinished.
+- For **OCR**, use the default Tesseract engine or select Apple Vision on macOS. Linux / Windows branches have been tested with simulated platforms, but have not been validated on actual Linux / Windows installations.
+- To receive **iMessage** notifications, use macOS and verify local permissions and access first. You can complete research and receive reports with notifications disabled.
+- For **patrol and guidance**, Codex communication is optional. The tools support Codex App Server and CLI. Check messaging and reminders before using another environment. Scheduled tasks and research launched from the website still depend on Codex.
+- Running the **research website** requires macOS Seatbelt. Several research tasks use Unix file locks (`fcntl.flock`) and cannot run on native Windows.
 
 The `.venv/bin/python` path in the documentation is for macOS / Linux. On Windows, use the actual virtual-environment interpreter, usually `.\.venv\Scripts\python.exe`. Changing the interpreter path does not remove the platform limitations above.
 
-### Licensing scope
+## Contributing
 
-Original project protocols and code use the [Apache License 2.0](LICENSE); see [NOTICE](NOTICE) for attribution. PDF text extraction uses pdfplumber / pdfminer.six, and page rendering uses pypdfium2 / PDFium. See the [third-party notices](THIRD_PARTY_NOTICES.md) for upstream MIT, BSD, Apache and other license information and source links. Third-party components retain their own licenses.
+[Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md) · [Automated checks](.github/workflows/ci.yml) · [Tool workflow](src/research_tools/WORKFLOW.md) · [Data contract index](schemas/README.md)
+
+## Licensing scope
+
+Original project protocols and code use the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for attribution. PDF text extraction uses pdfplumber / pdfminer.six, and page rendering uses pypdfium2 / PDFium. See the [third-party notices](THIRD_PARTY_NOTICES.md) for upstream MIT, BSD, Apache and other license information and source links. Third-party components retain their own licenses.
 
 **Website design credit**  A generative AI model produced the initial visual design shared by the research workspace and the bilingual company event pages. Contributors adapted the design for this project.
 
 **Third-party research materials remain under the copyright of their respective rights holders.** The project's Apache 2.0 license grants no rights to copy, translate, or distribute third-party materials such as financial filings, research reports, earnings calls, and interviews. Check the source terms and applicable law. Before sharing a report or publishing a web page, review the original text, translations, charts, and any audio or video copied into the site. Share only what you have the right to distribute.
 
 An agent or user can build a local website from the included source and [installation tools](src/website/README.md). The repository includes no deployed site, user accounts or personal research and offers no hosted investment research service. Third-party dependencies, models, and fonts retain their own licenses or terms.
-
-## Protocol overview
-
-These are entry-point descriptions. Each protocol defines its own scope, defaults, review requirements, and delivery conditions. Supporting rules and templates do not automatically constitute standalone tasks.
-
-| Entry point | Purpose and principal outputs |
-| --- | --- |
-| [AGENTS.md](AGENTS.md) | Project-wide rules for sources and Raw data, calculation and review, citations, authorization, file lifecycle, and execution registration. |
-| [Research principles](handbook/投研总纲.md) | The shared research framework: persistent demand, protection of returns from competition, returns on incremental investment, and how value reaches shareholders. |
-| [Disclosure download](handbook/财报下载.md) | Find, download, and verify official disclosures and call materials; retain originals, source identities, coverage, and gaps. |
-| [Financial extraction](handbook/财务数据提取.md) | Produce Raw, Normalize, and reading-note candidates in a unified review package. Submission, approval, storage, verification, and publication remain separate stages. |
-| [Normalize](handbook/Normalize.md) | Identify and substantiate research adjustments while retaining reported data; record the issue, tax effects, attribution, periods, and factual gaps for review. |
-| [Financial data reading](handbook/财务数据读取.md) | Select sources from published data, convert periods and share bases, apply applicable approved adjustments, and return traceable values with limitations. |
-| [Derived financial calculations](handbook/财务衍生计算规则.md) | Shared metric formulas and period-window rules used by data reading, display, and portfolio workflows. |
-| [Financial display](handbook/财务数据展示.md) | Maintain company mappings and adjustment applicability, calculate and review current derived results, save them through the controlled entry point, and adapt them for presentation. **Unfinished.** |
-| [Earnings summary](handbook/业绩摘要.md) | Analyze important metrics and comparisons for a reporting period; explain operating, cash, investment, and shareholder consequences in an independent report. |
-| [Qualitative company research](handbook/公司定性分析.md) | Assess sustained cash generation and its changes using business mechanisms, historical results, and risks, with evidence for the conclusions. |
-| [Qualitative report template](handbook/定性分析模板.md) | Report structure, industry routing, and content switches used with the qualitative research protocol. |
-| [Earnings calls](handbook/财报电话会议.md) | Prepare applicable bilingual transcripts and quarterly summaries, distinguishing official text, local transcription, and research interpretation. |
-| [Bilingual event transcripts and web pages](handbook/活动双语译稿与网页.md) | Translate investor events and media interviews paragraph by paragraph and add new or existing transcripts to the local web library. |
-| [Cross-quarter call research](handbook/电话会跨季度脉络.md) | Compare original call materials across periods and track management statements, actions, and outcomes to identify supported, weakened, or unresolved judgments. |
-| [Valuation](handbook/估值.md) | Turn operating judgments and the user's adopted valuation assumptions into cash and share paths; deliver valuation, payback comparisons, and subsequent reviews while keeping forecasts distinct from historical facts. |
-| [Portfolio management](handbook/portfolio管理.md) | Intended to consume financial and valuation outputs plus read-only account and market data, maintaining seven views, portfolio attribution, and user choices. **Unfinished; does not authorize trading.** |
-| [Scheduled execution](handbook/schedudle.md) | Manage scheduled and manual triggers, dispatch, run ledgers, recovery, and parent-task delivery; business rules remain in individual task definitions. |
-| [Patrol and guidance](handbook/巡查与指导.md) | Coordinate authorized tasks and check execution behavior, evidence, delivery milestones, and queue continuation. Patrol does not replace data review or user approval. |
-| [Research website setup and maintenance](handbook/投研网站建设与维护.md) | Build the local research workspace from source or take over an existing installation. Develop, troubleshoot, deploy, and verify changes within the authorized scope. |
-| [Comprehensive protocol review](handbook/协议全面审查.md) | Fix the reviewed versions, check file coverage, call relationships, and execution scenarios, and record findings and authorized maintenance. |
-
-Scheduled task definitions cover [financial downloads](config/schedule/tasks/财报到期下载.md), [watchlist news](config/schedule/tasks/自选股票新闻.md), and [public event collection](config/schedule/tasks/公司公开活动资料收集.md). See the [tool workflow](src/research_tools/WORKFLOW.md) and [data-contract index](schemas/README.md) for engineering entry points and their actual capabilities.
 
 ## Investment research disclaimer
 
