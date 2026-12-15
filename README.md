@@ -8,7 +8,7 @@
 
 用 Agent 做投研，在本机网站看结果。选一家公司，让 Agent 下载财报、整理电话会、分析业绩。你可以在浏览器里读报告、对照管理层历次表态，或打开原始披露核对数字。
 
-安装完成后，按[快速上手示例](#快速上手示例)生成第一份报告。如果你刚用 Git 克隆了项目，先让 Agent [检查环境](#用-git-克隆)。[投研网站](#投研网站)目前仅支持 macOS。你也可以直接打开 Agent 交付的本地文件。
+安装完成后，按[快速上手示例](#快速上手示例)生成第一份报告。如果你刚用 Git 克隆了项目，先让 Agent [检查环境](#方法二用-git-克隆)。[投研网站](#投研网站)目前仅支持 macOS。你也可以直接打开 Agent 交付的本地文件。
 
 做第一份业绩摘要只需准备相关披露。要持续比较多期数据，再让 Agent 提取财务数据、列出调整项，交你审核。你明确批准版本和范围后，Agent 才能入库、核查和发布。后续研究可以复用已发布的数据。
 
@@ -18,9 +18,9 @@
 
 ## 安装
 
-准备 Python 3.11 或以上版本（已验证 3.11.15）。下面两种方式任选一种。已经有项目目录的用户，直接用 Agent 打开该目录，按“用 Git 克隆”一节检查环境。
+准备 Python 3.11 或以上版本（已验证 3.11.15）。下面两种方式任选一种。已经有项目目录的用户，直接用 Agent 打开该目录，按[方法二](#方法二用-git-克隆)检查环境。
 
-### 运行安装脚本
+### 方法一：运行安装脚本
 
 在希望存放项目的父目录中运行对应命令。命令用 `curl` 下载并运行[安装脚本](src/install.py)，请先确认信任来源。脚本下载 [noho/dayu-research](https://github.com/noho/dayu-research) 的 `main` 分支压缩包，在新目录 `dayu-research` 中创建 `.venv`、安装依赖并检查环境。如果目标已存在，脚本会停止。
 
@@ -46,7 +46,7 @@ try {
 
 安装完成后，用 Agent 打开 `dayu-research`，进入[快速上手示例](#快速上手示例)。脚本会尝试补装 FFmpeg、Tesseract、OCR 语言包、Playwright Chromium 以及适用于 Apple Silicon Mac 的 MLX 语音识别依赖，可能需要管理员权限。只想安装平台 Python 依赖并检查环境时，在调用 `python3` 或 `py` 的行末加 `--skip-optional`。安装不会下载语音模型权重或启动网站。
 
-### 用 Git 克隆
+### 方法二：用 Git 克隆
 
 ```sh
 git clone https://github.com/noho/dayu-research.git
@@ -55,7 +55,9 @@ cd dayu-research
 
 用 Agent 打开这个目录，把下面的指令发给它。
 
-> 阅读 `AGENTS.md` 和 README 的安装说明。检查当前系统和 Python 版本，按本机平台在项目根目录创建或复用 `.venv`，安装对应清单中的依赖，用该虚拟环境运行 `python -m src.check_environment`。告诉我下载财报和阅读报告还缺什么。
+```text
+阅读 AGENTS.md 和 README 的安装说明。检查当前系统和 Python 版本，按本机平台在项目根目录创建或复用 .venv，安装对应清单中的依赖，用该虚拟环境运行 python -m src.check_environment。告诉我下载财报和阅读报告还缺什么。
+```
 
 <details>
 <summary>自行安装 Python 依赖并检查环境</summary>
@@ -94,7 +96,9 @@ py -3 -m venv .venv
 
 **1. 登记公司并下载财报**
 
-> 执行 `handbook/财报下载.md` 协议，公司：xxx，只下载最新一个已披露财季的财报、业绩公告和电话会资料。
+```text
+执行 handbook/财报下载.md 协议，公司：xxx，只下载最新一个已披露财季的财报、业绩公告和电话会资料。
+```
 
 登记公司的唯一途径是执行[财报下载协议](handbook/财报下载.md)。Agent 会在下载时自动登记公司，把原件保存在 `1财报/`。每新增一家公司，都执行一次这条指令。
 
@@ -102,13 +106,17 @@ py -3 -m venv .venv
 
 **2. 生成第一份业绩摘要**
 
-> 执行 `handbook/业绩摘要.md` 协议，公司：xxx，分析最新一季财报。告诉我收入和经营现金流为什么变化，并给我报告路径。
+```text
+执行 handbook/业绩摘要.md 协议，公司：xxx，分析最新一季财报。告诉我收入和经营现金流为什么变化，并给我报告路径。
+```
 
 拿到报告后，先选一个关键数字，沿报告中的引用回到财报核对。默认报告在 `output/report/<TICKER>/`，`<TICKER>` 是证券代码。如果你用的是 Mac，接着在同一项目里让 Agent 搭建网站，就能在浏览器里读这份报告。
 
 ## 投研网站
 
-> 执行 `handbook/投研网站建设与维护.md` 协议，在这台 Mac 上安装并启动投研工作台，仅限本机访问。验证后告诉我登录地址。
+```text
+执行 handbook/投研网站建设与维护.md 协议，在这台 Mac 上安装并启动投研工作台，仅限本机访问。验证后告诉我登录地址。
+```
 
 把上面的指令发给 Agent。首次安装时，按提示在本机终端设置密码，别把密码发到聊天里。在浏览器打开 Agent 返回的地址（默认 `http://127.0.0.1:8765`），使用账号 `user` 和刚设置的密码[登录](src/website/README.md#访问与登录)。
 
@@ -116,7 +124,9 @@ py -3 -m venv .venv
 2. 打开**研究报告**，找到这家公司的业绩摘要。以后让 Agent 在同一项目里生成新报告，交付后刷新页面即可。
 3. 想追问某个变化，把问题交给 Agent。比如，读完业绩摘要后，可以继续发这条指令。
 
-> 执行 `handbook/财报电话会议.md` 协议，公司：xxx，整理同一财季的电话会，重点说明管理层怎样解释经营现金流的变化。
+```text
+执行 handbook/财报电话会议.md 协议，公司：xxx，整理同一财季的电话会，重点说明管理层怎样解释经营现金流的变化。
+```
 
 ### 在哪里看结果
 
@@ -137,85 +147,127 @@ py -3 -m venv .venv
 
 如果要通过 WorkBuddy 或 ChatGPT Sites 发布双语网页，先核对[第三方材料的分发权限](#许可证范围)。另行授权部署 Agent 只发布已验收的 `output/web/public-events/` 目录。工作台、账号和本机配置留在本地。
 
-## 财报下载
+## [财报下载](handbook/财报下载.md)
 
-> 执行 [`handbook/财报下载.md`](handbook/财报下载.md) 协议，公司：xxx，补齐最近四个财季的财报、业绩公告和电话会资料，列出还缺哪些材料。
+```text
+执行 handbook/财报下载.md 协议，公司：xxx，补齐最近四个财季的财报、业绩公告和电话会资料，列出还缺哪些材料。
+```
 
-> 按 `handbook/财报下载.md` 协议的适用部分，下载《哈佛商业评论》HBR IdeaCast 对张忠谋的专访。
+```text
+按 handbook/财报下载.md 协议的适用部分，下载《哈佛商业评论》HBR IdeaCast 对张忠谋的专访。
+```
 
-## 业绩摘要
+## [业绩摘要](handbook/业绩摘要.md)
 
-> 执行 [`handbook/业绩摘要.md`](handbook/业绩摘要.md) 协议，公司：xxx，分析最新一季财报，重点解释收入和经营现金流的变化。
+```text
+执行 handbook/业绩摘要.md 协议，公司：xxx，分析最新一季财报，重点解释收入和经营现金流的变化。
+```
 
-## 财报电话会议
+## [财报电话会议](handbook/财报电话会议.md)
 
-> 执行 [`handbook/财报电话会议.md`](handbook/财报电话会议.md) 协议，公司：xxx，整理最新一季的财报电话会，交付中英对照稿和季度总结。
+```text
+执行 handbook/财报电话会议.md 协议，公司：xxx，整理最新一季的财报电话会，交付中英对照稿和季度总结。
+```
 
-## 电话会跨季度脉络
+## [电话会跨季度脉络](handbook/电话会跨季度脉络.md)
 
-> 执行 [`handbook/电话会跨季度脉络.md`](handbook/电话会跨季度脉络.md) 协议，公司：xxx，对照最近四季电话会，追踪管理层对库存的判断、采取的行动和实际结果。
+```text
+执行 handbook/电话会跨季度脉络.md 协议，公司：xxx，对照最近四季电话会，追踪管理层对库存的判断、采取的行动和实际结果。
+```
 
-## 活动双语译稿与网页
+## [活动双语译稿与网页](handbook/活动双语译稿与网页.md)
 
-> 执行 [`handbook/活动双语译稿与网页.md`](handbook/活动双语译稿与网页.md) 协议，公司：xxx，活动名称：xxx，活动日期：xxxx-xx-xx。制作中英对照稿和本地网页，给我单篇链接，暂不对外发布。
+```text
+执行 handbook/活动双语译稿与网页.md 协议，公司：xxx，活动名称：xxx，活动日期：xxxx-xx-xx。制作中英对照稿和本地网页，给我单篇链接，暂不对外发布。
+```
 
-> 执行 `handbook/活动双语译稿与网页.md` 协议，为 AXP 在高盛金融服务大会上的发言制作双语译稿和本地网页。
+```text
+执行 handbook/活动双语译稿与网页.md 协议，为 AXP 在高盛金融服务大会上的发言制作双语译稿和本地网页。
+```
 
-## 投研总纲
+## [投研总纲](handbook/投研总纲.md)
 
-> 先读 [`handbook/投研总纲.md`](handbook/投研总纲.md)，再执行 [`handbook/公司定性分析.md`](handbook/公司定性分析.md) 协议，公司：xxx，按总纲的四个问题逐项给出判断和依据。
+```text
+先读 handbook/投研总纲.md，再执行 handbook/公司定性分析.md 协议，公司：xxx，按总纲的四个问题逐项给出判断和依据。
+```
 
-## 公司定性分析
+## [公司定性分析](handbook/公司定性分析.md)
 
-> 执行 [`handbook/公司定性分析.md`](handbook/公司定性分析.md) 协议，公司：xxx，重点分析客户为什么持续购买、公司如何应对竞争，以及新增投入能带来多少现金回报。
+```text
+执行 handbook/公司定性分析.md 协议，公司：xxx，重点分析客户为什么持续购买、公司如何应对竞争，以及新增投入能带来多少现金回报。
+```
 
-## 定性分析模板
+## [定性分析模板](handbook/定性分析模板.md)
 
-> 执行 [`handbook/公司定性分析.md`](handbook/公司定性分析.md) 协议，公司：xxx。按 [`handbook/定性分析模板.md`](handbook/定性分析模板.md) 组织报告，选用适合这家公司业务的分析项目，并列出后续观察清单。
+```text
+执行 handbook/公司定性分析.md 协议，公司：xxx。按 handbook/定性分析模板.md 组织报告，选用适合这家公司业务的分析项目，并列出后续观察清单。
+```
 
-## 财务数据提取
+## [财务数据提取](handbook/财务数据提取.md)
 
-> 执行 [`handbook/财务数据提取.md`](handbook/财务数据提取.md) 协议，公司：xxx，期间：2023 至 2025 财年。完成后把统一审核包交我审核，暂不入库。
+```text
+执行 handbook/财务数据提取.md 协议，公司：xxx，期间：2023 至 2025 财年。完成后把统一审核包交我审核，暂不入库。
+```
 
-## Normalize
+## [Normalize](handbook/Normalize.md)
 
-> 执行 [`handbook/Normalize.md`](handbook/Normalize.md) 协议，公司：xxx，期间：2025 财年。核查是否有资产处置收益。如有，说明是否需要剔除及其对归母净利润的税后影响，交我审核。
+```text
+执行 handbook/Normalize.md 协议，公司：xxx，期间：2025 财年。核查是否有资产处置收益。如有，说明是否需要剔除及其对归母净利润的税后影响，交我审核。
+```
 
-## 财务数据读取
+## [财务数据读取](handbook/财务数据读取.md)
 
-> 执行 [`handbook/财务数据读取.md`](handbook/财务数据读取.md) 协议，公司：xxx，从已发布数据中读取最近八个季度的单季收入和归母净利润，注明单位、来源和重列情况。如果缺少已发布数据，先列出缺口。
+```text
+执行 handbook/财务数据读取.md 协议，公司：xxx，从已发布数据中读取最近八个季度的单季收入和归母净利润，注明单位、来源和重列情况。如果缺少已发布数据，先列出缺口。
+```
 
-## 财务衍生计算规则
+## [财务衍生计算规则](handbook/财务衍生计算规则.md)
 
-> 执行 [`handbook/财务数据读取.md`](handbook/财务数据读取.md) 协议，公司：xxx，按 [`handbook/财务衍生计算规则.md`](handbook/财务衍生计算规则.md) 计算截至 2025 财年末的过去十二个月收入及同比增速，列出计算过程。如果缺少已发布数据，先列出缺口。
+```text
+执行 handbook/财务数据读取.md 协议，公司：xxx，按 handbook/财务衍生计算规则.md 计算截至 2025 财年末的过去十二个月收入及同比增速，列出计算过程。如果缺少已发布数据，先列出缺口。
+```
 
-## 财务数据展示
+## [财务数据展示](handbook/财务数据展示.md)
 
-> 执行 [`handbook/财务数据展示.md`](handbook/财务数据展示.md) 协议，公司：xxx，用 HTML 按季度并排展示 2025 财年的原报净利润和调整后净利润，标明调整依据。如果缺少已发布数据，先列出缺口。
+```text
+执行 handbook/财务数据展示.md 协议，公司：xxx，用 HTML 按季度并排展示 2025 财年的原报净利润和调整后净利润，标明调整依据。如果缺少已发布数据，先列出缺口。
+```
 
-## 估值
+## [估值](handbook/估值.md)
 
-> 分别执行 [`handbook/估值.md`](handbook/估值.md) 协议，公司：xxx 和 yyy。先让我确认两家公司的估值假设，再分别估值。固定估值后，按各自的市场报价比较回本年数。
+```text
+分别执行 handbook/估值.md 协议，公司：xxx 和 yyy。先让我确认两家公司的估值假设，再分别估值。固定估值后，按各自的市场报价比较回本年数。
+```
 
-## Portfolio 管理
+## [Portfolio 管理](handbook/portfolio管理.md)
 
-> 执行 [`handbook/portfolio管理.md`](handbook/portfolio管理.md) 协议，使用我提供的持仓和目标仓位，在 Excel 中列出实际仓位与目标仓位的差额。缺少必要输入时先告诉我。只读账户，不执行交易。
+```text
+执行 handbook/portfolio管理.md 协议，使用我提供的持仓和目标仓位，在 Excel 中列出实际仓位与目标仓位的差额。缺少必要输入时先告诉我。只读账户，不执行交易。
+```
 
-## 定时运行
+## [定时运行](handbook/schedudle.md)
 
-> 阅读并执行 [`handbook/schedudle.md`](handbook/schedudle.md) 协议，严格遵循 `AGENTS.md`。按 `config/schedule/crontab` 启动定时调度。
+```text
+阅读并执行 handbook/schedudle.md 协议，严格遵循 AGENTS.md。按 config/schedule/crontab 启动定时调度。
+```
 
-## 巡查与指导
+## [巡查与指导](handbook/巡查与指导.md)
 
-> 执行 [`handbook/巡查与指导.md`](handbook/巡查与指导.md) 协议，仅巡查正在进行的财务数据提取任务，汇报进度、遇到的阻碍和需要我裁决的事项。
+```text
+执行 handbook/巡查与指导.md 协议，仅巡查正在进行的财务数据提取任务，汇报进度、遇到的阻碍和需要我裁决的事项。
+```
 
-## 投研网站建设与维护
+## [投研网站建设与维护](handbook/投研网站建设与维护.md)
 
-> 执行 [`handbook/投研网站建设与维护.md`](handbook/投研网站建设与维护.md) 协议，接管这台 Mac 上已有的投研工作台，检查当前版本和服务状态，告诉我登录地址。
+```text
+执行 handbook/投研网站建设与维护.md 协议，接管这台 Mac 上已有的投研工作台，检查当前版本和服务状态，告诉我登录地址。
+```
 
-## 协议全面审查
+## [协议全面审查](handbook/协议全面审查.md)
 
-> 执行 [`handbook/协议全面审查.md`](handbook/协议全面审查.md) 协议，审查 `handbook/` 下的全部协议，列出问题、影响和修改建议，暂不修改文件。
+```text
+执行 handbook/协议全面审查.md 协议，审查 handbook/ 下的全部协议，列出问题、影响和修改建议，暂不修改文件。
+```
 
 ## 本机配置
 
@@ -241,7 +293,9 @@ py -3 -m venv .venv
 
 先让 Agent 检查这次任务用到的工具。遇到扫描件时需要 OCR，处理电话会录音时可能需要语音识别（ASR）。
 
-> 用项目虚拟环境运行 `python -m src.check_environment`。根据这次任务，告诉我哪些依赖需要补装，哪些可以跳过。
+```text
+用项目虚拟环境运行 python -m src.check_environment。根据这次任务，告诉我哪些依赖需要补装，哪些可以跳过。
+```
 
 ### 环境检查
 
@@ -282,7 +336,7 @@ py -3 -m venv .venv
 
 ### 平台条件与当前限制
 
-- 转写录音时，内置的 **ASR** 使用 MLX Whisper／Qwen，需要一台能访问 Metal 的 Apple Silicon Mac。CPU／CUDA 推理后端尚未实现或验证。其他环境需自行实现 `ASRRuntime` 接口并用 `--runtime` 选择适配器。详见[音视频与转录说明](src/research_tools/AUDIO.md)。需要在适用的 Mac 上手动补装时运行
+- 转写录音时，内置的 **ASR** 使用 MLX Whisper／Qwen，需要一台能访问 Metal 的 Apple Silicon Mac。CPU／CUDA 推理后端尚未实现或验证。在其他环境中使用时，需自行适配转写后端，可请 Agent 协助实现 `ASRRuntime` 接口，再用 `--runtime` 选择适配器。详见[音视频与转录说明](src/research_tools/AUDIO.md)。需要在适用的 Mac 上手动补装时运行
 
   ```sh
   .venv/bin/python -m pip install -r requirements-asr-mlx.txt
@@ -290,8 +344,9 @@ py -3 -m venv .venv
 
 - 识别扫描件时，**OCR** 默认使用跨平台 Tesseract。在 macOS 上也可以选择 Apple Vision。Linux／Windows 分支已做模拟测试，尚未进行这两个系统的实机验收。
 - 只有 macOS 支持 **iMessage** 通知。启用前请核对本机接口和权限。关闭通知不影响研究和交付。
-- 执行**巡查与指导**时，Codex 通信是可选项。现有工具支持 Codex App Server／CLI。使用其他环境时，请先确认能否发送消息和提醒。定时调度和网站执行任务仍依赖 Codex。
-- 启动**投研网站**需要 macOS Seatbelt。多个研究任务依赖 Unix 文件锁 `fcntl.flock`，目前无法在原生 Windows 上运行。
+- 执行**巡查与指导**时，Codex 通信是可选项。现有工具支持 Codex App Server／CLI。如需在其他 Agent 中发送巡查消息和提醒，需自行移植相应的通信功能。
+- **定时调度和网站执行任务**仍依赖 Codex。在其他 Agent 中使用这两项功能也需自行移植。
+- 启动**投研网站**需要 macOS Seatbelt。多个研究任务依赖 Unix 文件锁 `fcntl.flock`，目前无法在原生 Windows 上运行。在其他平台使用这些功能需自行移植相应的沙箱或文件锁机制，可请 Agent 协助。
 
 文档中 `.venv/bin/python` 是 macOS／Linux 路径。Windows 上按实际虚拟环境替换为 `.\.venv\Scripts\python.exe`。替换解释器路径不会消除上述平台差异。
 

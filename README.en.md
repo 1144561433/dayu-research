@@ -8,7 +8,7 @@
 
 Ask an AI agent to research a company and read the results on a local website. Start with a quarterly filing, then ask the agent to summarize earnings or compare management’s comments across calls. Open the original disclosures to check the numbers.
 
-After installation, follow the [quick start examples](#quick-start-examples) to generate your first report. If you just cloned the repository, ask the agent to [check your environment](#clone-with-git) first. The [research website](#research-website) currently runs only on macOS. You can also open the files your agent delivers directly.
+After installation, follow the [quick start examples](#quick-start-examples) to generate your first report. If you just cloned the repository, ask the agent to [check your environment](#method-2-clone-with-git) first. The [research website](#research-website) currently runs only on macOS. You can also open the files your agent delivers directly.
 
 You can get your first earnings summary from the relevant disclosures. To compare results over time, ask the agent to extract financial data and submit any adjustments for your review. Only after you approve the version and scope can the agent store, verify and publish the data for reuse in later research.
 
@@ -18,9 +18,9 @@ The financial data display and portfolio management protocols are still in devel
 
 ## Installation
 
-Use Python 3.11 or later (tested with 3.11.15). Choose one method below. If you already have the project, open its directory in your agent and follow the environment check under **Clone with Git**.
+Use Python 3.11 or later (tested with 3.11.15). Choose one method below. If you already have the project, open its directory in your agent and check your environment as described in [Method 2](#method-2-clone-with-git).
 
-### Run the installer
+### Method 1: Run the installer
 
 Run the command for your platform from the parent directory where you want the project. These commands use `curl` to download and run the [installer](src/install.py). Check that you trust the source first. The installer downloads a ZIP of the `main` branch of [noho/dayu-research](https://github.com/noho/dayu-research), creates a virtual environment in a new `dayu-research` directory, installs dependencies and checks the environment. It stops if the directory already exists.
 
@@ -46,7 +46,7 @@ try {
 
 Open `dayu-research` in your agent and go to the [quick start examples](#quick-start-examples). The installer tries to add missing FFmpeg, Tesseract, OCR language data, Playwright Chromium and, on Apple Silicon Macs, MLX speech recognition dependencies. You may need administrator privileges. Append `--skip-optional` to the line that invokes `python3` or `py` to install only the platform Python requirements and run checks. Setup leaves speech model downloads and website startup for later.
 
-### Clone with Git
+### Method 2: Clone with Git
 
 ```sh
 git clone https://github.com/noho/dayu-research.git
@@ -55,7 +55,9 @@ cd dayu-research
 
 Open this directory in your agent and send the prompt below.
 
-> Read `AGENTS.md` and the installation section of the README. Check my operating system and Python version. Create or reuse `.venv` in the project root, install the requirements for my platform and run `python -m src.check_environment` using that environment. Tell me what I still need to download filings and read reports.
+```text
+Read AGENTS.md and the installation section of the README. Check my operating system and Python version. Create or reuse .venv in the project root, install the requirements for my platform and run python -m src.check_environment using that environment. Tell me what I still need to download filings and read reports.
+```
 
 <details>
 <summary>Install Python dependencies and check the environment manually</summary>
@@ -94,7 +96,9 @@ Open the project root (the folder containing [AGENTS.md](AGENTS.md)) in an agent
 
 **1. Register a company and download its filings**
 
-> Follow `handbook/财报下载.md` for company xxx. Download only the financial reports, earnings releases and call materials for the latest reported quarter.
+```text
+Follow handbook/财报下载.md for company xxx. Download only the financial reports, earnings releases and call materials for the latest reported quarter.
+```
 
 The only way to register a company is to run the [financial report download protocol](handbook/财报下载.md). The agent registers the company during the download and saves the originals under `1财报/`. Repeat this prompt for each new company.
 
@@ -102,13 +106,17 @@ Keep the quarter limit for your first run. Without a date range, a standalone do
 
 **2. Generate your first earnings summary**
 
-> Follow `handbook/业绩摘要.md` for company xxx. Analyze the latest quarter, explain what drove changes in revenue and operating cash flow, and give me the report path.
+```text
+Follow handbook/业绩摘要.md for company xxx. Analyze the latest quarter, explain what drove changes in revenue and operating cash flow, and give me the report path.
+```
 
 Pick a key figure and follow the citation back to the filing to verify it. Reports go in `output/report/<TICKER>/` by default, where `<TICKER>` is the security’s trading symbol. On a Mac, ask your agent to set up the website in the same project so you can read the report in your browser.
 
 ## Research website
 
-> Follow `handbook/投研网站建设与维护.md` to install and start the research workspace on this Mac. Restrict access to this machine and give me the login URL after verification.
+```text
+Follow handbook/投研网站建设与维护.md to install and start the research workspace on this Mac. Restrict access to this machine and give me the login URL after verification.
+```
 
 Send the prompt above to your agent. When prompted during setup, set a password in a local terminal. Keep it out of chat. Open the URL the agent gives you (default `http://127.0.0.1:8765`) and [sign in](src/website/README.md#访问与登录) with the username `user` and your new password.
 
@@ -116,7 +124,9 @@ Send the prompt above to your agent. When prompted during setup, set a password 
 2. Open **Research reports** (研究报告) and find the company’s earnings summary. Refresh this page when the agent delivers new reports in the same project.
 3. Take your next question back to the agent. For example, after reading the summary, send this prompt.
 
-> Follow `handbook/财报电话会议.md` for company xxx. Summarize the earnings call for the same quarter, focusing on how management explained the change in operating cash flow.
+```text
+Follow handbook/财报电话会议.md for company xxx. Summarize the earnings call for the same quarter, focusing on how management explained the change in operating cash flow.
+```
 
 ### Where to find results
 
@@ -137,85 +147,127 @@ The [sample configuration](config/website.sample.json) limits access to this com
 
 Before publishing bilingual pages through WorkBuddy or ChatGPT Sites, check [distribution rights for third-party materials](#licensing-scope). Separately authorize the deployment agent to publish only the verified `output/web/public-events/` directory. Keep the workspace, accounts and local configuration private.
 
-## Financial report downloads
+## [Financial report downloads](handbook/财报下载.md)
 
-> Follow [`handbook/财报下载.md`](handbook/财报下载.md) for company xxx. Fill in missing financial reports, earnings releases and call materials for the last four quarters. List any missing materials.
+```text
+Follow handbook/财报下载.md for company xxx. Fill in missing financial reports, earnings releases and call materials for the last four quarters. List any missing materials.
+```
 
-> Follow the applicable steps in `handbook/财报下载.md` to download the HBR IdeaCast interview with Morris Chang.
+```text
+Follow the applicable steps in handbook/财报下载.md to download the HBR IdeaCast interview with Morris Chang.
+```
 
-## Earnings summary
+## [Earnings summary](handbook/业绩摘要.md)
 
-> Follow [`handbook/业绩摘要.md`](handbook/业绩摘要.md) for company xxx. Summarize the latest quarter and explain what drove changes in revenue and operating cash flow.
+```text
+Follow handbook/业绩摘要.md for company xxx. Summarize the latest quarter and explain what drove changes in revenue and operating cash flow.
+```
 
-## Earnings calls
+## [Earnings calls](handbook/财报电话会议.md)
 
-> Follow [`handbook/财报电话会议.md`](handbook/财报电话会议.md) for company xxx. Prepare a bilingual English–Chinese transcript and a quarterly summary of the latest earnings call.
+```text
+Follow handbook/财报电话会议.md for company xxx. Prepare a bilingual English–Chinese transcript and a quarterly summary of the latest earnings call.
+```
 
-## Earnings calls across quarters
+## [Earnings calls across quarters](handbook/电话会跨季度脉络.md)
 
-> Follow [`handbook/电话会跨季度脉络.md`](handbook/电话会跨季度脉络.md) for company xxx. Compare the last four earnings calls and trace what management said about inventory, what it did, and the results.
+```text
+Follow handbook/电话会跨季度脉络.md for company xxx. Compare the last four earnings calls and trace what management said about inventory, what it did, and the results.
+```
 
-## Bilingual event transcripts and web pages
+## [Bilingual event transcripts and web pages](handbook/活动双语译稿与网页.md)
 
-> Follow [`handbook/活动双语译稿与网页.md`](handbook/活动双语译稿与网页.md) for company xxx and event xxx on YYYY-MM-DD. Create a bilingual English–Chinese transcript and a local web page. Give me the link and keep the page private.
+```text
+Follow handbook/活动双语译稿与网页.md for company xxx and event xxx on YYYY-MM-DD. Create a bilingual English–Chinese transcript and a local web page. Give me the link and keep the page private.
+```
 
-> Follow `handbook/活动双语译稿与网页.md` to create a bilingual transcript and a local web page for AXP’s presentation at the Goldman Sachs Financial Services Conference.
+```text
+Follow handbook/活动双语译稿与网页.md to create a bilingual transcript and a local web page for AXP’s presentation at the Goldman Sachs Financial Services Conference.
+```
 
-## Research principles
+## [Research principles](handbook/投研总纲.md)
 
-> Read [`handbook/投研总纲.md`](handbook/投研总纲.md), then follow [`handbook/公司定性分析.md`](handbook/公司定性分析.md) for company xxx. Answer each of the four research questions and give the evidence for each answer.
+```text
+Read handbook/投研总纲.md, then follow handbook/公司定性分析.md for company xxx. Answer each of the four research questions and give the evidence for each answer.
+```
 
-## Qualitative company research
+## [Qualitative company research](handbook/公司定性分析.md)
 
-> Follow [`handbook/公司定性分析.md`](handbook/公司定性分析.md) for company xxx. Focus on why customers keep buying, how the company responds to competition, and the cash returns on new investment.
+```text
+Follow handbook/公司定性分析.md for company xxx. Focus on why customers keep buying, how the company responds to competition, and the cash returns on new investment.
+```
 
-## Qualitative report template
+## [Qualitative report template](handbook/定性分析模板.md)
 
-> Follow [`handbook/公司定性分析.md`](handbook/公司定性分析.md) for company xxx. Structure the report using [`handbook/定性分析模板.md`](handbook/定性分析模板.md), choose the sections that fit the business, and list what to monitor next.
+```text
+Follow handbook/公司定性分析.md for company xxx. Structure the report using handbook/定性分析模板.md, choose the sections that fit the business, and list what to monitor next.
+```
 
-## Financial data extraction
+## [Financial data extraction](handbook/财务数据提取.md)
 
-> Follow [`handbook/财务数据提取.md`](handbook/财务数据提取.md) for company xxx for fiscal years 2023 through 2025. Submit the complete review package to me and stop before storing anything in the formal dataset.
+```text
+Follow handbook/财务数据提取.md for company xxx for fiscal years 2023 through 2025. Submit the complete review package to me and stop before storing anything in the formal dataset.
+```
 
-## Normalize
+## [Normalize](handbook/Normalize.md)
 
-> Follow [`handbook/Normalize.md`](handbook/Normalize.md) for company xxx for fiscal 2025. Check for gains on asset sales. If you find any, assess whether to exclude them and show me the after-tax impact on profit attributable to the parent for review.
+```text
+Follow handbook/Normalize.md for company xxx for fiscal 2025. Check for gains on asset sales. If you find any, assess whether to exclude them and show me the after-tax impact on profit attributable to the parent for review.
+```
 
-## Reading financial data
+## [Reading financial data](handbook/财务数据读取.md)
 
-> Follow [`handbook/财务数据读取.md`](handbook/财务数据读取.md) for company xxx. Retrieve quarterly revenue and profit attributable to the parent for the last eight quarters from the published dataset. Include units, sources, and any restatements. Flag any gaps in the published dataset.
+```text
+Follow handbook/财务数据读取.md for company xxx. Retrieve quarterly revenue and profit attributable to the parent for the last eight quarters from the published dataset. Include units, sources, and any restatements. Flag any gaps in the published dataset.
+```
 
-## Derived financial calculations
+## [Derived financial calculations](handbook/财务衍生计算规则.md)
 
-> Follow [`handbook/财务数据读取.md`](handbook/财务数据读取.md) for company xxx. Apply [`handbook/财务衍生计算规则.md`](handbook/财务衍生计算规则.md) to calculate trailing twelve-month revenue and year-over-year growth at the end of fiscal 2025. Show the calculation. Flag any gaps in the published dataset.
+```text
+Follow handbook/财务数据读取.md for company xxx. Apply handbook/财务衍生计算规则.md to calculate trailing twelve-month revenue and year-over-year growth at the end of fiscal 2025. Show the calculation. Flag any gaps in the published dataset.
+```
 
-## Financial data display
+## [Financial data display](handbook/财务数据展示.md)
 
-> Follow [`handbook/财务数据展示.md`](handbook/财务数据展示.md) for company xxx. Create an HTML page showing reported and adjusted net income side by side for each quarter of fiscal 2025. Explain the adjustments. Flag any gaps in the published dataset.
+```text
+Follow handbook/财务数据展示.md for company xxx. Create an HTML page showing reported and adjusted net income side by side for each quarter of fiscal 2025. Explain the adjustments. Flag any gaps in the published dataset.
+```
 
-## Valuation
+## [Valuation](handbook/估值.md)
 
-> Follow [`handbook/估值.md`](handbook/估值.md) separately for companies xxx and yyy. Ask me to confirm the assumptions for each company before valuing them. Once both valuations are fixed, look up market prices and compare payback periods.
+```text
+Follow handbook/估值.md separately for companies xxx and yyy. Ask me to confirm the assumptions for each company before valuing them. Once both valuations are fixed, look up market prices and compare payback periods.
+```
 
-## Portfolio management
+## [Portfolio management](handbook/portfolio管理.md)
 
-> Follow [`handbook/portfolio管理.md`](handbook/portfolio管理.md) using the holdings and target weights I provide. Tell me if any required inputs are missing. Show the gap between actual and target weights in Excel. Keep account access read-only and place no trades.
+```text
+Follow handbook/portfolio管理.md using the holdings and target weights I provide. Tell me if any required inputs are missing. Show the gap between actual and target weights in Excel. Keep account access read-only and place no trades.
+```
 
-## Scheduled execution
+## [Scheduled execution](handbook/schedudle.md)
 
-> Read and follow [`handbook/schedudle.md`](handbook/schedudle.md) and comply with `AGENTS.md`. Start the scheduler using `config/schedule/crontab`.
+```text
+Read and follow handbook/schedudle.md and comply with AGENTS.md. Start the scheduler using config/schedule/crontab.
+```
 
-## Patrol and guidance
+## [Patrol and guidance](handbook/巡查与指导.md)
 
-> Follow [`handbook/巡查与指导.md`](handbook/巡查与指导.md) for active financial data extraction tasks only. Report progress, blockers, and decisions that need my input.
+```text
+Follow handbook/巡查与指导.md for active financial data extraction tasks only. Report progress, blockers, and decisions that need my input.
+```
 
-## Research website setup and maintenance
+## [Research website setup and maintenance](handbook/投研网站建设与维护.md)
 
-> Follow [`handbook/投研网站建设与维护.md`](handbook/投研网站建设与维护.md) to take over the existing research workspace on this Mac. Check the running version and service status, then give me the login URL.
+```text
+Follow handbook/投研网站建设与维护.md to take over the existing research workspace on this Mac. Check the running version and service status, then give me the login URL.
+```
 
-## Comprehensive protocol review
+## [Comprehensive protocol review](handbook/协议全面审查.md)
 
-> Follow [`handbook/协议全面审查.md`](handbook/协议全面审查.md) to review every protocol under `handbook/`. List the issues, their impact, and proposed fixes. Leave the files unchanged.
+```text
+Follow handbook/协议全面审查.md to review every protocol under handbook/. List the issues, their impact, and proposed fixes. Leave the files unchanged.
+```
 
 ## Local configuration
 
@@ -241,7 +293,9 @@ To specify news sources, create `sources.json` alongside the [sample](src/tasks/
 
 Ask the agent to check the tools you need for the task. Scanned pages require OCR, and earnings call recordings may require speech recognition (ASR).
 
-> Run `python -m src.check_environment` in the project virtual environment. Tell me which missing dependencies I need for this task and which I can skip.
+```text
+Run python -m src.check_environment in the project virtual environment. Tell me which missing dependencies I need for this task and which I can skip.
+```
 
 ### Environment checks
 
@@ -282,7 +336,7 @@ To install Chromium, run the following command.
 
 ### Platform conditions and current limitations
 
-- To transcribe recordings with the built-in **ASR** models (MLX Whisper / Qwen), use an Apple Silicon Mac with Metal access. CPU and CUDA inference backends have not been implemented or verified. On other systems, supply an `ASRRuntime` implementation and select it with `--runtime`. See the [media and transcription guide](src/research_tools/AUDIO.md). For manual installation on a compatible Mac, run
+- To transcribe recordings with the built-in **ASR** models (MLX Whisper / Qwen), use an Apple Silicon Mac with Metal access. CPU and CUDA inference backends have not been implemented or verified. On other systems, you’ll need to adapt the transcription backend. You can ask an agent to help implement `ASRRuntime`, then select the adapter with `--runtime`. See the [media and transcription guide](src/research_tools/AUDIO.md). For manual installation on a compatible Mac, run
 
   ```sh
   .venv/bin/python -m pip install -r requirements-asr-mlx.txt
@@ -290,8 +344,9 @@ To install Chromium, run the following command.
 
 - For **OCR**, use the default Tesseract engine or select Apple Vision on macOS. Linux / Windows branches have been tested with simulated platforms, but have not been validated on actual Linux / Windows installations.
 - To receive **iMessage** notifications, use macOS and verify local permissions and access first. You can complete research and receive reports with notifications disabled.
-- For **patrol and guidance**, Codex communication is optional. The tools support Codex App Server and CLI. Check messaging and reminders before using another environment. Scheduled tasks and research launched from the website still depend on Codex.
-- Running the **research website** requires macOS Seatbelt. Several research tasks use Unix file locks (`fcntl.flock`) and cannot run on native Windows.
+- For **patrol and guidance**, Codex communication is optional. The tools support Codex App Server and CLI. To send patrol messages and reminders through another agent, you’ll need to port the communication features.
+- **Scheduled tasks and tasks launched from the website** still depend on Codex. You’ll need to port those features as well to use them with another agent.
+- Running the **research website** requires macOS Seatbelt. Several research tasks use Unix file locks (`fcntl.flock`) and cannot run on native Windows. To use these features on unsupported platforms, you’ll need to port the relevant sandbox or file locking code. An agent can help with the port.
 
 The `.venv/bin/python` path in the documentation is for macOS / Linux. On Windows, use the actual virtual-environment interpreter, usually `.\.venv\Scripts\python.exe`. Changing the interpreter path does not remove the platform limitations above.
 
