@@ -9,6 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from src.research_tools.artifacts import sha256_bytes
+from src.research_tools.review_inputs import write_review_inputs
 from src.research_tools.review_pack import ROOT, inspect_review_pack, load_review_pack, main
 
 ENTITY = "entity_00000000-0000-4000-8000-000000000001"
@@ -73,6 +74,112 @@ class ReviewPackTests(unittest.TestCase):
 
     def codes(self, report):
         return {d["code"] for d in report["diagnostics"]}
+
+    def draft(self, **changes):
+        work = ROOT / "orch/workpapers"
+        work.mkdir(parents=True, exist_ok=True)
+        folder = tempfile.TemporaryDirectory(dir=work)
+        self.addCleanup(folder.cleanup)
+        raw = self.pack["raw"]
+        args = dict(subject=raw["subject"], raw_files=[("annual.json", raw)],
+                    reported_source_ids=[SOURCE], adjustments=self.pack["normalize"]["records"],
+                    notes=self.pack["reading_notes"]["notes"], source_availability=[])
+        return write_review_inputs(Path(folder.name) / "draft", **{**args, **changes})
+
+    def test_draft_projects_companion_subject_and_binds_exact_bytes(self):
+        raw = self.pack["raw"]
+        raw["subject"]["identifiers"] = [{"scheme": "example", "value": "001"}]
+        before = deepcopy(self.pack)
+        path = self.draft()
+        self.assertEqual(before, self.pack)
+        manifest = json.loads(path.read_bytes())
+        packets = {}
+        for entry in manifest["files"]:
+            content = (path.parent / entry["path"]).read_bytes()
+            self.assertEqual(entry["sha256"], sha256_bytes(content))
+            packets[entry["kind"]] = json.loads(content)
+        self.assertEqual(packets["raw"], raw)
+        self.assertEqual(packets["normalize"], self.pack["normalize"])
+        self.assertEqual(packets["reading_notes"]["subject"], self.pack["reading_notes"]["subject"])
+        self.assertEqual(packets["reading_notes"]["source_availability"], [])
+        self.assertEqual(inspect_review_pack(path)["diagnostics"], [])
+
+    def test_draft_preserves_declared_coverage_and_publication_evidence(self):
+        raw = self.pack["raw"]
+        raw["source"]["published_at"] = None
+        extra = deepcopy(raw)
+        extra["source"]["id"] = SOURCE[:-1] + "2"
+        extra["records"][0]["id"] = DATA[:-1] + "2"
+        self.pack["reading_notes"]["notes"][0]["source_ids"].append(extra["source"]["id"])
+        evidence = [{"source_id": SOURCE, "public_by": "2025-02-03",
+                     "basis": self.pack["reading_notes"]["notes"][0]["basis"]}]
+        path = self.draft(raw_files=[("补充.json", extra), ("年报.json", raw)], source_availability=evidence)
+        notes = json.loads((path.parent / "读取附注.json").read_bytes())
+        self.assertEqual(notes["source_availability"], evidence)
+        digest = sha256_bytes((path.parent / "Raw/年报.json").read_bytes())
+        self.assertEqual(notes["covered_sources"], [{"source_id": SOURCE, "content_sha256": digest}])
+        self.assertEqual(inspect_review_pack(path)["diagnostics"], [])
+        self.assertIn("target_not_reported", self.codes(inspect_review_pack(self.draft(reported_source_ids=[]))))
+
+    def test_draft_rejects_ambiguous_inputs_and_never_replaces_files(self):
+        raw = self.pack["raw"]
+        for bad in [dict(raw_files=[]), dict(reported_source_ids=["absent"]),
+                    dict(reported_source_ids=[SOURCE, SOURCE]), dict(source_availability=None),
+                    dict(subject={"id": OTHER, "name": "Other"}), dict(raw_files=[("../bad.json", raw)]),
+                    dict(raw_files=[("one.json", raw), ("two.json", raw)])]:
+            with self.subTest(keys=bad.keys()), self.assertRaises(ValueError):
+                self.draft(**bad)
+        path = self.draft()
+        args = dict(subject=raw["subject"], raw_files=[("one.json", raw)], reported_source_ids=[SOURCE],
+                    adjustments=[], notes=[], source_availability=[])
+        with self.assertRaises(FileExistsError):
+            write_review_inputs(path.parent, **args)
+        with self.assertRaises(ValueError):
+            write_review_inputs(self.directory / "outside", **args)
+
+    def test_previous_reuses_only_raw_structure_and_rechecks_changed_inputs(self):
+        first = load_review_pack(self.write_pack())
+        session = first._raw_validation
+        with patch.object(session, "_validator", wraps=session._validator) as checker:
+            self.manifest["reported_source_ids"] = []
+            second = load_review_pack(self.write_manifest(), previous=first)
+            self.assertEqual(checker.iter_errors.call_count, 0)
+            self.assertTrue({"target_not_reported", "reading_notes_validation"} <= self.codes(second.report))
+            self.pack["raw"]["records"][0]["value"]["decimal"] = "bad"
+            third = load_review_pack(self.write_pack(), previous=second)
+            self.assertEqual(checker.iter_errors.call_count, 1)
+            self.assertIn("schema_validation", self.codes(third.report))
+            self.assertEqual(third.record_matches(DATA), ())
+            self.assertEqual(first.report["diagnostics"], [])
+            self.assertEqual(len(first.record_matches(DATA)), 1)
+
+    def test_reformatted_raw_still_invalidates_old_notes_coverage(self):
+        first = load_review_pack(self.write_pack())
+        raw = self.directory / "raw.json"
+        raw.write_bytes(raw.read_bytes() + b"\n")
+        self.manifest["files"][0]["sha256"] = sha256_bytes(raw.read_bytes())
+        path = self.write_manifest()
+        report = load_review_pack(path, previous=first).report
+        self.assertEqual(self.codes(report), {"reading_notes_validation"})
+        self.assertEqual(report["diagnostics"], inspect_review_pack(path)["diagnostics"])
+
+    def test_previous_never_supplies_files_or_bypasses_version_checks(self):
+        from src.research_tools import review_pack
+        path = self.write_pack()
+        first = load_review_pack(path)
+        with self.assertRaises(TypeError):
+            load_review_pack(path, previous=first.report)
+        validators, ids = review_pack._validators()
+        ids[0]["sha256"] = "0" * 64
+        with patch.object(review_pack, "_validators", return_value=(validators, ids)):
+            self.assertIsNot(load_review_pack(path, previous=first)._raw_validation, first._raw_validation)
+        (self.directory / "raw.json").write_text("changed")
+        second = load_review_pack(path, previous=first)
+        self.assertIn("input_hash_changed", self.codes(second.report))
+        self.assertEqual(second.record_matches(DATA), ())
+        self.manifest["subject_id"] = OTHER
+        self.assertIsNot(load_review_pack(self.write_manifest(), previous=first)._raw_validation,
+                         first._raw_validation)
 
     def test_opt_in_reference_check_uses_declared_base_and_hash_binding(self):
         self.pack['normalize']['records'][0]['review_ref'] = 'review.md#decision'

@@ -77,7 +77,7 @@
 | `ocr.py` | 显式图片的引擎调用、原始结果/错误、文字与像素坐标 | 财报格式、表头列位、数字/期间/单位解释、识别正确性 |
 | `document_preview.py` | Markdown 分节浏览器诊断、图像字节绑定、显式首屏截图 | 财报图证选区、最终客户端一致性、人工视觉通过 |
 | `source_index.py` | HTML/iXBRL 与 PDF 结构索引、绑定原件与解析身份的有界查询 | 财务语义、OCR、DOM 可见性判断、DOCX/XLSX、正式 Raw 生成 |
-| `review_pack.py` | 显式候选集合的三类 schema、身份、引用和目标字段机械核对 | 研究分类裁决、业务全清单覆盖、财务原值核验、批准或入库 |
+| [review_inputs.py 与 review_pack.py](WORKFLOW.md#审核包机械核验) | 组装候选草稿，核对显式集合的三类 schema、身份、引用和目标字段 | 研究分类裁决、业务全清单覆盖、财务原值核验、批准或入库 |
 | `cninfo.py` | 已保存巨潮响应的连续页、公告 ID、主体字段与计数诊断 | 真实无披露、查询授权/身份确认、自动下载或翻页 |
 | `media_common.py` / `media.py` | 本地音视频快照、音轨探测、AAC-LC压缩／AAC封装、PCM 音频准备和显式片段裁剪 | 会议完整性、语种和说话人、原视频时间映射、原音复核及原件替换 |
 | `transcription.py` | 显式本地 Whisper/Qwen3-ASR 调用与[首次下载](AUDIO.md#本地模型识别)、原结果与模型身份、时间戳诊断，兼容 Parakeet 接口 | 自动选语言/模型、识别准确性、人工核听或公司交付 |
@@ -339,7 +339,9 @@ CLI 0 仅表示本次机械渲染完成，1 表示逐项失败或外部资源被
 
 ## 候选快照查询
 
-`load_review_pack` 接受与 `review_pack` CLI 相同的显式清单，一次读取、解析和机械核验后提供重复查询；只需Raw查询时仅列Raw包。`inspect_review_pack`及CLI继续返回原诊断报告。无跨运行缓存；输入改变后重新装载。
+`load_review_pack` 与 `review_pack` CLI 使用相同的显式清单，一次装载后可重复查询。只查 Raw 时仅列 Raw 包。`inspect_review_pack` 和 CLI 每次独立核验。
+
+同一任务连续装载时，可用 `previous` 传上次调用返回的内存快照。主体 ID、工具和校验器及 schema 版本匹配时，按完整内容复用 Raw 结构诊断。每批重新读取清单和所列文件，核对字节哈希、跨包身份、目标与附注引用。未列入本批的记录不会带入。不能传历史报告或跨进程复用。
 
 ```python
 from src.research_tools.review_pack import load_review_pack

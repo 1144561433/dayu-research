@@ -109,8 +109,9 @@ class ReviewPackSnapshot:
     Financial meaning, completeness and approval are not established here.
     """
 
-    def __init__(self, report, raw):
+    def __init__(self, report, raw, *, raw_validation=None):
         self._report = report
+        self._raw_validation = raw_validation
         # The diagnostic report intentionally inspects these packets so callers
         # can see the discrepancy. They must not become usable query inputs.
         excluded = {d["file"] for d in report["diagnostics"] if d["code"] in {
@@ -156,19 +157,31 @@ def _raw_indexes(raw):
     return records, sources
 
 
-def load_review_pack(manifest_path, *, expected_sha256=None):
+def load_review_pack(manifest_path, *, expected_sha256=None, previous=None):
     """Load once for repeated Raw queries and a full mechanical diagnostic report.
 
     Bad manifest raises ValueError. Individual file/schema/hash failures remain
     in snapshot.report, so one broken packet cannot conceal other packets.
-    No input or output files are written. There is no cross-run cache.
+    For consecutive drafts in one operation, pass the previous live snapshot
+    to reuse Raw schema checks by content. All bytes, expectations, batch
+    identities and references are checked anew. No files are written.
     """
     started = time.perf_counter()
     content, manifest_identity = read_bytes_checked(manifest_path, expected_sha256)
     manifest = _manifest(strict_json_loads(content))
     base = Path(manifest_identity["path"]).parent
     validators, validator_identities = _validators()
-    raw_validation = validators["raw"].ValidationSession()
+    implementation = read_bytes_checked(__file__)[1]
+    raw_validation = None
+    if previous is not None:
+        if not isinstance(previous, ReviewPackSnapshot):
+            raise TypeError("previous must be a live ReviewPackSnapshot")
+        prior = previous._report
+        if (prior["subject_id"] == manifest["subject_id"]
+                and prior["implementation"] == implementation and prior["validators"] == validator_identities):
+            raw_validation = previous._raw_validation
+    if raw_validation is None:
+        raw_validation = validators["raw"].ValidationSession()
     diagnostics, files, usable, reference_checks = [], [], [], []
     # Unvalidated IDs can explain blocked checks, never supply queryable facts.
     blocked_records, blocked_sources = defaultdict(set), defaultdict(set)
@@ -411,11 +424,11 @@ def load_review_pack(manifest_path, *, expected_sha256=None):
     }
     report = {"kind": "review_pack_workpaper_candidate", "tool_version": "1", "generated_at": datetime.now(timezone.utc).isoformat(),
             "subject_id": manifest["subject_id"], "manifest": manifest_identity,
-            "implementation": read_bytes_checked(__file__)[1], "validators": validator_identities,
+            "implementation": implementation, "validators": validator_identities,
             "summary": summary, "files": files, "normalize_target_checks": links,
             "reading_notes_checks": notes_checks, "local_reference_checks": reference_checks, "diagnostics": diagnostics,
             "limitations": LIMITATIONS, "elapsed_seconds": round(time.perf_counter() - started, 6)}
-    return ReviewPackSnapshot(report, raw)
+    return ReviewPackSnapshot(report, raw, raw_validation=raw_validation)
 
 
 def inspect_review_pack(manifest_path, *, expected_sha256=None):
