@@ -129,7 +129,7 @@ def _run(command, budget):
     result = subprocess.run(command, capture_output=True, text=True, timeout=budget.remaining(), check=False)
     if result.returncode != 0:
         raise MediaCommandError(command, result.returncode, result.stderr)
-    return result.stdout
+    return result
 
 
 def _tool(name):
@@ -144,7 +144,7 @@ def _probe_snapshot(path, budget):
     command = [tool, "-v", "error", "-protocol_whitelist", "file", "-format_whitelist", FORMAT_WHITELIST,
                "-show_entries", "stream=index,codec_type,codec_name,profile,bit_rate,sample_rate,channels,channel_layout,start_time,duration,time_base:stream_tags=language,title:format=format_name,start_time,duration,size",
                "-of", "json", str(path)]
-    result = strict_json_loads(_run(command, budget))
+    result = strict_json_loads(_run(command, budget).stdout)
     if not isinstance(result, dict) or not isinstance(result.get("streams"), list) or not isinstance(result.get("format"), dict):
         raise ValueError("ffprobe returned no media stream/format structure")
     indices = []
@@ -155,7 +155,7 @@ def _probe_snapshot(path, budget):
         indices.append(index)
     if len(set(indices)) != len(indices):
         raise ValueError("ffprobe returned duplicate stream indices")
-    return result, command, _run([tool, "-version"], budget).splitlines()[0]
+    return result, command, _run([tool, "-version"], budget).stdout.splitlines()[0]
 
 
 def probe(source, *, expected_sha256=None, timeout=300):
@@ -220,13 +220,41 @@ def _publish_file(temporary, destination):
     os.link(temporary, destination)
 
 
-def _decode_pcm(source, destination, stream_index, ffmpeg, budget):
-    command = [ffmpeg, "-nostdin", "-v", "error", "-n", "-xerror", "-err_detect", "explode",
+def _channel_levels(log, channels):
+    """Read full-stream astats summaries. Silence has no finite dBFS value."""
+    lines = re.findall(r"(?m)^\[Parsed_astats_\d+ @ [^\]\n]+\] (.+)$", log)
+    rows = []
+    for line in lines:
+        key, _, value = line.partition(": ")
+        if key == "Channel":
+            if int(value) != len(rows) + 1:
+                raise ValueError("Unexpected audio channel order in astats")
+            rows.append({"channel": len(rows)})
+        elif key in ("Peak level dB", "RMS level dB") and rows:
+            field = "peak_dbfs" if key.startswith("Peak") else "rms_dbfs"
+            if field in rows[-1] or (value != "-inf" and not math.isfinite(float(value))):
+                raise ValueError("Invalid audio level in astats")
+            rows[-1][field] = None if value == "-inf" else float(value)
+    if len(rows) != channels or any(len(row) != 3 for row in rows):
+        raise ValueError("Incomplete per-channel audio levels in astats")
+    return rows
+
+
+def _decode_pcm(source, destination, stream_index, ffmpeg, budget, level_channels=None):
+    verbosity = "info" if level_channels is not None else "error"
+    command = [ffmpeg, "-nostdin", "-v", verbosity, "-hide_banner", "-nostats", "-n", "-xerror", "-err_detect", "explode",
                "-protocol_whitelist", "file", "-format_whitelist", FORMAT_WHITELIST,
-               "-i", str(source), "-map", f"0:{stream_index}", "-vn", "-sn", "-dn",
-               "-ac", "1", "-ar", str(SAMPLE_RATE), "-c:a", "pcm_s16le", str(destination)]
-    _run(command, budget)
-    return _pcm_info(destination, budget), command
+               "-i", str(source), "-map", f"0:{stream_index}", "-vn", "-sn", "-dn"]
+    if level_channels is not None:
+        # Measure before the duration check's mono conversion and PCM16 clipping.
+        command += ["-af",
+                    "aformat=sample_fmts=fltp,astats=measure_perchannel=Peak_level+RMS_level:measure_overall=none"]
+    command += ["-ac", "1", "-ar", str(SAMPLE_RATE), "-c:a", "pcm_s16le", str(destination)]
+    result = _run(command, budget)
+    info = _pcm_info(destination, budget)
+    if level_channels is not None:
+        info["channel_levels"] = _channel_levels(result.stderr, level_channels)
+    return info, command
 
 
 def _write_clip(decoded, destination, first, last, budget):
@@ -274,7 +302,7 @@ def _process(source, output_dir, *, start=None, end=None, intervals=None, stream
             metadata, probe_command, probe_version = _probe_snapshot(snapshot, budget)
             selected = _select_stream(metadata, stream_index)
             ffmpeg = _tool("ffmpeg")
-            version = _run([ffmpeg, "-version"], budget).splitlines()[0]
+            version = _run([ffmpeg, "-version"], budget).stdout.splitlines()[0]
             # Repeat the path guard after inspection, then reserve the whole new directory.
             check_output_path(output)
             output.parent.mkdir(parents=True, exist_ok=True)
@@ -432,7 +460,7 @@ def compress(source, output_dir, *, mode, stream_index=None, channel=None, mono=
             if sample_rate <= 0:
                 raise ValueError("Invalid source sample rate")
             ffmpeg = _tool("ffmpeg")
-            version = _run([ffmpeg, "-version"], budget).splitlines()[0]
+            version = _run([ffmpeg, "-version"], budget).stdout.splitlines()[0]
             check_output_path(output)
             output.parent.mkdir(parents=True, exist_ok=True)
             output.mkdir(mode=0o700)
@@ -441,7 +469,7 @@ def compress(source, output_dir, *, mode, stream_index=None, channel=None, mono=
             # The system temporary directory is selected by Python, not a fixed OS path.
             with tempfile.TemporaryDirectory(prefix="research-audio-compress-") as temporary:
                 decoded = Path(temporary) / "duration.wav"
-                before, input_decode = _decode_pcm(snapshot, decoded, selected["index"], ffmpeg, budget)
+                before, input_decode = _decode_pcm(snapshot, decoded, selected["index"], ffmpeg, budget, channels)
                 decoded.unlink()
                 destination = output / "audio.m4a"
                 command = [ffmpeg, "-nostdin", "-v", "error", "-n", "-xerror", "-err_detect", "explode",
@@ -480,7 +508,7 @@ def compress(source, output_dir, *, mode, stream_index=None, channel=None, mono=
                 language = selected.get("tags", {}).get("language")
                 if language and actual.get("tags", {}).get("language") != language:
                     raise ValueError("Output language tag differs from the selected stream")
-                after, output_decode = _decode_pcm(destination, decoded, actual["index"], ffmpeg, budget)
+                after, output_decode = _decode_pcm(destination, decoded, actual["index"], ffmpeg, budget, wanted_channels)
                 delta = after["duration_seconds"] - before["duration_seconds"]
                 if abs(delta) > 0.25:
                     raise ValueError(f"Decoded duration mismatch: {delta} seconds (tolerance 0.25)")
@@ -494,6 +522,9 @@ def compress(source, output_dir, *, mode, stream_index=None, channel=None, mono=
                                "bit_rate": 64000 if mode == "encode" else None,
                                "channels": wanted_channels, "sample_rate": sample_rate},
                     "output_audio": file_identity(destination), "output_media": result,
+                    "channel_levels": {"source": before.pop("channel_levels"), "output": after.pop("channel_levels"),
+                                       "basis": "full_stream_float_before_downmix_and_resampling",
+                                       "clipping_review": "pending"},
                     "duration_check": {"source_decoded": before, "output_decoded": after,
                                        "delta_seconds": delta, "tolerance_seconds": 0.25,
                                        "basis": "full_decode_pcm16_mono_16000_sample_counts"},

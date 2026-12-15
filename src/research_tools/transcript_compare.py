@@ -93,22 +93,42 @@ def _char_range(value, length):
     return value
 
 
-def locate_alignment_block(comparison, alignment_index, block_index, *, collection="segment_alignments"):
-    """Return literal block text and intersecting whole ASR segments, never token-indexed times.
-
-    Raw text without an identical segment-text basis remains unmapped. Empty
-    insertion sides and reference-only text do not acquire invented timestamps.
-    """
+def _alignment(comparison, alignment_index, collection):
     if (not isinstance(comparison, dict) or comparison.get("schema") != "transcript_comparison.v1"
             or collection not in ("alignments", "segment_alignments")):
         raise ValueError("Expected a canonical comparison and a cross-source alignment collection")
     alignments = comparison[collection]
     if type(alignment_index) is not int or not 0 <= alignment_index < len(alignments):
         raise ValueError("Invalid alignment_index")
-    alignment = alignments[alignment_index]
+    return alignments[alignment_index]
+
+
+def locate_alignment_block(comparison, alignment_index, block_index, *, collection="segment_alignments"):
+    """Return literal block text and intersecting whole ASR segments, never token-indexed times."""
+    alignment = _alignment(comparison, alignment_index, collection)
     if type(block_index) is not int or not 0 <= block_index < len(alignment["blocks"]):
         raise ValueError("Invalid block_index")
-    block = alignment["blocks"][block_index]
+    return _locate(comparison, alignment, alignment["blocks"][block_index])
+
+
+def iter_alignment_blocks(comparison, alignment_index, *, collection="segment_alignments"):
+    """Map an ordered alignment in one sweep, without rebuilding segment offsets."""
+    alignment = _alignment(comparison, alignment_index, collection)
+    cursors = {}
+    for side in ("left", "right"):
+        source = comparison["sources"][alignment[side]]
+        last = 0
+        for segment in source["segments"]:
+            start, end = _char_range(segment["char_range"], len(source["segment_text"]))
+            if start < last:
+                raise ValueError("Segment text ranges must be ordered and disjoint")
+            last = end
+        cursors[side] = (0, 0)
+    for block in alignment["blocks"]:
+        yield _locate(comparison, alignment, block, cursors)
+
+
+def _locate(comparison, alignment, block, cursors=None):
     result = {"kind": block["kind"], "audio_sha256": comparison["audio_sha256"],
               "content_review": "pending", "listening_review": "pending"}
     for side in ("left", "right"):
@@ -127,10 +147,20 @@ def locate_alignment_block(comparison, alignment_index, block_index, *, collecti
         elif source.get("segment_ranges_apply_to") != "segment_text" or text != source.get("segment_text"):
             status = "unmapped_text_basis"
         else:
-            for segment in source["segments"]:
+            index, previous = cursors[side] if cursors is not None else (0, 0)
+            if first < previous:
+                raise ValueError("Alignment blocks must be ordered and disjoint")
+            for i in range(index, len(source["segments"])):
+                segment = source["segments"][i]
                 start, end = _char_range(segment["char_range"], len(text))
+                if cursors is not None and start >= last:
+                    break
+                if end <= last:
+                    index = i + 1
                 if max(start, first) < min(end, last):
                     spans.append(dict(segment))
+            if cursors is not None:
+                cursors[side] = (index, last)
             status = "segment_candidates" if spans else "no_segment_overlap"
         result[side] = {"source": name, "text_field": field, "char_range": [first, last],
                         "text": text[first:last], "mapping_status": status, "segments": spans,

@@ -19,7 +19,7 @@ from typing import Protocol
 import uuid
 
 from . import audio_pipeline, media, transcription
-from .artifacts import read_json_checked, write_json_new
+from .artifacts import read_bytes_checked, read_json_checked, write_bytes_new, write_json_new
 from .media_common import check_output_path, file_identity, termination_signal
 
 
@@ -215,7 +215,17 @@ def _prepare(job, output):
     return receipt, identity
 
 
-def _engine(job, engine, output, prepared, receipt_identity, runtime):
+def _retain(identity, destination):
+    """Keep the exact checkpoint bytes, allowing identical retries only."""
+    if not destination.exists():
+        data, _ = read_bytes_checked(identity["path"], identity["sha256"])
+        write_bytes_new(check_output_path(destination), data)
+    actual = file_identity(destination)
+    if destination.is_symlink() or actual["sha256"] != identity["sha256"]:
+        raise ValueError(f"Retained evidence differs from checkpoint: {destination}")
+
+
+def _engine(job, engine, output, prepared, receipt_identity, runtime, evidence_dir):
     audio = prepared["output_audio"]
     asr_job = {**job["models"][engine], "schema": transcription.SCHEMA,
                "backend": engine, "audio_path": audio["path"], "audio_sha256": audio["sha256"]}
@@ -242,6 +252,9 @@ def _engine(job, engine, output, prepared, receipt_identity, runtime):
     if not previous:
         identity = file_identity(path)
         _checkpoint(attempt, path, [path])
+    # An export failure or an interruption in the other engine must not lose this result.
+    if evidence_dir is not None:
+        _retain(identity, evidence_dir / f"{engine}.json")
     parent = output / engine / "export"
     previous = _reuse(parent)
     if previous:
@@ -268,7 +281,7 @@ def _engine(job, engine, output, prepared, receipt_identity, runtime):
     return {"status": status, "result": identity, "export_receipt": export_identity}
 
 
-def run_dual(job, output_dir, *, runtime: ASRRuntime | None = None):
+def run_dual(job, output_dir, *, runtime: ASRRuntime | None = None, evidence_root=None):
     runtime = runtime if runtime is not None else LocalMLXRuntime()
     job = validate_request(job, runtime=runtime)
     if file_identity(job["input"])["sha256"] != job["input_sha256"]:
@@ -295,9 +308,17 @@ def run_dual(job, output_dir, *, runtime: ASRRuntime | None = None):
         try:
             prepared, receipt_identity = _prepare(job, output)
             report["prepared"] = receipt_identity
+            evidence_dir = None
+            if evidence_root is not None:
+                evidence_dir = (Path(evidence_root) / receipt_identity["sha256"]).resolve()
+                if evidence_dir.is_relative_to(output) or output.is_relative_to(evidence_dir):
+                    raise ValueError("Evidence and temporary workspace must be separate")
+                _retain(request, evidence_dir / "request.json")
+                _retain(receipt_identity, evidence_dir / "media.json")
+                report["evidence_dir"] = str(evidence_dir)
             for engine in ("whisper", "qwen"):
                 try:
-                    report["engines"][engine] = _engine(job, engine, output, prepared, receipt_identity, runtime)
+                    report["engines"][engine] = _engine(job, engine, output, prepared, receipt_identity, runtime, evidence_dir)
                 except Exception as error:
                     report["engines"][engine] = {"status": "failed", "error": f"{type(error).__name__}: {error}"}
             statuses = [r["status"] for r in report["engines"].values()]
@@ -318,14 +339,15 @@ def run_dual(job, output_dir, *, runtime: ASRRuntime | None = None):
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--job", required=True); p.add_argument("--output", required=True)
+    p.add_argument("--evidence-root", help="Separate directory for verified machine results and input identities")
     p.add_argument("--runtime", default="mlx",
                    help="mlx (Apple Silicon), or a trusted module:factory implementing ASRRuntime")
     a = p.parse_args(argv)
     try:
         runtime = load_runtime(a.runtime)
         job, _ = read_json_checked(a.job)
-        result = run_dual(job, a.output, runtime=runtime)
-        print(json.dumps({"status": result["status"], "receipt": result["receipt"]}))
+        result = run_dual(job, a.output, runtime=runtime, evidence_root=a.evidence_root)
+        print(json.dumps({k: result[k] for k in ("status", "receipt", "evidence_dir") if k in result}))
         return 2 if result["status"] == "failed" else (1 if result["status"] == "completed_with_diagnostics" else 0)
     except KeyboardInterrupt:
         return 130
