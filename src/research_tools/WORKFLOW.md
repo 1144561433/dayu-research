@@ -45,7 +45,7 @@
 | PDF 原句、单元格与事项图证 | [PDF 工具](README.md#pdf-tools) | 显式区域、字符坐标和图片；实际回看复杂表头及图证 |
 | 同一PDF的多个显式图证计划 | [PDF批处理](README.md#显式pdf图证批处理) `render_evidence_batch` | 在本次调用共用未标注原页，独立生成事项标注，读取逐项失败并完成实际视觉核验 |
 | 明确选定的图片需要 OCR | [图片 OCR](README.md#图片-ocr)：`ocr` | 保存引擎原始输出、文字与坐标；执行者核原图、上下文及识别错误 |
-| 核一批 Raw / Normalize / 读取附注候选 | [review_pack](#审核包机械核验) | 复用当前 schema，核所列文件及实际引用，先读摘要，再定位详细诊断 |
+| 组装或核对 Raw / Normalize / 读取附注候选 | [候选组装与机械核验](#审核包机械核验) | `write_review_inputs` 生成草稿和清单，已有清单直接用 `review_pack` 核验 |
 | 在同批候选反复按ID查记录或来源 | [候选快照查询](README.md#候选快照查询) `load_review_pack` | 一次装载后返回多值匹配及文件身份；显式处理诊断、零匹配和歧义 |
 | 合并批准范围内的原披露候选 | [Raw 增量工具](../../schemas/research-data/v0.2.0/README.md) | 沿稳定 ID 生成候选及差分；按协议审核保存 |
 | 核审核稿的本地链接、图证与回看字节 | [文稿工具](README.md#文稿与电话会文本)、`documents markdown`，可带 `--image-reviews` | 读取断链、图片及过期回看诊断，再做实际显示验收 |
@@ -125,7 +125,27 @@ DOCX/XLSX 仍按实际原生格式处理，不套用 HTML/PDF 索引。新工具
 
 ## 审核包机械核验
 
-创建显式文件清单，路径相对该清单文件；同一公司使用实际 `entity_...` ID。示例字段值须替换为真实任务输入：
+代表批与后续批次可共用以下入口。已有候选文件时直接用下方清单核验。三类候选从本轮内存数据组装时，提供已核主体、逐来源 Raw 包、独立核定的原披露来源 ID、配套判断、适用于这些版本的附注及公开时间依据。
+
+```python
+from src.research_tools.review_inputs import write_review_inputs
+from src.research_tools.review_pack import load_review_pack
+
+manifest = write_review_inputs(
+    "orch/workpapers/TASK/draft-01", subject=subject,
+    raw_files=raw_files, reported_source_ids=reported_ids,
+    adjustments=adjustments, notes=notes, source_availability=availability,
+)
+snapshot = load_review_pack(manifest)
+report = snapshot.report
+print(report["summary"])
+```
+
+`raw_files` 逐项给出 `(文件名, Raw 包对象)`，文件名以 `.json` 结尾且不含目录。原披露来源 ID、判断、附注和公开时间依据各传一个列表，核定为空时显式传 `[]`。工具保留 Raw 主体原字段，配套候选只取主体 ID 和名称。在 `orch/workpapers/` 新目录生成 `Raw/`、`Normalize.json`、`读取附注.json`，按写出字节绑定哈希，最后写 `清单.json`。失败时保留已写文件，修正后另取新目录。禁止仅凭刷新哈希认定旧附注仍适用。
+
+同一进程内连续核验本任务的不同批次时，传入上次快照 `snapshot = load_review_pack(next_manifest, previous=snapshot)`，按[候选快照查询](README.md#候选快照查询)取本批报告和记录。保留每批实际诊断，只有当前输入参与本批核验。
+
+自行列出文件时，路径相对清单文件，使用实际主体 ID 和本批路径。
 
 ```json
 {
