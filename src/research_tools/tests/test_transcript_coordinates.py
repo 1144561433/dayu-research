@@ -44,6 +44,22 @@ class CoordinateTests(unittest.TestCase):
         self.assertEqual(first["left"]["segments"][0]["start"], 0)
         self.assertEqual(block["listening_review"], "pending")
 
+    def test_bulk_locations_match_individual_blocks_with_coarse_chunks_and_empty_segments(self):
+        pair = compare.compare_results(
+            result("whisper", "yes no end", [{"start": 0, "end": 4, "text": "yes"},
+                                             {"start": 4, "end": 9, "text": ""},
+                                             {"start": 9, "end": 20, "text": "no end"}]),
+            result("qwen", "yes maybe no final", [{"start": 0, "end": 20, "text": "yes maybe no final"}]),
+            reference_text="no final")
+        for collection in ("alignments", "segment_alignments"):
+            for i, alignment in enumerate(pair[collection]):
+                expected = [compare.locate_alignment_block(pair, i, j, collection=collection)
+                            for j in range(len(alignment["blocks"]))]
+                self.assertEqual(list(compare.iter_alignment_blocks(pair, i, collection=collection)), expected)
+        pair["sources"]["whisper"]["segments"][2]["char_range"] = [0, 1]
+        with self.assertRaisesRegex(ValueError, "ordered"):
+            list(compare.iter_alignment_blocks(pair, 0))
+
     def test_raw_text_reference_and_empty_spans_do_not_invent_timestamps(self):
         comparison = self.comparison()
         first = compare.locate_alignment_block(comparison, 0, 0, collection="alignments")

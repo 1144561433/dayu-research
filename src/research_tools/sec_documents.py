@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from copy import deepcopy
 import json
 import re
 import sys
@@ -9,9 +10,17 @@ import sys
 from .artifacts import read_bytes_checked, sha256_bytes, write_bytes_new, write_json_new
 
 
-_BOUNDARY = re.compile(rb"(?m)^<(\/?)DOCUMENT>[ \t]*(?:\r?\n|$)")
-_TEXT = re.compile(rb"(?m)^<(\/?)TEXT>[ \t]*(?:\r?\n|$)")
+_BOUNDARY = re.compile(rb"<(/?)DOCUMENT>[ \t]*(?:\r?\n|$)")
+_TEXT = re.compile(rb"<(/?)TEXT>[ \t]*(?:\r?\n|$)")
+_TRANSPORT = re.compile(rb"<(/?)(XBRL|XML)>[ \t]*(?:\r?\n|$)")
 _HEADER = re.compile(rb"(?m)^<(TYPE|SEQUENCE|FILENAME|DESCRIPTION)>([^\r\n]*)")
+
+
+def _markers(pattern, raw, start=0, end=None):
+    # Search by literal prefix, then check the line boundary only at matches.
+    for match in pattern.finditer(raw, start, len(raw) if end is None else end):
+        if match.start() == 0 or raw[match.start() - 1] == ord("\n"):
+            yield match
 
 
 def parse_submission(raw: bytes) -> dict:
@@ -24,11 +33,12 @@ def parse_submission(raw: bytes) -> dict:
     if not isinstance(raw, bytes):
         raise TypeError("raw must be bytes")
     documents, issues, opening = [], [], None
-    if len(re.findall(rb"(?m)^<SEC-DOCUMENT>", raw)) != 1:
+    starts = int(raw.startswith(b"<SEC-DOCUMENT>")) + raw.count(b"\n<SEC-DOCUMENT>")
+    if starts != 1:
         issues.append({"code": "submission_start_not_unique"})
     if not re.search(rb"</SEC-DOCUMENT>[ \t\r\n]*\Z", raw):
         issues.append({"code": "submission_end_marker_missing"})
-    for boundary in _BOUNDARY.finditer(raw):
+    for boundary in _markers(_BOUNDARY, raw):
         if not boundary[1]:
             if opening is not None:
                 issues.append({"code": "unclosed_document", "offset": opening.start()})
@@ -39,7 +49,7 @@ def parse_submission(raw: bytes) -> dict:
             continue
         start, end = opening.start(), boundary.end()
         inner_start, inner_end = opening.end(), boundary.start()
-        texts = list(_TEXT.finditer(raw, inner_start, inner_end))
+        texts = list(_markers(_TEXT, raw, inner_start, inner_end))
         local_issues = []
         valid = len(texts) == 2 and not texts[0][1] and texts[1][1] == b"/"
         if not valid:
@@ -52,14 +62,14 @@ def parse_submission(raw: bytes) -> dict:
             if len(headers.get(key, [])) != 1 or not headers[key][0].strip():
                 local_issues.append(f"missing_or_duplicate_{key.lower()}")
         body = [texts[0].end(), texts[1].start()] if valid else None
+        content = memoryview(raw)[slice(*body)] if body else b""
         item = {"index": len(documents), "document_range": [start, end],
-                "document_sha256": sha256_bytes(raw[start:end]), "headers": headers,
-                "text_range": body, "text_sha256": sha256_bytes(raw[body[0]:body[1]]) if body else None,
+                "document_sha256": sha256_bytes(memoryview(raw)[start:end]), "headers": headers,
+                "text_range": body, "text_sha256": sha256_bytes(content) if body else None,
                 "diagnostics": local_issues}
         typ = headers.get("TYPE", [])
         item["xbrl_attachment_candidate"] = len(typ) == 1 and typ[0].strip().upper().startswith("EX-101.")
         # The marker is discovery evidence only, not XBRL validity/coverage.
-        content = raw[body[0]:body[1]] if body else b""
         item["inline_xbrl_marker"] = bool(re.search(rb"https?://www\.xbrl\.org/(?:2008|2013)/inlineXBRL", content))
         documents.append(item)
         opening = None
@@ -103,12 +113,38 @@ def extract_document(raw: bytes, index: int, *, representation: str) -> tuple[by
     return _extract(raw, parse_submission(raw), index, representation)
 
 
-def extract_documents(raw: bytes, selections: list[dict]) -> list[tuple[bytes, dict]]:
-    """Parse/hash one immutable submission once for several explicit selections."""
+def extract_documents(raw: bytes, selections) -> list[tuple[bytes, dict]]:
+    """Take a selection list or a function producing it from a copy of this catalog."""
+    catalog = parse_submission(raw)
+    if callable(selections):
+        selections = selections(deepcopy(catalog))
     if not isinstance(selections, list) or any(not isinstance(s, dict) or set(s) != {"index", "representation"} for s in selections):
         raise ValueError("Each selection must contain index and representation")
-    catalog = parse_submission(raw)
     return [_extract(raw, catalog, s["index"], s["representation"]) for s in selections]
+
+
+def unwrap_xml_transport(text: bytes):
+    """Derive a candidate only from a single matching pair of SEC wrapper lines.
+
+    Input is the exact TEXT slice. Keep every byte between the delimiter lines,
+    including the last newline. No XML parsing or claim of standalone identity.
+    """
+    if not isinstance(text, bytes):
+        raise TypeError("text must be bytes")
+    markers = list(_markers(_TRANSPORT, text))
+    if not markers:
+        return None
+    if (len(markers) != 2 or markers[0].start() or markers[0][1] or not markers[1][1]
+            or markers[0][2] != markers[1][2] or markers[1].end() != len(text)):
+        raise ValueError("Ambiguous SEC XML transport boundaries")
+    start, end = markers[0].end(), markers[1].start()
+    payload = text[start:end]
+    if not payload or payload.isspace():
+        raise ValueError("Empty SEC XML transport payload")
+    return payload, {"method": "remove_sec_transport_lines", "wrapper": markers[0][2].decode("ascii"),
+                     "source_sha256": sha256_bytes(text), "source_bytes": len(text),
+                     "byte_range": [start, end], "output_sha256": sha256_bytes(payload),
+                     "output_bytes": len(payload), "content_review": "pending"}
 
 
 def main(argv=None):

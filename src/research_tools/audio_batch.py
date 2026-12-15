@@ -19,6 +19,19 @@ from .artifacts import read_json_checked, write_json_new
 from .media_common import register_child, check_output_path
 
 
+def _worker_limit(output, workers):
+    """Operator override for this batch only. Never raise its original ceiling."""
+    path = output / "workers.limit"
+    if not path.exists():
+        return workers
+    if not path.is_file() or path.is_symlink():
+        raise ValueError("workers.limit must be a regular file")
+    value = path.read_text(encoding="ascii").strip()
+    if not value.isdecimal() or not 1 <= int(value) <= workers:
+        raise ValueError(f"workers.limit must be an integer in 1..{workers}")
+    return int(value)
+
+
 def run_batch(request, output_dir):
     if (not isinstance(request, dict) or set(request) - {"schema", "jobs", "workers", "runner"}
             or request.get("schema") != "audio_dual_batch.v1"):
@@ -64,10 +77,18 @@ def run_batch(request, output_dir):
     try:
         while next_index < len(rows) or active:
             while next_index < len(rows) and len(active) < workers:
+                try:
+                    limit = _worker_limit(output, workers)
+                except (ValueError, OSError):
+                    if active:
+                        break  # Drain existing runners before reporting a bad limit.
+                    raise
+                if len(active) >= limit:
+                    break
                 row = rows[next_index]
                 next_index += 1
                 command = [*runner, "--job", row["job_snapshot"]["path"], "--output", row["workspace"]]
-                row.update(command=command, started_at=time.time(), process_status="running")
+                row.update(command=command, worker_limit=limit, started_at=time.time(), process_status="running")
                 log = output / f"job-{row['index']:05d}.log"
                 row["log"] = str(log)
                 try:

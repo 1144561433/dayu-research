@@ -63,6 +63,40 @@ class SECBytesTests(unittest.TestCase):
             selected=sec.extract_documents(raw,[{'index':0,'representation':'document'},{'index':0,'representation':'text'}])
         self.assertEqual(parse.call_count,1);self.assertEqual(len(selected),2)
 
+    def test_catalog_selection_shares_scan_but_cannot_change_byte_ranges(self):
+        body = b'inline <TEXT>\ninline </DOCUMENT>\r\ninline <SEC-DOCUMENT>\n'
+        raw = submission(body)
+
+        def select(catalog):
+            self.assertEqual(catalog['diagnostics'], [])
+            item = catalog['documents'][0]
+            item['text_range'][0] = 0
+            return [{'index': item['index'], 'representation': 'text'}]
+
+        with patch.object(sec, 'parse_submission', wraps=sec.parse_submission) as parse:
+            selected = sec.extract_documents(raw, select)
+        self.assertEqual(parse.call_count, 1)
+        self.assertEqual(selected, [sec.extract_document(raw, 0, representation='text')])
+        self.assertEqual(selected[0][0], body)
+
+    def test_transport_is_an_explicit_derivation_preserving_payload_bytes(self):
+        payload = b'<?xml version="1.0"?>\r\n<xbrl>\xff</xbrl>\n\n'
+        self.assertIsNone(sec.unwrap_xml_transport(payload))
+        for tag, nl in [(b'XML', b'\r\n'), (b'XBRL', b'\n')]:
+            wrapped = b'<' + tag + b'>' + nl + payload + b'</' + tag + b'>' + nl
+            text, receipt = sec.extract_document(submission(wrapped, nl), 0, representation='text')
+            self.assertEqual(text, wrapped)
+            value, info = sec.unwrap_xml_transport(text)
+            self.assertEqual(info['source_sha256'], receipt['output_sha256'])
+            self.assertEqual(info['output_sha256'], sha256_bytes(payload))
+            self.assertEqual(value, text[slice(*info['byte_range'])])
+            self.assertEqual(value, payload)
+            self.assertEqual(info['content_review'], 'pending')
+        for bad in (b'<XML>\nbody\n', b'<XML>\nbody\n</XBRL>\n', b'<XML>\n</XML>\n',
+                    wrapped + b'extra', wrapped + wrapped, b'bad\n' + wrapped):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                sec.unwrap_xml_transport(bad)
+
 
 class FileRecordsTests(unittest.TestCase):
     def test_same_directory_alias_is_not_a_durable_source_or_trial_output(self):

@@ -55,6 +55,7 @@ class CompressionTests(unittest.TestCase):
         self.assertFalse(result["source_deleted"])
         self.assertEqual(json.loads((self.root / "encoded/receipt.json").read_text()), result)
         self.assertEqual(result["output_audio"], file_identity(self.root / "encoded/audio.m4a"))
+        self.assertEqual(decode.call_count, 2)
         for call in decode.call_args_list:
             temporary_pcm = Path(call.args[1])
             self.assertTrue(temporary_pcm.is_relative_to(Path(tempfile.gettempdir())))
@@ -72,6 +73,7 @@ class CompressionTests(unittest.TestCase):
         left = media.prepare(encoded, self.root / "left")["output_audio"]["path"]
         right = media.prepare(result["output_audio"]["path"], self.root / "right")["output_audio"]["path"]
         self.assertEqual(pcm(left), pcm(right))
+        self.assertEqual(result["channel_levels"]["source"], result["channel_levels"]["output"])
         with self.assertRaisesRegex(ValueError, "requires an AAC stream"):
             media.compress(self.source, self.root / "not-aac", mode="remux")
         self.assertFalse((self.root / "not-aac").exists())
@@ -143,6 +145,8 @@ class CompressionTests(unittest.TestCase):
         result = media.compress(dual, self.root / "downmixed", mode="encode", mono=True)
         self.assertEqual(result["output_media"]["streams"][0]["channels"], 1)
         self.assertIn("pan=mono|c0=0.5*c0+0.5*c1", result["commands"]["convert"])
+        self.assertEqual(len(result["channel_levels"]["source"]), 2)
+        self.assertEqual(len(result["channel_levels"]["output"]), 1)
 
         def levels(path):
             decoded = media.prepare(path, self.root / (Path(path).stem + "-pcm"))["output_audio"]["path"]
@@ -161,6 +165,26 @@ class CompressionTests(unittest.TestCase):
         mono_source = media.compress(self.source, self.root / "mono-pass", mode="encode", mono=True)
         self.assertEqual(mono_source["output_media"]["streams"][0]["channels"], 1)
         self.assertNotIn("-af", mono_source["commands"]["convert"])
+
+    def test_native_channel_measurements_keep_overshoot_and_silence(self):
+        source = self.root / "float.wav"
+        self.encode("-f", "lavfi", "-i", "aevalsrc=1.25*sin(2*PI*1000*t)|0:s=48000:d=1",
+                    "-c:a", "pcm_f32le", source)
+        receipt = media.compress(source, self.root / "float", mode="encode", attenuate_db=3)
+        levels = receipt["channel_levels"]
+        self.assertEqual(levels["clipping_review"], "pending")
+        self.assertAlmostEqual(levels["source"][0]["peak_dbfs"], 1.938, places=2)
+        self.assertAlmostEqual(levels["source"][0]["rms_dbfs"], -1.072, places=2)
+        self.assertEqual(levels["source"][1], {"channel": 1, "peak_dbfs": None, "rms_dbfs": None})
+        self.assertAlmostEqual(levels["output"][0]["rms_dbfs"], -4.072, delta=0.4)
+        self.assertEqual(len(levels["output"]), 2)
+
+    def test_incomplete_or_repeated_channel_summary_is_not_a_measurement(self):
+        row = "[Parsed_astats_1 @ 0x01] "
+        channel = row + "Channel: 1\n" + row + "Peak level dB: -3.3\n"
+        for log in ("", channel, channel + row + "RMS level dB: nan\n", channel + channel):
+            with self.assertRaises(ValueError):
+                media._channel_levels(log, 1)
 
     def test_retry_from_original_attenuates_both_channels_only_when_requested(self):
         stereo = self.root / "source-stereo.wav"

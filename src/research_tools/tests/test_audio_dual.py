@@ -95,6 +95,39 @@ class DualTests(unittest.TestCase):
             self.assertEqual(self.run_job()['status'],'failed')
             self.assertEqual(worker.call_count,2)
 
+    def test_evidence_survives_interruption_before_export_and_never_copies_pcm(self):
+        root = self.root / "evidence"
+        with patch.object(t, "_call_worker", side_effect=self.worker), \
+                patch.object(dual.audio_pipeline, "export_products", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                dual.run_dual(self.job, self.output, evidence_root=root)
+        folder, = root.iterdir()
+        self.assertEqual({p.name for p in folder.iterdir()}, {"request.json", "media.json", "whisper.json"})
+        with patch.object(t, "_call_worker", side_effect=self.worker) as worker:
+            report = dual.run_dual(self.job, self.output, evidence_root=root)
+        self.assertEqual(worker.call_count, 1)
+        self.assertEqual(report["evidence_dir"], str(folder))
+        self.assertEqual(folder.name, report["prepared"]["sha256"])
+        shutil.rmtree(self.output)
+        self.assertEqual(file_identity(folder / "request.json")["sha256"], report["request"]["sha256"])
+        prepared, _ = read_json_checked(folder / "media.json", folder.name)
+        for engine in ("whisper", "qwen"):
+            asr, _ = read_json_checked(folder / f"{engine}.json", report["engines"][engine]["result"]["sha256"])
+            dual.audio_pipeline.validate_result(asr, {"value": prepared})
+            self.assertEqual(asr["listening_review"], "pending")
+
+    def test_conflicting_evidence_is_not_overwritten(self):
+        root = self.root / "evidence"
+        with patch.object(t, "_call_worker", side_effect=self.worker) as worker:
+            first = dual.run_dual(self.job, self.output, evidence_root=root)
+            path = Path(first["evidence_dir"]) / "whisper.json"
+            path.write_text("changed")
+            second = dual.run_dual(self.job, self.output, evidence_root=root)
+        self.assertEqual(worker.call_count, 2)
+        self.assertEqual(second["status"], "failed")
+        self.assertIn("differs from checkpoint", second["engines"]["whisper"]["error"])
+        self.assertEqual(path.read_text(), "changed")
+
     def test_one_engine_failure_does_not_skip_other_and_retry_reuses_success(self):
         def failing(request, timeout):
             if request['job']['backend']=='whisper':raise RuntimeError('synthetic failure')

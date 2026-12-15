@@ -93,6 +93,41 @@ class BatchTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'symlink'):
             audio_batch.run_batch(request, self.root / 'batch')
 
+    def test_batch_limit_changes_only_new_dispatches(self):
+        output = self.root / 'batch'
+        request = self.request(count=4)
+        popen = subprocess.Popen
+
+        def launch(command, **kwargs):
+            child = popen(command, **kwargs)
+            if command[-1].endswith('work-1'):
+                (output / 'workers.limit').write_text('1\n')
+            if command[-1].endswith('work-2'):
+                (output / 'workers.limit').write_text('2')
+            return child
+
+        with patch.object(subprocess, 'Popen', side_effect=launch):
+            jobs = audio_batch.run_batch(request, output)['jobs']
+        self.assertEqual([job['worker_limit'] for job in jobs], [2, 2, 1, 2])
+        self.assertGreaterEqual(jobs[2]['started_at'], max(j['finished_at'] for j in jobs[:2]))
+        self.assertEqual([job['exit_code'] for job in jobs], [2, 0, 0, 0])
+
+    def test_invalid_limit_drains_inflight_without_launching_more(self):
+        output = self.root / 'batch'
+        request = self.request(count=2)
+        popen = subprocess.Popen
+
+        def launch(command, **kwargs):
+            (output / 'workers.limit').write_text('3')
+            return popen(command, **kwargs)
+
+        with patch.object(subprocess, 'Popen', side_effect=launch), self.assertRaisesRegex(ValueError, 'workers.limit'):
+            audio_batch.run_batch(request, output)
+        receipt = json.loads((output / 'receipt.json').read_text())
+        self.assertTrue((self.root / 'work-0/ended.json').exists())
+        self.assertEqual(receipt['process_status'], 'aborted')
+        self.assertEqual(receipt['jobs'][1]['process_status'], 'not_started')
+
     def test_cli_reports_launch_failures_and_keeps_other_jobs_visible(self):
         request = self.request(); request['runner'] = [str(self.root / 'missing-runner')]
         path = self.root / 'request.json'; path.write_text(json.dumps(request))

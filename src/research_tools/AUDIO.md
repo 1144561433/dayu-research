@@ -6,7 +6,7 @@
 
 先按实际任务选择运行适配器及必要步骤，分别保存机器产物与业务审核状态。
 
-执行财报下载时，按[音频压缩与临时文件规则](../../handbook/财报下载.md#音频压缩与临时文件)选择留存音频及处理临时 WAV。文中 `/ABS/TEMP/TASK/` 表示由当前运行环境的系统临时目录接口取得、为本次任务独立创建的目录；使用时替换为实际绝对路径，不固定操作系统路径。双路编排、`audio_pipeline run` 的整个工作目录及 `prepare/clip/clip-many` 输出放在该目录；进程结束并按责任协议归档有效结果和必要回执后，清理大体积中间文件。工具本身不自动归档或清理。
+执行财报下载时，按[音频压缩与临时文件规则](../../handbook/财报下载.md#音频压缩与临时文件)选择留存音频及处理临时 WAV。文中 `/ABS/TEMP/TASK/` 表示由当前运行环境的系统临时目录接口取得、为本次任务独立创建的目录。双路编排、`audio_pipeline run` 的工作目录及 `prepare/clip/clip-many` 输出放在该目录。逐路留存有效结果和必要回执，进程结束后清理大体积中间文件。工具不自动清理。
 
 ## 音频压缩候选
 
@@ -29,7 +29,9 @@
 
 实际输出还核AAC类型、encode时的LC profile、采样率、声道及已知语言标签。未通过时抛出错误，已建立工作目录则记录 `failure.json`；部分M4A不代表成功，重试使用新目录。CLI沿媒体入口返回0（机械完成）或2（失败）。源码和原件均不在此入口被替换、删除或写正式登记。
 
-`content_review`、`listening_review`、`time_mapping_review` 均为 pending。时长相近不能证明时间戳精确对齐、语音无损或会议完整；调用方按下载协议核内容、编码延迟、声音辨认及引用映射，再归档并决定原大文件清理。已有合格产物直接复用，禁止把已压缩版反复作为encode输入。
+同两次解码在下混和重采样前用 FFmpeg `astats` 测量逐声道电平。`channel_levels.source/output` 分别列出各自从 0 开始的声道编号、全程 `rms_dbfs` 和采样峰值 `peak_dbfs`。静音的负无穷记为 `null`，超满幅的正值照录。峰值升高或过零分贝需结合源音频和对应片段判断是否新增削顶，不据全程统计推断局部时间对齐。
+
+削顶判断、内容、核听和时间映射均为 pending。调用方按下载协议核内容、编码延迟、声音辨认及引用映射，再归档并决定原大文件清理。已有合格产物直接复用，禁止把已压缩版反复作为 encode 输入。
 
 ## 双路编排与恢复
 
@@ -47,14 +49,17 @@ job 的 schema 为 `audio_dual_job.v1`，必填 input/input_sha256/title/source_
 
 ```sh
 .venv/bin/python -m src.research_tools.audio_dual \
-  --job orch/workpapers/TASK/dual-job.json --output /ABS/TEMP/TASK/dual-run
+  --job orch/workpapers/TASK/dual-job.json --output /ABS/TEMP/TASK/dual-run \
+  --evidence-root records/reviews/TASK/asr
 # 其他环境：先准备实际支持 Whisper/Qwen 的可信适配器，并在 job 固定其 runtime_id。
 .venv/bin/python -m src.research_tools.audio_dual \
   --runtime my_asr_runtime:create_runtime \
   --job orch/workpapers/TASK/dual-job.json --output /ABS/TEMP/TASK/other-runtime-run
 ```
 
-输出含 request.json、prepare/、两路 asr/export 的独立编号 attempt 及 runs/ 每次回执。工作目录排他锁不删除；已有成功 checkpoint 逐文件核哈希，ASR 另核实际选项与模型内容，才可复用。失败/中断 attempt 保留，重试新建；未完成导出可接续成功 ASR，不重复识别。改变请求、适配器或成功结果所用模型时使用新目录；已有成功产物被改写/缺失时报告失败，不静默重跑覆盖证据。
+可选 `--evidence-root`（Python 参数 `evidence_root`）在工作目录之外按准备回执 SHA-256 分目录保存 `request.json`、`media.json`。每路识别通过机器校验后立即保留原字节 `whisper.json` 或 `qwen.json`，同名同哈希复用，冲突报错。回执 `evidence_dir` 给出位置。可直接用机器稿做[机械对照](#机械对照候选)。目录存在不证明双路完成，这些文件也不替代运行检查点。
+
+工作目录含 request.json、prepare/、两路 asr/export 的独立编号 attempt 及 runs/ 每次回执。工作目录排他锁不删除。已有成功 checkpoint 逐文件核哈希，ASR 另核实际选项与模型内容，才可复用。失败/中断 attempt 保留，重试新建。未完成导出可接续成功 ASR，不重复识别。改变请求、适配器或成功结果所用模型时使用新目录。已有成功产物被改写/缺失时报告失败，不静默重跑覆盖证据。
 
 CLI 0 为机器完成待核，1 为完成带诊断待核，2 为失败，130 为中断；返回 comparison_review/content_review/listening_review 均 pending。不能把导出或某次 run 回执当作整体下载完成。按责任协议将实际采用的两路稿、时间定位及必要依据归档，工作目录本身仍可清理。
 
@@ -70,6 +75,7 @@ CLI 0 为机器完成待核，1 为完成带诊断待核，2 为失败，130 为
 {
   "schema": "audio_dual_batch.v1",
   "workers": 1,
+  "runner": ["/ABS/PYTHON", "-m", "src.research_tools.audio_dual", "--evidence-root", "records/reviews/TASK/asr"],
   "jobs": [{"job": "/ABS/dual-job.json", "sha256": "替换为实际64位SHA256", "workspace": "/ABS/TEMP/TASK/dual-run"}]
 }
 ```
@@ -79,7 +85,9 @@ CLI 0 为机器完成待核，1 为完成带诊断待核，2 为失败，130 为
   --request orch/workpapers/TASK/batch.json --output orch/workpapers/TASK/new_batch
 ```
 
-派发前核 job 字节身份并保存本次输入快照；默认 runner 为当前 Python 的 `src.research_tools.audio_dual` CLI，单场 job 的相对输入／模型路径按项目根目录解析。可显式提供 `runner=["可执行文件", "参数", ...]` 接入其他运行适配器；runner 接收 `--job` 快照路径及 `--output` workspace，须沿单场契约处理输入身份、恢复、取消和其子进程退出，退出码沿单场 CLI。派发器不向 shell 拼接命令，也不递归调用自身。
+派发前核 job 字节身份并保存输入快照。默认 runner 为当前 Python 的 `src.research_tools.audio_dual` CLI，单场相对路径按项目根目录解析。上例将 `/ABS/PYTHON` 替换为实际解释器路径，可在同一批次逐路留存。自选 runner 接收 `--job` 快照路径及 `--output` workspace，须沿单场契约处理输入身份、恢复、取消、子进程退出及退出码。派发器不向 shell 拼接命令，也不递归调用自身。
+
+运行中调整后续派发时，在批次输出目录原子写入或替换 `workers.limit`，内容为 1 到请求 `workers` 上限之间的整数。降低上限后等待在途任务自然结束，复查负载后可提高或移除该文件恢复原上限。每项回执的 `worker_limit` 记录启动时的限制。无效值暂停新派发，若在途任务结束后仍无效则报错退出。
 
 单场失败继续派发其他任务，记录逐项进程退出码及日志；复跑时使用新批次输出目录、原单场 workspace，由单场入口核定 checkpoint 是否可复用。批次 `finished` 只表示派发进程已结束，实际识别阶段、输入／模型身份及结果读各单场回执。批次内容及核听状态始终 pending；CLI 汇总退出码为 0（各项均 0）、1（含 1 且无失败）、2（有失败），中断为 130。中断停止新派发，终止本次仍活动的 runner 并等待退出，保留 interrupted／not_started 状态；异常中止记 aborted。单场 runner 须响应终止并清理所属识别进程，不能用进程名称批量终止其他任务。不可捕获终止的限制沿单场说明，恢复前核实际进程。
 
@@ -99,7 +107,7 @@ CLI 0 为机器完成待核，1 为完成带诊断待核，2 为失败，130 为
 
 原始 `raw_result.text` 与拼接的 `segments.text` 分别保留并核对；两者不同时返回明确诊断、源内对照及两种表示各自的跨稿对照，不静默选一份消除差异。段时间和字符范围只对应 `segment_text`，不能套到未对齐的原始全文；原始全文缺失时显式标明回退与限制。
 
-消费对照结果时用 `locate_alignment_block(comparison, alignment_index, block_index, collection="segment_alignments")` 取得该块的字面文字和相交的完整 ASR 段范围；处理 `alignments` 时显式选择该 collection。字符范围按 `left_field/right_field` 指定的文本解释，token 下标不是语音段下标。原始全文与段文本不同时，原始全文块保持 `unmapped_text_basis`，参考文字和空侧不生成时间；返回的 `segment_check`、粗分块时间及时间轴限制继续由调用方核定，不能当作精确词级定位或通过结论。
+整场对照用 `iter_alignment_blocks(comparison, alignment_index)` 按顺序一次遍历所有块，单块用 `locate_alignment_block(comparison, alignment_index, block_index)`。两者默认取 `segment_alignments`，也可指定 `collection="alignments"`。直接使用各侧返回的 `text` 和相交的完整 `segments`，避免重新拼接时遗漏换行或把两路段号当作对应关系。原始全文与段文本不同时，原始全文块保持 `unmapped_text_basis`，参考文字和空侧不生成时间。返回的 `segment_check`、粗分块时间及时间轴限制继续由调用方核定。
 
 长稿使用 `align_sections(left, right, sections, max_tokens=30000)`；每项明确两份完整输入的 `left_chars/right_chars`，采用左闭右开字符区间，必须从零起、顺序相接、覆盖至各自末尾。缺段、重叠、尾部遗漏或单段超上限均拒绝；空侧可表达插删。输出保存全文与计划，块字符范围回到完整输入坐标，token 范围仍属本段。`literal_coverage_complete` 只证明输入字符分配无遗漏，不证明两边章节配对正确或原始会议完整。调用方按实际内容核定分段，禁止按时长／字符比例自动假定对应，或因零秒起始、空白裁剪丢失原文。
 

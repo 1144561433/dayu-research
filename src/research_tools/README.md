@@ -29,7 +29,9 @@
 
 `source_files inspect` 支持 pdf/zip/xlsx/xml/wav，只核本次读取快照的格式，保留待内容核验状态。PDF 修复解析、加密/空文件、ZIP CRC、Office 包类型及 WAV 截断等分别报告。`source_files check` 按[文件记录契约](../../schemas/source-files/v0.1.0/README.md)核实际路径、哈希、派生/检查引用和必要留存位置，不替代完整来源清单。
 
-批量从同版完整申报选取多个附件时使用 `sec_documents.extract_documents(raw_bytes, selections)`，selections 每项明确 index/representation，只解析及计算父身份一次。提取回执继承 `source_diagnostics`；局部字节边界完整不代表整个申报完整，源级缺尾标或其他截断仍须处理。
+批量拆件用 `sec_documents.extract_documents(raw_bytes, selections)`。传入明确指定 `index` 和 `representation` 的列表，或传入接收目录副本并返回该列表的函数。后者可在同一次解析中核对目录并选件，避免在附件循环内重复扫描全文。提取回执继承 `source_diagnostics`，源级缺尾标或其他截断仍须处理。
+
+对确认含 SEC 传输封装的 TEXT 切片，显式调用 `sec_documents.unwrap_xml_transport(text_bytes)`。仅移除成对独占首尾行的 `<XBRL>` 或 `<XML>` 标签，保留内层原始换行。无标记返回 `None`，边界歧义或空载荷报错。返回的派生字节及回执按 TEXT 切片内的半开区间、处理前后哈希与拆件回执关联。另核格式和内容，不能据此认定与独立下载的附件字节一致。
 
 ### 官方入口采集
 
