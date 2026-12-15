@@ -15,7 +15,7 @@ from jsonschema import ValidationError
 
 from schemas.file_transactions import locked, write_bytes
 from src.research_tools.media import probe
-from . import site
+from . import events, site
 
 ROOT = site.ROOT
 CONFIG = site.LOCAL_CONFIG
@@ -123,7 +123,8 @@ def _read_source(src, reports, previous, inputs, local_id=None):
     if re.search(r"(?<![\w/])(?:records|orch|1财报|/Users|/home)/", json.dumps(data, ensure_ascii=False)):
         raise ValueError("稿面含内部路径，请改用可读的依据名称")
     if local_id is not None:
-        if not local_id.strip() or local_id not in {_identity(d) for d in previous.values()}:
+        local_id = local_id.rstrip("。").strip()
+        if not local_id or local_id not in {_identity(d) for d in previous.values()}:
             raise ValueError("换路径须使用已核实的旧篇标识")
         if "localId" in data and _identity(data) != local_id:
             raise ValueError("稿件与指定的旧篇标识冲突")
@@ -152,7 +153,12 @@ def _snapshot(cfg):
         page = BeautifulSoup(_target(rep["html"]).read_bytes(), "html.parser", from_encoding="utf-8")
         payload = page.select_one("#payload")
         embedded = json.loads(payload.string) if payload else {}
-        if embedded != {**data, **(rep.get("ui") or {})}:
+        expected = {**data, **(rep.get("ui") or {})}
+        # Legacy pages omitted the sentence-ending punctuation on the same local ID.
+        if ("publicEvent" not in rep and isinstance(embedded, dict) and "localId" in expected
+                and embedded.get("localId") == expected["localId"].removesuffix("。")):
+            embedded["localId"] = expected["localId"]
+        if embedded != expected:
             raise ValueError("旧页和数据不一致，请先核对未完成写入 " + rep["id"])
         previous[rep["id"]] = data
         names = [rep["html"], rep["data"]]
@@ -176,10 +182,32 @@ def _snapshot(cfg):
     return previous, before, owners
 
 
-def build(sources, *, local_id=None):
+def catalog(event_ids=None):
+    """Return only the requested events with local coverage, without staging a site."""
+    checks, entries = events.select(ROOT, event_ids)
+
+    def source_digest(name):
+        path = (ROOT / name).resolve()
+        return _digest(path) if path.is_relative_to(ROOT / "1财报") and path.is_file() else None
+
+    with locked(CONFIG):
+        cfg = _current()
+        previous, _, _ = _snapshot(cfg)
+        rows = [events.inspect(e, cfg["reports"], previous, source_digest) for e in entries]
+    return {"checks": checks, "events": rows}
+
+
+def build(sources, *, local_id=None, event_id=None, catalog_sha256=None, reading_sha256=None):
     """Fix the comparison baseline before preparing the candidate. No lock during review."""
     if local_id is not None and len(sources) != 1:
         raise ValueError("指定旧篇标识时只接收一份修订稿")
+    if any(x is not None for x in (event_id, catalog_sha256, reading_sha256)):
+        if not event_id or not catalog_sha256 or not reading_sha256 or len(sources) != 1:
+            raise ValueError("清单构建须指定一篇对照稿、活动 ID、清单和阅读稿 SHA-256")
+        checks, (event,) = events.select(ROOT, [event_id])
+        if checks["json_sha256"] != catalog_sha256:
+            raise ValueError("清单版本已变化，请核对原选篇")
+        text = events.reading(event, reading_sha256)
     with locked(CONFIG):
         cfg = _current()
         config_hash = _digest(CONFIG)
@@ -187,6 +215,13 @@ def build(sources, *, local_id=None):
 
     inputs, selected = {}, set()
     reports = {r["id"]: r for r in cfg["reports"]}
+    if event_id:
+        matches = events.candidates(event, reports.values(), previous)
+        if matches and "publicEvent" in matches[0]:
+            if len(matches) != 1:
+                raise ValueError("同一活动已关联多篇，请先核实")
+            if local_id is None:
+                local_id = _identity(previous[matches[0]["id"]])
     for source in sources:
         try:
             rep, data = _read_source(source, reports.values(), previous, inputs, local_id)
@@ -197,6 +232,15 @@ def build(sources, *, local_id=None):
         rid = rep["id"]
         if rid in selected:
             raise ValueError("重复的文档标识 " + _identity(data))
+        old = reports.get(rid, {}).get("publicEvent")
+        if old and old["event_id"] != event_id:
+            raise ValueError("旧篇已关联公开活动，请沿用原活动 ID 和清单入口")
+        if event_id:
+            if matches and rid not in {r["id"] for r in matches}:
+                raise ValueError("有旧篇候选，请先核实并沿用原标识")
+            if not matches and rid in reports:
+                raise ValueError("旧篇缺少同场依据，请核实活动及稿件身份")
+            events.bind(event, checks, text, rep, data, inputs)
         reports[rid] = rep
         selected.add(rid)
         previous[rid] = data
@@ -304,7 +348,10 @@ def apply(plan_path, *, resume=False):
         if not (resume and started and writes):
             for name, expected in plan["inputs"].items():
                 src = (ROOT / name).resolve()
-                if not src.is_relative_to(ROOT / "1财报") or _digest(src) != expected:
+                if src in (ROOT / events.CATALOG, ROOT / events.VIEW):
+                    if _digest(src) != expected:
+                        raise ValueError("清单版本已变化，请核对原选篇")
+                elif not src.is_relative_to(ROOT / "1财报") or _digest(src) != expected:
                     raise ValueError("稿件或录音已变化 " + name)
         writes.sort(key=lambda entry: entry[0] == OUT / "index.html")
         for target, candidate, expected in writes:
@@ -319,16 +366,24 @@ def apply(plan_path, *, resume=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     actions = parser.add_subparsers(dest="action", required=True)
+    inspect = actions.add_parser("catalog", help="只读核对累计清单和已有网页")
+    inspect.add_argument("--event-id", action="append", help="可重复指定，省略时核对整份清单")
     prepare = actions.add_parser("build")
     prepare.add_argument("--source", type=Path, nargs="+", required=True)
     prepare.add_argument("--local-id", help="单篇换路径时指定已核旧篇的 localId")
+    prepare.add_argument("--event-id")
+    prepare.add_argument("--catalog-sha256")
+    prepare.add_argument("--reading-sha256")
     install = actions.add_parser("apply")
     install.add_argument("plan", type=Path)
     install.add_argument("--resume", action="store_true", help="按仍获授权的原预览完成已部分写入的版本")
     args = parser.parse_args()
     try:
-        if args.action == "build":
-            plan = build(args.source, local_id=args.local_id)
+        if args.action == "catalog":
+            print(json.dumps(catalog(args.event_id), ensure_ascii=False))
+        elif args.action == "build":
+            plan = build(args.source, local_id=args.local_id, event_id=args.event_id,
+                         catalog_sha256=args.catalog_sha256, reading_sha256=args.reading_sha256)
             print("预览", plan.parent / "site/index.html")
             print("清单", plan.relative_to(ROOT))
         else:

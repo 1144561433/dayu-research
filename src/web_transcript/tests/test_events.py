@@ -1,0 +1,167 @@
+"""Verify catalog selection and the real library transaction with synthetic inputs."""
+import json
+from pathlib import Path
+import shutil
+import tempfile
+import unittest
+from unittest.mock import patch
+import wave
+
+from src.tasks.ir_public_events import catalog
+from src.web_transcript import library, site
+
+
+class EventTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        self.out = self.root / "output/web/dayu-research-site"
+        self.cfg = self.root / "config/web_transcript.json"
+        self.enterContext(patch.multiple(library, ROOT=self.root, CONFIG=self.cfg, OUT=self.out,
+                                         WORK=self.root / "orch/workpapers/web-transcript"))
+        self.enterContext(patch.object(site, "ROOT", self.root))
+        self.src = self.root / "1财报/Example/会场/对照稿.md"
+        self.src.parent.mkdir(parents=True)
+        self.src.write_text("# Example\n会议日期：2026-03-02。资料：对谈。\n来源：[稿件](https://example.org/a)\n"
+                            "\n## 全文\n\n### 00:01-00:02 Speaker\n\nHello\n\n你好。\n")
+        self.raw = self.src.with_name("原稿.md")
+        self.raw.write_text("Hello")
+        self.text = self.item(self.raw, "reading")
+        review = "records/reviews/test/check.md"
+        (self.root / review).parent.mkdir(parents=True)
+        (self.root / review).write_text("核验")
+        self.event = dict(event_id="opaque:one", company="Example", display_name="Example", ticker=None,
+                          title="对谈", event_date="2026-03-02", latest_added_date="2026-03-03",
+                          source_url=None, source_label=None, limitations=None, review_paths=[review],
+                          materials=[self.text])
+        self.save()
+
+    def item(self, path, kind):
+        return dict(path=path.relative_to(self.root).as_posix(), sha256=catalog.digest(path),
+                    kind=kind, label=path.name, preferred=True, preference_basis="已核",
+                    version=None, source=None)
+
+    def save(self, *other):
+        data = dict(schema_version="1.0.0", updated_on="2026-03-03", summary_md="", notes_md="",
+                    events=[self.event, *other])
+        tracked = {"events": {e["event_id"]: e for e in data["events"]}}
+        for name, content in [(catalog.FOLLOWUP, json.dumps(tracked).encode()),
+                              (catalog.CATALOG, json.dumps(data).encode()),
+                              (catalog.VIEW, catalog.render(data))]:
+            (self.root / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / name).write_bytes(content)
+        self.args = dict(event_id=self.event["event_id"], reading_sha256=self.text["sha256"],
+                         catalog_sha256=catalog.digest(self.root / catalog.CATALOG))
+
+    def row(self):
+        return library.catalog([self.event["event_id"]])["events"][0]
+
+    def test_missing_bound_relocated_and_updated(self):
+        other = dict(self.event, event_id="same-day", title="同日另一场")
+        self.save(other)
+        self.assertEqual(self.row()["status"], "缺篇")
+        self.assertFalse(self.cfg.exists() or self.out.exists() or library.WORK.exists())
+        with self.assertRaisesRegex(ValueError, "没有活动"):
+            library.catalog(["other"])
+        plan = library.build([self.src], **self.args)
+        library.apply(plan)
+        self.assertEqual([e["status"] for e in library.catalog()["events"]], ["同版", "缺篇"])
+        report, = json.loads(self.cfg.read_bytes())["reports"]
+        self.assertEqual(report["publicEvent"], {**self.args, "audio_sha256": None,
+                                                "bilingual_sha256": catalog.digest(self.src)})
+        self.assertNotIn(self.args["event_id"], (self.out / report["html"]).read_text())
+        with self.assertRaisesRegex(ValueError, "已关联"):
+            library.build([self.src], **dict(self.args, event_id="same-day"))
+        with self.assertRaisesRegex(ValueError, "已关联"):
+            library.build([self.src])
+        second = self.src.with_name("第二场.md")
+        second.write_text(self.src.read_text().replace("# Example", "# 第二场"))
+        library.apply(library.build([second], **dict(self.args, event_id="same-day")))
+        self.assertEqual(len({e["candidates"][0]["html"] for e in library.catalog()["events"]}), 2)
+        self.raw = self.raw.rename(self.raw.with_name("迁址.md"))
+        self.text.update(self.item(self.raw, "reading"))
+        self.save(other)
+        self.assertEqual(self.row()["status"], "同版")
+        self.raw.write_text("Revised")
+        self.text.update(self.item(self.raw, "reading"))
+        self.save(other)
+        self.assertEqual(self.row()["status"], "旧版")
+        moved = self.src.rename(self.src.with_name("新译.md"))
+        moved.write_text(moved.read_text().replace("Hello", "Revised"))
+        library.apply(library.build([moved], **self.args))
+        self.assertEqual(self.row()["status"], "同版")
+        self.assertEqual(self.row()["candidates"][0]["html"], report["html"])
+        moved.write_text(moved.read_text() + "\n")
+        self.assertEqual(self.row()["status"], "旧版")
+        moved.unlink()
+        self.assertEqual(self.row()["status"], "待核")
+
+    def test_freeze_and_fail_closed(self):
+        for key, value in [("catalog_sha256", "0"*64), ("reading_sha256", "1"*64), ("event_id", None)]:
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                library.build([self.src], **{**self.args, key: value})
+        plan = library.build([self.src], **self.args)
+        for path in (catalog.CATALOG, catalog.VIEW, self.raw, self.src):
+            file = self.root / path
+            before = file.read_bytes()
+            file.write_bytes(before + b" ")
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                library.apply(plan)
+            self.assertFalse(self.cfg.exists() or self.out.exists())
+            file.write_bytes(before)
+        (self.root / catalog.VIEW).write_text("不同步")
+        with self.assertRaisesRegex(ValueError, "Markdown"):
+            library.catalog()
+
+    def test_legacy_page_is_a_hint_and_preserves_its_url(self):
+        library.apply(library.build([self.src]))
+        rep, = json.loads(self.cfg.read_bytes())["reports"]
+        path = self.out / rep["data"]
+        data = json.loads(path.read_bytes())
+        key = data["localId"]
+        path.write_text(json.dumps(dict(data, localId=key + "。")))
+        self.assertEqual(self.row()["status"], "待核")
+        legacy_id = self.row()["candidates"][0]["localId"]
+        path.write_text(json.dumps(dict(data, localId="different")))
+        with self.assertRaisesRegex(ValueError, "旧页和数据"):
+            library.catalog()
+        path.write_text(json.dumps(data))
+        moved = self.src.rename(self.src.with_name("新版.md"))
+        moved.write_text(moved.read_text().replace("# Example", "# Example revision"))
+        with self.assertRaisesRegex(ValueError, "候选"):
+            library.build([moved], **self.args)
+        library.apply(library.build([moved], local_id=legacy_id, **self.args))
+        self.assertEqual(self.row()["candidates"], [dict(id=rep["id"], html=rep["html"], localId=key)])
+
+    @unittest.skipUnless(shutil.which("ffprobe"), "ffprobe required")
+    def test_pair_by_hash_not_order_and_reject_changed_track(self):
+        audio = []
+        for i in (1, 2):
+            track = self.src.with_name(f"{i}.wav")
+            with wave.open(str(track), "wb") as w:
+                w.setparams((1, 2, 8000, 0, "NONE", "NONE"))
+                w.writeframes(bytes([i]) * 48000)
+            audio.append(self.item(track, "audio"))
+        alternate = self.raw.with_name("早期稿.md")
+        alternate.write_text("Earlier")
+        alt = self.item(alternate, "reading")
+        alt.update(audio_sha256=audio[0]["sha256"], preferred=False, preference_basis=None)
+        self.event["materials"] = [alt, *audio, self.text]
+        self.save()
+        self.assertEqual(self.row()["status"], "待核")
+        self.text["audio_sha256"] = audio[1]["sha256"]
+        self.save()
+        self.assertEqual(self.row()["reading_sha256"], self.text["sha256"])
+        self.assertEqual(self.row()["audio_sha256"], audio[1]["sha256"])
+        body = self.src.read_text().replace("## 全文", "音频：[录音](1.wav)\n\n## 全文")
+        self.src.write_text(body)
+        with self.assertRaisesRegex(ValueError, "配对"):
+            library.build([self.src], **self.args)
+        self.src.write_text(body.replace("1.wav", "2.wav"))
+        library.apply(library.build([self.src], **self.args))
+        self.assertEqual(self.row()["status"], "同版")
+        self.text["audio_sha256"] = audio[0]["sha256"]
+        self.save()
+        self.assertEqual(self.row()["status"], "旧版")
+        alt.update(preferred=True, preference_basis="待比较")
+        self.save()
+        self.assertEqual(self.row()["status"], "待核")

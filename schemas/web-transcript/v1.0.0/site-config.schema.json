@@ -6,6 +6,9 @@
   "type": "object",
   "required": ["schema_version", "site", "reports"],
   "additionalProperties": false,
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+  },
   "properties": {
     "schema_version": {"type": "string", "const": "1.0.0"},
     "site": {
@@ -50,6 +53,18 @@
           "data": {"type": "string", "description": "data.json 相对 outDir 的路径。"},
           "assetDir": {"type": "string", "description": "本篇资源目录，相对 outDir；音频等按篇隔离避免撞名。"},
           "sourceMd": {"type": "string", "description": "源中英文对照 Markdown，相对项目根目录；存在时 parse 子命令会重建 data.json。"},
+          "publicEvent": {
+            "description": "本地条目与累计清单的版本关联。按 event_id 复用本篇 id 和网址。仅留在配置，旧篇可缺省。",
+            "type": "object", "additionalProperties": false,
+            "required": ["event_id", "catalog_sha256", "reading_sha256", "audio_sha256", "bilingual_sha256"],
+            "properties": {
+              "event_id": {"type": "string", "pattern": "\\S"},
+              "catalog_sha256": {"$ref": "#/$defs/sha256"},
+              "reading_sha256": {"$ref": "#/$defs/sha256"},
+              "audio_sha256": {"oneOf": [{"$ref": "#/$defs/sha256"}, {"type": "null"}]},
+              "bilingual_sha256": {"$ref": "#/$defs/sha256"}
+            }
+          },
           "audio": {"type": "string", "description": "稿件所引留存音频，相对项目根目录。按原格式复制。"},
           "meta": {
             "type": "object", "additionalProperties": false,
