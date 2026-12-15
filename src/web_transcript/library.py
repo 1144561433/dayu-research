@@ -31,23 +31,27 @@ def _digest(path):
         return hashlib.file_digest(handle, "sha256").hexdigest()
 
 
-def _target(name):
+def _target(name, *, out=None):
     """Site names are literal relative file paths. Never follow a link into other content."""
-    path = OUT / name
+    out = out or OUT
+    path = out / name
     if (not name or ":" in name or Path(name).is_absolute() or path.resolve() != path
-            or not path.is_relative_to(OUT) or path == OUT or path.is_symlink()
+            or not path.is_relative_to(out) or path == out or path.is_symlink()
             or any(c in name for c in "\\?#%")):
         raise ValueError(f"非站内文件名：{name}")
     return path
 
 
-def _current():
-    if CONFIG.exists():
-        cfg = site.load_config(CONFIG)
+def _current(*, root=None):
+    root = root or ROOT
+    config = root / CONFIG.relative_to(ROOT)
+    if config.exists():
+        cfg = site.load_config(config, project_root=root)
         if cfg["site"]["outDir"] != OUT.relative_to(ROOT).as_posix():
             raise ValueError("本机配置指向其他站点")
         return cfg
-    if OUT.exists() and any(OUT.iterdir()):
+    out = root / OUT.relative_to(ROOT)
+    if out.exists() and any(out.iterdir()):
         raise ValueError("站点已存在但缺少配置，请先核实原清单")
     return {"schema_version": "1.0.0", "reports": [], "site": {
         "title": "活动双语报告库", "outDir": OUT.relative_to(ROOT).as_posix(),
@@ -173,14 +177,22 @@ def _json(value):
     return (json.dumps(value, ensure_ascii=False, indent=2) + "\n").encode()
 
 
-def _snapshot(cfg):
-    before = {"index.html": _digest(_target("index.html"))}
+def _snapshot(cfg, *, root=None):
+    out = (root or ROOT) / OUT.relative_to(ROOT)
+
+    def target(name):
+        return _target(name, out=out)
+
+    categories = {}
+    before = {"index.html": _digest(target("index.html"))}
     previous = {}
     owners = {}
     for rep in cfg["reports"]:
-        data = json.loads(_target(rep["data"]).read_bytes())
+        data = json.loads(target(rep["data"]).read_bytes())
         site.validate_data(data)
-        page = BeautifulSoup(_target(rep["html"]).read_bytes(), "html.parser", from_encoding="utf-8")
+        page = BeautifulSoup(target(rep["html"]).read_bytes(), "html.parser", from_encoding="utf-8")
+        if page.body and page.body.get("data-category"):
+            categories[rep["html"]] = page.body["data-category"]
         payload = page.select_one("#payload")
         embedded = json.loads(payload.string) if payload else {}
         expected = {**data, **(rep.get("ui") or {})}
@@ -200,50 +212,59 @@ def _snapshot(cfg):
             if name.casefold() in owners:
                 raise ValueError("旧资源路径冲突 " + name)
             owners[name.casefold()] = rep["id"]
-            before[name] = _digest(_target(name))
+            before[name] = _digest(target(name))
             if not before[name]:
                 raise ValueError("缺少旧资源 " + name)
         if data.get("audioFile") and before[data["audioFile"]] != data["audioHash"].lower():
             raise ValueError("旧篇录音与摘要不符 " + rep["id"])
     if previous:
-        home = BeautifulSoup(_target("index.html").read_text(encoding="utf-8"), "html.parser")
+        home = BeautifulSoup(target("index.html").read_text(encoding="utf-8"), "html.parser")
         if sorted(a.get("href", "") for a in home.select("a.item")) != sorted(r["html"] for r in cfg["reports"]):
             raise ValueError("首页与配置不一致，请先核对未完成写入")
-    return previous, before, owners
+    return previous, before, owners, categories
 
 
-def catalog(event_ids=None):
-    """Return only the requested events with local coverage, without staging a site."""
-    checks, entries = events.select(ROOT, event_ids)
+def catalog(event_ids=None, *, source="public", root=None):
+    """Read a business root using this module's schemas, without staging a site.
+
+    source is public, meetings or all. For all, checks are keyed by source.
+    Each local row includes source, category, catalog_sha256, status and candidates.
+    Materials and review paths are for the caller, not for browser responses.
+    """
+    root = Path(root).resolve() if root is not None else ROOT
+    checks, entries = events.select(root, event_ids, source=source)
 
     def source_digest(name):
-        path = (ROOT / name).resolve()
-        return _digest(path) if path.is_relative_to(ROOT / "1财报") and path.is_file() else None
+        path = (root / name).resolve()
+        return _digest(path) if path.is_relative_to(root / "1财报") and path.is_file() else None
 
-    with locked(CONFIG):
-        cfg = _current()
-        previous, _, _ = _snapshot(cfg)
+    with locked(root / CONFIG.relative_to(ROOT)):
+        cfg = _current(root=root)
+        previous, _, _, _ = _snapshot(cfg, root=root)
         rows = [events.inspect(e, cfg["reports"], previous, source_digest) for e in entries]
     return {"checks": checks, "events": rows}
 
 
-def build(sources, *, local_id=None, event_id=None, catalog_sha256=None, reading_sha256=None, continuous_audio=False):
+def build(sources, *, local_id=None, source="public", event_id=None, catalog_sha256=None,
+          reading_sha256=None, continuous_audio=False):
     """Fix the comparison baseline before preparing the candidate. No lock during review."""
     if continuous_audio and not event_id:
         raise ValueError("调整站内播放时间轴须绑定清单活动及原录音")
     if local_id is not None and len(sources) != 1:
         raise ValueError("指定旧篇标识时只接收一份修订稿")
-    if any(x is not None for x in (event_id, catalog_sha256, reading_sha256)):
+    if source not in events.CATALOGS:
+        raise ValueError("构建须指定单份清单")
+    if source != "public" or any(x is not None for x in (event_id, catalog_sha256, reading_sha256)):
         if not event_id or not catalog_sha256 or not reading_sha256 or len(sources) != 1:
             raise ValueError("清单构建须指定一篇对照稿、活动 ID、清单和阅读稿 SHA-256")
-        checks, (event,) = events.select(ROOT, [event_id])
+        checks, (event,) = events.select(ROOT, [event_id], source=source)
         if checks["json_sha256"] != catalog_sha256:
             raise ValueError("清单版本已变化，请核对原选篇")
         text = events.reading(event, reading_sha256)
     with locked(CONFIG):
         cfg = _current()
         config_hash = _digest(CONFIG)
-        previous, before, owners = _snapshot(cfg)
+        previous, before, owners, categories = _snapshot(cfg)
 
     inputs, selected = {}, set()
     reports = {r["id"]: r for r in cfg["reports"]}
@@ -254,25 +275,26 @@ def build(sources, *, local_id=None, event_id=None, catalog_sha256=None, reading
                 raise ValueError("同一活动已关联多篇，请先核实")
             if local_id is None:
                 local_id = _identity(previous[matches[0]["id"]])
-    for source in sources:
+    for draft in sources:
         try:
-            rep, data = _read_source(source, reports.values(), previous, inputs, local_id, continuous_audio)
+            rep, data = _read_source(draft, reports.values(), previous, inputs, local_id, continuous_audio)
         except ValidationError as exc:
-            raise ValueError(f"{source} {exc.json_path}：{exc.message}") from exc
+            raise ValueError(f"{draft} {exc.json_path}：{exc.message}") from exc
         except (ValueError, OSError, RuntimeError) as exc:
-            raise ValueError(f"{source}：{exc}") from exc
+            raise ValueError(f"{draft}：{exc}") from exc
         rid = rep["id"]
         if rid in selected:
             raise ValueError("重复的文档标识 " + _identity(data))
         old = reports.get(rid, {}).get("publicEvent")
         if old and old["event_id"] != event_id:
-            raise ValueError("旧篇已关联公开活动，请沿用原活动 ID 和清单入口")
+            raise ValueError("旧篇已关联活动，请沿用原活动 ID 并核对所属清单")
         if event_id:
             if matches and rid not in {r["id"] for r in matches}:
                 raise ValueError("有旧篇候选，请先核实并沿用原标识")
             if not matches and rid in reports:
                 raise ValueError("旧篇缺少同场依据，请核实活动及稿件身份")
             events.bind(event, checks, text, rep, data, inputs)
+            categories[rep["html"]] = event["category"]
             if continuous_audio and not data.get("audioFile"):
                 raise ValueError("缺少录音，不能调整播放时间轴")
         reports[rid] = rep
@@ -280,7 +302,7 @@ def build(sources, *, local_id=None, event_id=None, catalog_sha256=None, reading
         previous[rid] = data
     cfg["reports"] = list(reports.values())
     site.validate_config(cfg, CONFIG)
-    return _preview(cfg, previous, selected, before, owners, inputs, config_hash, continuous_audio)
+    return _preview(cfg, previous, selected, before, owners, inputs, config_hash, continuous_audio, categories)
 
 
 def restyle():
@@ -289,14 +311,24 @@ def restyle():
         cfg = _current()
         if not cfg["reports"]:
             raise ValueError("没有可更新样式的网页")
-        previous, before, owners = _snapshot(cfg)
+        previous, before, owners, categories = _snapshot(cfg)
         config = CONFIG.read_bytes()
-    return _preview(cfg, previous, set(), before, owners, {}, hashlib.sha256(config).hexdigest(),
-                    False, unchanged_config=config)
+    inputs = {}
+    bound = {r["publicEvent"]["event_id"]: r["html"] for r in cfg["reports"] if "publicEvent" in r}
+    for key, catalog_module in events.CATALOGS.items():
+        if not bound or not any((ROOT / path).exists() for path in (catalog_module.CATALOG, catalog_module.VIEW)):
+            continue
+        checks, rows = events.select(ROOT, source=key)
+        inputs.update(events.files(key, checks))
+        for row in rows:
+            if row["event_id"] in bound:
+                categories[bound[row["event_id"]]] = row["category"]
+    return _preview(cfg, previous, set(), before, owners, inputs, hashlib.sha256(config).hexdigest(),
+                    False, categories, unchanged_config=config)
 
 
 def _preview(cfg, data_by_id, selected, before, owners, inputs, config_hash, continuous_audio,
-             *, unchanged_config=None):
+             categories, *, unchanged_config=None):
     WORK.mkdir(parents=True, exist_ok=True)
     folder = Path(tempfile.mkdtemp(dir=WORK))
     preview = folder / "site"
@@ -347,7 +379,7 @@ def _preview(cfg, data_by_id, selected, before, owners, inputs, config_hash, con
                 reuse(data["audioFile"], rid)
         merged = site.page_data(preview, rep, json.loads((preview / rep["data"]).read_bytes()))
         if rid in selected or unchanged_config is not None:
-            page = site.report_page(settings, merged)
+            page = site.report_page(settings, merged, category=categories.get(rep["html"], ""))
             stage(rep["html"], page.encode(), rid)
             pages.append(rep["html"])
             embedded = BeautifulSoup(page, "html.parser").select_one("#payload")
@@ -357,7 +389,7 @@ def _preview(cfg, data_by_id, selected, before, owners, inputs, config_hash, con
             reuse(rep["html"], rid)
         entries.append((merged, rep["html"]))
 
-    home = site.home_page(settings, entries)
+    home = site.home_page(settings, entries, categories=categories)
     stage("index.html", home.encode(), None)
     (folder / "config.json").write_bytes(unchanged_config if unchanged_config is not None else _json(cfg))
     plan = {"inputs": inputs, "before": before, "configBefore": config_hash,
@@ -409,7 +441,7 @@ def apply(plan_path, *, resume=False):
         if not (resume and started and writes):
             for name, expected in plan["inputs"].items():
                 src = (ROOT / name).resolve()
-                if src in (ROOT / events.CATALOG, ROOT / events.VIEW):
+                if Path(name) in events.CATALOG_FILES and src == ROOT / name:
                     if _digest(src) != expected:
                         raise ValueError("清单版本已变化，请核对原选篇")
                 elif not src.is_relative_to(ROOT / "1财报") or _digest(src) != expected:
@@ -428,10 +460,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     actions = parser.add_subparsers(dest="action", required=True)
     inspect = actions.add_parser("catalog", help="只读核对累计清单和已有网页")
+    inspect.add_argument("--catalog", choices=[*events.CATALOGS, "all"], default="public")
     inspect.add_argument("--event-id", action="append", help="可重复指定，省略时核对整份清单")
     prepare = actions.add_parser("build")
     prepare.add_argument("--source", type=Path, nargs="+", required=True)
     prepare.add_argument("--local-id", help="单篇换路径时指定已核旧篇的 localId")
+    prepare.add_argument("--catalog", choices=events.CATALOGS, default="public")
     prepare.add_argument("--event-id")
     prepare.add_argument("--catalog-sha256")
     prepare.add_argument("--reading-sha256")
@@ -444,10 +478,10 @@ def main():
     args = parser.parse_args()
     try:
         if args.action == "catalog":
-            print(json.dumps(catalog(args.event_id), ensure_ascii=False))
+            print(json.dumps(catalog(args.event_id, source=args.catalog), ensure_ascii=False))
         elif args.action in ("build", "restyle"):
             plan = restyle() if args.action == "restyle" else build(
-                args.source, local_id=args.local_id, event_id=args.event_id,
+                args.source, local_id=args.local_id, source=args.catalog, event_id=args.event_id,
                 catalog_sha256=args.catalog_sha256, reading_sha256=args.reading_sha256,
                 continuous_audio=args.continuous_audio)
             print("预览", plan.parent / "site/index.html")

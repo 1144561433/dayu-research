@@ -8,6 +8,9 @@ import unittest
 from unittest.mock import patch
 import wave
 
+from bs4 import BeautifulSoup
+
+from src.tasks.financial_reports import meeting_catalog as meetings
 from src.tasks.ir_public_events import catalog
 from src.web_transcript import library, site
 
@@ -55,6 +58,118 @@ class EventTests(unittest.TestCase):
 
     def row(self):
         return library.catalog([self.event["event_id"]])["events"][0]
+
+    def meeting(self, kind="年度股东大会", *, transfer=False, attachment=False):
+        key = self.event["event_id"] if transfer else "meeting:one"
+        folder = self.root / "1财报/Example/公司治理" / ("2026-03-02_" + kind)
+        folder.mkdir(parents=True, exist_ok=True)
+        raw = folder / self.raw.name
+        shutil.copyfile(self.raw, raw)
+        item = self.item(raw, "attachment" if attachment else "reading")
+        entry = dict(self.event, event_id=key, meeting_kind=kind, materials=[item])
+        record = dict(company=entry["company"], title=entry["title"], kind=kind,
+                      meeting_date=entry["event_date"], eligible_at=None, status="已结",
+                      evidence=entry["review_paths"][0])
+        followup = dict(schema_version="0.1.0", companies={}, events={key: record})
+        data = json.loads((self.root / catalog.CATALOG).read_bytes())
+        if transfer:
+            data["events"] = []
+            (self.root / catalog.CATALOG).write_text(json.dumps(data))
+            (self.root / catalog.VIEW).write_bytes(catalog.render(data))
+        data["events"] = [entry]
+        (self.root / meetings.FOLLOWUP).write_text(json.dumps(followup))
+        (self.root / meetings.CATALOG).write_text(json.dumps(data))
+        (self.root / meetings.VIEW).write_bytes(meetings.render(data))
+        return dict(source="meetings", event_id=key, reading_sha256=item["sha256"],
+                    catalog_sha256=catalog.digest(self.root / meetings.CATALOG))
+
+    def test_dual_catalog_query_is_root_scoped(self):
+        args = self.meeting(attachment=True)
+        other = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        library.apply(library.build([self.src], **self.args))
+        shutil.copytree(self.root, other, dirs_exist_ok=True)
+        self.src.write_text("只改默认根的对照稿")
+        self.assertEqual(self.row()["status"], "旧版")
+        combined = library.catalog(root=other, source="all")
+        public, meeting = combined["events"]
+        self.assertEqual(public["status"], "同版")
+        self.assertEqual(public["category"], "公开活动")
+        self.assertEqual(meeting["status"], "待核")
+        self.assertEqual(meeting["category"], "年度股东大会")
+        self.assertEqual(meeting["catalog_sha256"], combined["checks"]["meetings"]["json_sha256"])
+        self.assertEqual(library.catalog([args["event_id"]], source="all", root=other)["events"], [meeting])
+        with self.assertRaisesRegex(ValueError, "阅读稿"):
+            library.build([self.src], **args)
+        with self.assertRaisesRegex(ValueError, "没有活动"):
+            library.catalog([args["event_id"]])
+        (other / self.out.relative_to(self.root) / "index.html").write_text("broken")
+        with self.assertRaisesRegex(ValueError, "首页"):
+            library.catalog(root=other, source="all")
+        self.assertEqual(library.ROOT, self.root)
+
+    def test_transfer_during_combined_read_requires_retry(self):
+        read = catalog.read_catalog
+
+        def transfer(root):
+            result = read(root)
+            self.meeting(transfer=True)
+            return result
+
+        with patch.object(catalog, "read_catalog", transfer), self.assertRaisesRegex(ValueError, "跨清单"):
+            library.catalog(source="all")
+        row, = library.catalog(source="all")["events"]
+        self.assertEqual(row["source"], "meetings")
+
+    def test_transfer_reuses_report_and_restyles_only_html(self):
+        library.apply(library.build([self.src], **self.args))
+        rep, = json.loads(self.cfg.read_bytes())["reports"]
+        page = self.out / rep["html"]
+        self.assertEqual(BeautifulSoup(page.read_text(), "html.parser").body["data-category"], "公开活动")
+        args = self.meeting(transfer=True)
+        row, = library.catalog(source="all")["events"]
+        self.assertEqual((row["status"], row["source"]), ("同版", "meetings"))
+        self.assertEqual(row["candidates"][0]["id"], rep["id"])
+        old = {p: p.read_bytes() for p in (self.cfg, self.out / rep["data"])}
+        plan = library.restyle()
+        self.assertEqual(set(json.loads(plan.read_bytes())["targets"]), {"index.html", rep["html"]})
+        view = self.root / meetings.VIEW
+        original = view.read_bytes()
+        view.write_bytes(original + b" ")
+        with self.assertRaisesRegex(ValueError, "清单版本"):
+            library.apply(plan)
+        view.write_bytes(original)
+        library.apply(plan)
+        for p, data in old.items():
+            self.assertEqual(p.read_bytes(), data)
+        for path, selector in ((page, "body"), (self.out / "index.html", "a.item")):
+            tag = BeautifulSoup(path.read_text(), "html.parser").select_one(selector)
+            self.assertEqual(tag["data-category"], "年度股东大会")
+        with self.assertRaisesRegex(ValueError, "清单版本"):
+            library.build([self.src], **dict(args, catalog_sha256=self.args["catalog_sha256"]))
+        library.apply(library.build([self.src], **args))
+        new, = json.loads(self.cfg.read_bytes())["reports"]
+        self.assertEqual((new["id"], new["html"]), (rep["id"], rep["html"]))
+
+    def test_text_only_special_meeting_and_stale_inputs(self):
+        args = self.meeting("临时股东大会")
+        row, = library.catalog(source="meetings")["events"]
+        self.assertEqual((row["status"], row["audio_sha256"]), ("缺篇", None))
+        self.src.write_text(self.src.read_text().replace("00:01-00:02", "未定位"))
+        plan = library.build([self.src], **args)
+        for name in (meetings.CATALOG, meetings.VIEW):
+            path = self.root / name
+            raw = path.read_bytes()
+            path.write_bytes(raw + b" ")
+            with self.assertRaisesRegex(ValueError, "清单版本"):
+                library.apply(plan)
+            path.write_bytes(raw)
+        library.apply(plan)
+        rep, = json.loads(self.cfg.read_bytes())["reports"]
+        data = json.loads((self.out / rep["data"]).read_bytes())
+        self.assertFalse(data["audioFile"])
+        self.assertIsNone(data["segments"][0]["startSec"])
+        self.assertEqual(library.catalog(source="meetings")["events"][0]["status"], "同版")
+        self.assertIn('data-category="临时股东大会"', (self.out / rep["html"]).read_text())
 
     def test_new_catalog_and_index_are_independent_of_archived_site(self):
         old = self.root / "output/web/dayu-research-site"

@@ -49,16 +49,17 @@ def _validate(instance, schema_file):
     jsonschema.Draft202012Validator(schema).validate(instance)
 
 
-def load_config(config_arg, *, standalone=False):
-    p = ROOT / config_arg
+def load_config(config_arg, *, standalone=False, project_root=None):
+    p = (project_root or ROOT) / config_arg
     cfg = json.loads(p.read_bytes())
-    validate_config(cfg, p, standalone=standalone)
+    validate_config(cfg, p, standalone=standalone, project_root=project_root)
     return cfg
 
 
-def validate_config(cfg, p, *, standalone=False):
+def validate_config(cfg, p, *, standalone=False, project_root=None):
     _validate(cfg, "site-config.schema.json")
-    root = (ROOT / cfg["site"]["outDir"]).resolve()
+    base = project_root or ROOT
+    root = (base / cfg["site"]["outDir"]).resolve()
     inputs = {p.resolve(), LOCAL_CONFIG.resolve(), LIBRARY_CONFIG.resolve()}
     targets = ["index.html", "serve.py"] if standalone else ["index.html"]
     ids = set()
@@ -66,7 +67,7 @@ def validate_config(cfg, p, *, standalone=False):
         if report["id"] in ids:
             raise ValueError("报告 ID 重复")
         ids.add(report["id"])
-        inputs.update((ROOT / report[k]).resolve() for k in ("sourceMd", "audio") if report.get(k))
+        inputs.update((base / report[k]).resolve() for k in ("sourceMd", "audio") if report.get(k))
         targets.extend([report["data"], report["html"]])
         if report.get("audio") and report.get("sourceMd"):
             targets.append(audio_target(report))
@@ -292,7 +293,7 @@ def _display_title(merged):
     return title.removesuffix("（中英文对照）").strip() or title
 
 
-def _card_html(merged, filename):
+def _card_html(merged, filename, category=""):
     year, month, day = merged["date"].split("-")
     playable = merged.get("audioFile") and any(s["startSec"] is not None for s in merged["segments"])
     tags = merged.get("cardTags") or [str(len(merged["segments"])) + " 段",
@@ -303,7 +304,7 @@ def _card_html(merged, filename):
     if source and (merged.get("cardTicker") or source not in description):
         tag_html += '<span class="source">' + _esc(source) + '</span>'
     f = _esc(filename)
-    return """    <a class="item" href="{f}" data-href="{f}">
+    return """    <a class="item" href="{f}" data-href="{f}" data-category="{category}">
       <time class="datebox" datetime="{date}"><b>{month}.{day}</b><span>{year}</span></time>
       <div class="body">
         <h3>{title}</h3>
@@ -311,7 +312,8 @@ def _card_html(merged, filename):
         <div class="meta">{tags}</div>
       </div>
       <span class="arrow" aria-hidden="true"></span>
-    </a>""".format(f=f, date=_esc(merged["date"]), year=_esc(year), month=_esc(month), day=_esc(day),
+    </a>""".format(f=f, category=_esc(category), date=_esc(merged["date"]),
+                   year=_esc(year), month=_esc(month), day=_esc(day),
                    title=_esc(merged.get("cardTitle") or _display_title(merged)),
                    desc=_esc(description), tags=tag_html)
 
@@ -322,8 +324,9 @@ def _fill(template, values):
     return re.sub(r"__([A-Z_]+)__", lambda m: values[m[1]], text)
 
 
-def report_page(site, merged):
+def report_page(site, merged, *, category=""):
     return _fill("report.html", {
+        "CATEGORY": _esc(category),
         "TITLE": _esc(merged["title"]),
         "HEADING": _esc(_display_title(merged)),
         "SITE_TICKER": _esc(site["ticker"]),
@@ -332,9 +335,9 @@ def report_page(site, merged):
     })
 
 
-def home_page(site, entries):
+def home_page(site, entries, *, categories=None):
     entries.sort(key=lambda x: x[0].get("date") or "", reverse=True)
-    cards = "\n".join(_card_html(d, f) for d, f in entries)
+    cards = "\n".join(_card_html(d, f, (categories or {}).get(f, "")) for d, f in entries)
     facts = "\n".join(
         '      <div><span class="k">' + _esc(x["k"]) + '</span><span class="v">'
         + _esc(x["v"].replace("{count}", str(len(entries)))) + '</span></div>'

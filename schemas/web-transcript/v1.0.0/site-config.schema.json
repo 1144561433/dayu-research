@@ -54,12 +54,12 @@
           "assetDir": {"type": "string", "description": "本篇资源目录，相对 outDir；音频等按篇隔离避免撞名。"},
           "sourceMd": {"type": "string", "description": "源中英文对照 Markdown，相对项目根目录；存在时 parse 子命令会重建 data.json。"},
           "publicEvent": {
-            "description": "本地条目与累计清单的版本关联。按 event_id 复用本篇 id 和网址。仅留在配置，旧篇可缺省。",
+            "description": "本地条目与公开活动或股东大会清单的版本关联。跨清单移交沿用 event_id、篇目 id 和网址。分类取自当前清单。仅留在配置，旧篇可缺省。",
             "type": "object", "additionalProperties": false,
             "required": ["event_id", "catalog_sha256", "reading_sha256", "audio_sha256", "bilingual_sha256"],
             "properties": {
               "event_id": {"type": "string", "pattern": "\\S"},
-              "catalog_sha256": {"$ref": "#/$defs/sha256"},
+              "catalog_sha256": {"$ref": "#/$defs/sha256", "description": "本篇构建时所属清单的 JSON 摘要。移交或仅更新样式不改写原版本。"},
               "reading_sha256": {"$ref": "#/$defs/sha256"},
               "audio_sha256": {"oneOf": [{"$ref": "#/$defs/sha256"}, {"type": "null"}]},
               "playback_sha256": {"$ref": "#/$defs/sha256", "description": "时间轴修复后站内副本的摘要，audio_sha256 仍绑定原录音。"},

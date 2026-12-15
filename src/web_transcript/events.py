@@ -1,24 +1,50 @@
-"""Match the verified public-event catalog to local reports. No collection or writes."""
+"""Match verified activity and shareholder meeting catalogs to local reports."""
 from pathlib import Path
 import re
 
-from src.tasks.ir_public_events.catalog import CATALOG, VIEW, read_catalog
+from src.tasks.financial_reports import meeting_catalog
+from src.tasks.ir_public_events import catalog as public_catalog
+from src.tasks.material_catalog import digest
+
+CATALOGS = {"public": public_catalog, "meetings": meeting_catalog}
+CATALOG_FILES = {path for c in CATALOGS.values() for path in (c.CATALOG, c.VIEW)}
 
 
-def select(root, event_ids=None):
-    data, checks = read_catalog(root)
-    entries = {e["event_id"]: e for e in data["events"]}
+def files(source, checks):
+    catalog = CATALOGS[source]
+    return {catalog.CATALOG.as_posix(): checks["json_sha256"],
+            catalog.VIEW.as_posix(): checks["markdown_sha256"]}
+
+
+def select(root, event_ids=None, *, source="public"):
+    """Keep each edition's own hashes. An event ID survives a transfer."""
+    if source != "all" and source not in CATALOGS:
+        raise ValueError(f"未知清单 {source}")
+    checks, entries = {}, {}
+    sources = CATALOGS if source == "all" else (source,)
+    for key in sources:
+        data, checks[key] = CATALOGS[key].read_catalog(root)
+        for event in data["events"]:
+            entries[event["event_id"]] = dict(event, source=key, category=event.get("meeting_kind", "公开活动"),
+                                              catalog_sha256=checks[key]["json_sha256"])
+    if source == "all":
+        # A transfer between the two locked reads can otherwise hide a row.
+        for path, sha in files("public", checks["public"]).items():
+            if digest(root / path) != sha:
+                raise ValueError("跨清单读取期间版本变化，请重新核对")
     if event_ids is None:
-        return checks, list(entries.values())
+        event_ids = entries.keys()
     unknown = set(event_ids) - entries.keys()
     if unknown:
         raise ValueError(f"清单中没有活动 {sorted(unknown)}")
-    return checks, [entries[key] for key in dict.fromkeys(event_ids)]
+    return (checks if source == "all" else checks[source]), [entries[key] for key in dict.fromkeys(event_ids)]
 
 
 def reading(event, sha256=None):
     """Only a single preferred edition, sole non-secondary text or explicit selection."""
     texts = [m for m in event["materials"] if m["kind"] == "reading"]
+    if not texts:
+        raise ValueError("清单无可用阅读稿")
     if sha256 is not None:
         texts = [m for m in texts if m["sha256"] == sha256]
     else:
@@ -66,8 +92,7 @@ def bind(event, checks, text, rep, data, inputs):
         raise ValueError("对照稿与清单公司目录或活动日期不符")
     if (data.get("audioHash") or None) != text.get("audio_sha256"):
         raise ValueError("对照稿录音与清单阅读稿配对不符")
-    inputs[CATALOG.as_posix()] = checks["json_sha256"]
-    inputs[VIEW.as_posix()] = checks["markdown_sha256"]
+    inputs.update(files(event["source"], checks))
     inputs[text["path"]] = text["sha256"]
     rep["publicEvent"] = dict(event_id=event["event_id"], catalog_sha256=checks["json_sha256"],
                               reading_sha256=text["sha256"], audio_sha256=text.get("audio_sha256"),
