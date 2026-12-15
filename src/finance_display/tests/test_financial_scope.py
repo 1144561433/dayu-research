@@ -15,6 +15,49 @@ class ScopeTests(unittest.TestCase):
                                  currency='CNY' if unit=='money' else None, sources=[], notes=[]))
         return ref
 
+    def test_financing_uses_complete_quarters_before_annual_fallback(self):
+        from calendar import monthrange
+        from src.finance_display.fiscal_calendar import FiscalCalendar
+        from src.finance_display.financing_windows import build
+        for complete, coverage in ((True, 'partial'), (True, 'complete'), (False, 'complete'), (False, 'partial')):
+            m = dict(bindings={}, capital_components={}, period_comparability={})
+            self.table, series, links = Table('CNY'), {}, {}
+            def source(role, p, value, status='complete'):
+                bid = role + p['label']
+                m['bindings'][bid] = dict(metric=role, period=p, selected_record_id=bid, variant='original')
+                m['capital_components'][bid] = dict(role=role, members=[dict(binding_id=bid,sign='1')],
+                                                    coverage=status, basis='fixture')
+                links[bid] = dict(reference=self.amount(bid,p,value))
+            for year in range(2023,2026):
+                for slot in range(1,5):
+                    end=f'{year}-{slot*3:02d}-{monthrange(year,slot*3)[1]}'
+                    p=dict(fiscal_year=year,slot=slot,kind='quarter',label=f'{year}Q{slot}',
+                           start=f'{year}-{slot*3-2:02d}-01',end=end)
+                    source('principal_paid',p,2)
+                    if complete or p['label']!='2025Q3':
+                        source('borrowed_cash',p,10)
+            annual=dict(fiscal_year=2025,kind='annual',start='2025-01-01',end=end,label='2025FY')
+            source('borrowed_cash',annual,25 if coverage=='partial' else 40,coverage)
+            for role in ('borrowed_cash','principal_paid'):
+                members=[dict(binding_id=k) for k in links if k.startswith(role)]
+                m['period_comparability'][role]=dict(state='comparable',member_scope='pairwise_equivalent',
+                                                      members=members,basis='fixture',limits=[])
+            cal=FiscalCalendar(m,'2025Q4','2025Q4')
+            g=SimpleNamespace(mapping=m,calendar=cal,links=links)
+            calculate(g,self.table,series,{},cal.periods())
+            rows=build(g,self.table,series,cal.periods())
+            def cell(metric):
+                return self.table.cells[rows[metric]['ltm'][end]]
+            inflow=cell('borrowed_cash')
+            self.assertEqual(len(inflow['calculation']['operands']),4 if complete else 1)
+            if complete or coverage=='complete':
+                self.assertEqual(inflow['value'],'40')
+                self.assertEqual(cell('borrowed_cash_cumulative_3')['value'],'120')
+                self.assertEqual(cell('net_borrowing_cumulative_3')['value'],'96')
+            else:
+                self.assertIsNone(inflow['value'])
+                self.assertEqual(self.table.cells[inflow['available']['metric']]['value'],'25')
+
     def test_capital_from_complete_or_partial_cash_components(self):
         period = dict(start='2024-01-01',end='2024-03-31')
         mapping = dict(bindings={},capital_components={})

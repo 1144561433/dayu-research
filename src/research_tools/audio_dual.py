@@ -183,9 +183,9 @@ def _reuse(parent):
 
 def _check_missing_stage(output, stage, engine=None):
     """An incomplete attempt can resume. A lost completed checkpoint needs reconciliation."""
-    if stage == "prepare" and any(output.glob("*/asr/*/stage.json")):
+    if stage == "prepare" and any(p.name.isdigit() and p.is_dir() for p in output.glob("*/asr/*")):
         raise ValueError("Missing preparation checkpoint referenced by ASR")
-    if stage == "asr" and any((output / engine / "export").glob("*/stage.json")):
+    if stage == "asr" and any(p.name.isdigit() and p.is_dir() for p in (output / engine / "export").glob("*")):
         raise ValueError("Missing ASR checkpoint referenced by export")
     for path in (output / "runs").glob("*.json"):
         prior, _ = read_json_checked(path)

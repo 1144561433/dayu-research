@@ -274,6 +274,23 @@ class PerformanceTests(unittest.TestCase):
             review_tools.assemble(self.run, path)
         self.assertEqual(sha(self.run / 'workpapers/review.json'), before)
 
+    def test_unknown_original_date_cannot_confirm_an_event(self):
+        row = self.capture()
+        write(self.run / 'workpapers/articles_access.json', [row])
+        manual = self.judgments(row['attempts'][0])
+        event = manual['events'][0]
+        event['sources'][0].update(published_raw='未知', date_evidence=dict(status='unknown', reason='无原页日期'))
+        path = self.run / 'workpapers/judgments.json'
+        write(path, manual)
+        output = read(review_tools.assemble(self.run, path))
+        (self.run / 'workpapers/audit.md').write_text('合成核验')
+        output.update(approved=True, reviewed_at='2026-10-27T08:05:00+08:00')
+        meta = read(self.run / 'run.json')
+        with self.assertRaisesRegex(ValueError, '全部原页日期未知'):
+            task.validate(self.run, meta, output)
+        output['events'][0].update(verification='未核实线索', published_at=None, date_precision='unknown')
+        task.validate(self.run, meta, output)
+
     def test_assembly_rejects_escape_missing_capture_bad_quote_lines_and_date_evidence(self):
         row = self.capture()
         write(self.run / 'workpapers/articles_access.json', [row])

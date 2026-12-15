@@ -22,7 +22,7 @@
 .reader-page{--reader-top-offset:95px}
 .reader-page>header{position:sticky;top:0;z-index:10;background:var(--surface)}
 .reader-page .toc{top:var(--reader-top-offset);max-height:calc(100vh - var(--reader-top-offset) - 20px);max-height:calc(100dvh - var(--reader-top-offset) - 20px)}
-.reader-page .prose :is(h1,h2,h3,h4){scroll-margin-top:var(--reader-top-offset)}
+.reader-page .prose [id]{scroll-margin-top:var(--reader-top-offset)}
 .toc-toggle{display:none}
 .plan-table table{table-layout:fixed;min-width:0}.plan-table th:first-child{width:52%}.plan-table td{overflow-wrap:anywhere}.plan-date{font-weight:500}
 @media(max-width:800px){

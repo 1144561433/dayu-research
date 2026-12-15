@@ -185,6 +185,17 @@ class AdmissionSaveTests(unittest.TestCase):
             record.pop('freeze', None)
         return packet
 
+    def test_existing_raw_path_keeps_both_ids(self):
+        for key, prefix in (('subject', 'entity_'), ('source', 'source_')):
+            incoming = copy.deepcopy(self.raw)
+            incoming[key]['id'] = prefix + str(uuid.uuid4())
+            self.candidate(self.raw_name, incoming)
+            self.assert_rejected_without_business_write('主体或来源 ID', raw_review=review_for([incoming]))
+        self.plan.clear()
+        other = self.distinct_raw()
+        self.candidate('EXAMPLE/other.json', other)
+        self.save(raw_review=review_for([self.raw, other]))
+
     def test_existing_case_alias_cannot_overwrite_frozen_current_file(self):
         alias = self.root / 'EXAMPLE/SOURCE.json'
         if not alias.exists():

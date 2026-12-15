@@ -33,6 +33,11 @@ class WebTests(unittest.TestCase):
         self.assertIn('HttpOnly', response.headers['set-cookie'])
         self.csrf = re.search(r'name="csrf-token" content="([^"]+)"', self.client.get('/').text)[1]
 
+    def test_password_forms_use_post_before_scripts_load(self):
+        self.assertIn('<form id="login-form" method="post">', self.client.get('/login').text)
+        self.login()
+        self.assertIn('<form id="password-form" method="post">', self.client.get('/').text)
+
     def test_login_host_origin_csrf_and_file_capability(self):
         self.assertEqual(self.client.get('/api/companies').status_code, 401)
         self.assertEqual(self.client.get('/',headers={'Host':'evil.invalid'}).status_code,403)
@@ -48,6 +53,7 @@ class WebTests(unittest.TestCase):
         value = self.client.get('/api/companies').json()
         self.assertNotIn('PRIVATE_', str(value))
         self.assertNotIn('disabled_ids', value)
+        self.assertTrue(value['editable'])
         headers = {**self.origin, 'X-CSRF-Token': self.csrf}
         body = dict(name='示例公司', enabled=False, version=value['version'])
         for invalid in ({**body, 'company': {}}, {**body, 'enabled': 0}, {**body, 'name': '非登记'}):
@@ -168,7 +174,16 @@ class WebTests(unittest.TestCase):
             self.assertEqual(data['items'][0]['company']['securities'][0]['ticker'],'00700')
             self.assertEqual([ref['url'] for ref in data['items'][0]['links'][:3]],[None,None,'https://example.com/official'])
             self.assertTrue(data['items'][0]['links'][3]['url'].startswith('/read?'))
-            self.assertEqual(client.get('/api/companies').json()['value']['companies'][0]['company_id'],'示例公司')
+            listing=client.get('/api/companies').json()
+            self.assertEqual(listing['value']['companies'][0]['company_id'],'示例公司')
+            self.assertFalse(listing['editable'])
+            csrf=re.search(r'name="csrf-token" content="([^"]+)"',client.get('/').text)[1]
+            response=client.post('/api/companies',json=dict(name='示例公司',enabled=False,version=listing['version']),
+                                 headers={**self.origin,'X-CSRF-Token':csrf})
+            self.assertEqual(response.status_code,400)
+            self.assertIn('只读',response.json()['error'])
+            self.assertEqual((root/'config/custom-watch.json').read_bytes(),(root/'config/watchlist.json').read_bytes())
+            self.assertFalse((root/'config/.custom-watch.json.lock').exists())
             self.assertEqual(custom.read_bytes(),before)
             plan['items']=[];custom.write_text(json.dumps(plan))
             self.assertEqual(client.get('/api/plan').json()['items'],[])

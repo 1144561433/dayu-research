@@ -136,6 +136,23 @@ Three
         self.assertEqual(len(cards), 2)
         self.assertEqual(cards[1]["href"], custom)
 
+    def test_revision_can_move_without_putting_identity_in_the_transcript(self):
+        self.src.write_text(self.text.replace("本地文档标识：abc", ""))
+        library.apply(self.build())
+        old, = read(self.cfg)["reports"]
+        key = read(self.out / old["data"])["localId"]
+        moved = self.src.with_name("论坛-v2.md")
+        moved.write_text(self.src.read_text().replace("A & B", "A and B"))
+        with self.assertRaises(ValueError):
+            library.build([moved], local_id="unknown")
+        with self.assertRaises(ValueError):
+            library.build([self.src, moved], local_id=key)
+        library.apply(library.build([moved], local_id=key))
+        new, = read(self.cfg)["reports"]
+        self.assertEqual(new["html"], old["html"])
+        self.assertTrue(new["sourceMd"].endswith("论坛-v2.md"))
+        self.assertEqual(read(self.out / new["data"])["localId"], key)
+
     def test_stale_or_changed_preview_never_overwrites(self):
         plan = self.build()
         self.src.write_text(self.text + "\n")
@@ -202,6 +219,31 @@ Three
         library.apply(plan)
         self.assertIn("修订。", (self.out / rep["html"]).read_text())
 
+    def test_source_only_edit_and_interrupted_recovery(self):
+        library.apply(self.build())
+        rep, = read(self.cfg)["reports"]
+        self.src.write_text(self.text.replace("example.org/a_", "example.org/b_"))
+        plan = self.build()
+        self.src.write_text(self.text.replace("译文。", "下个版本。"))
+        with self.assertRaisesRegex(ValueError, "稿件或录音已变化"):
+            library.apply(plan, resume=True)
+        shutil.copyfile(plan.parent / "site" / rep["data"], self.out / rep["data"])
+        with self.assertRaisesRegex(ValueError, "旧页和数据"):
+            self.build()
+        with self.assertRaisesRegex(ValueError, "稿件或录音已变化"):
+            library.apply(plan)
+        page = self.out / rep["html"]
+        original = page.read_bytes()
+        page.write_text("other edit")
+        with self.assertRaisesRegex(ValueError, "并发变化"):
+            library.apply(plan, resume=True)
+        page.write_bytes(original)
+        library.apply(plan, resume=True)
+        self.assertIn("example.org/b_", page.read_text())
+        self.assertIn("下个版本。", self.src.read_text())
+        library.apply(self.build())
+        self.assertIn("下个版本。", page.read_text())
+
     def test_conflicting_company_or_source_does_not_replace_legacy_entry(self):
         library.apply(self.build())
         other = self.src.parents[1] / "Second" / "other.md"
@@ -233,6 +275,36 @@ Three
         data["segments"] = []
         with self.assertRaises(ValidationError):
             site.validate_data(data)
+
+    @unittest.skipUnless(shutil.which("ffprobe"), "ffprobe required for audio inspection")
+    def test_reader_facing_headers_bind_audio_without_technical_fields(self):
+        clip = self.src.with_name("留存 录音.wav")
+        with wave.open(str(clip), "wb") as w:
+            w.setparams((1, 2, 8000, 0, "NONE", "NONE"))
+            w.writeframes(bytes(48000))
+        audio = clip.read_bytes()
+        link = "[会议录音](留存%20录音.wav)"
+        src = "# 甲 2026Q1 业绩电话会\n\n会议日期：2026-03-02。资料：主会。\n\n来源：[公司稿](https://example.org/a)"
+        for suffix in ("\n\n音频：" + link, " · " + link):
+            text = src + suffix + "\n\n## 全文" + self.text.partition("## 全文")[2]
+            self.src.write_text(text)
+            plan = self.build()
+            rep, = read(plan.parent / "config.json")["reports"]
+            data = read(plan.parent / "site" / rep["data"])
+            self.assertEqual(data["audioHash"], hashlib.sha256(audio).hexdigest())
+            self.assertTrue(data["localId"])
+            self.assertEqual((plan.parent / "site" / data["audioFile"]).read_bytes(), audio)
+            clip.write_bytes(audio + b"changed")
+            with self.assertRaisesRegex(ValueError, "稿件或录音已变化"):
+                library.apply(plan)
+            clip.write_bytes(audio)
+            library.apply(plan)
+            self.assertEqual(self.src.read_text(), text)
+            self.assertEqual(len(read(self.cfg)["reports"]), 1)
+        for addition in ("\n音频：" + link, ""):
+            self.src.write_text(text.replace(" · " + link, "\n音频：" + link + (addition or "。SHA-256：bad")))
+            with self.assertRaises(ValueError):
+                self.build()
 
     @unittest.skipUnless(shutil.which("ffprobe"), "ffprobe required for audio inspection")
     def test_audio_bytes_format_duration_and_revalidation(self):

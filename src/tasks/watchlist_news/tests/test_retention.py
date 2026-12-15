@@ -129,7 +129,7 @@ class RetentionTests(unittest.TestCase):
         write(run / 'workpapers/review.json', review)
         argv = ['run.py', 'finalize', '--run', str(run)]
         with patch.object(task, 'ROOT', self.root), patch.object(sys, 'argv', argv), \
-                patch.object(task.subprocess, 'run', side_effect=AssertionError('Transport forbidden')):
+                patch.object(task.IMessageTransport, 'send', side_effect=AssertionError('Transport forbidden')):
             task.main()
             cache = self.root / 'orch/news/cache' / run.name
             stages = [json.loads(row) for row in (cache / 'workpapers/stages.jsonl').read_text().splitlines()]

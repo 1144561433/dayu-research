@@ -19,7 +19,7 @@ class ContextCorrection(unittest.TestCase):
     checks = dict(forward='test f', reverse='test r', data_only='test d')
     approval = '虚构用户批准，仅合成验证'
 
-    def setUp(self, sync=False):
+    def setUp(self, sync=False, derived=False):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.base = Path(tmp.name)
@@ -42,6 +42,8 @@ class ContextCorrection(unittest.TestCase):
             self.admission = nr
         row = copy.deepcopy(packet['records'][0])
         row['id'] = 'data_' + str(uuid.uuid4())
+        if derived:
+            row['origin'] = 'derived'
         packet['records'].append(row)
         packet['records'].append(dict(copy.deepcopy(row), id='data_' + str(uuid.uuid4()), freeze=True))
         notes = notes_for(packet)
@@ -135,6 +137,11 @@ class ContextCorrection(unittest.TestCase):
         path.write_bytes(Path(plan['replacements'][self.raw]['path']).read_bytes())
         result = pub.save(self.root, self.company, tx, partial, plan['replacements'], plan['raw_review'])
         self.assertEqual(result['transaction_id'], tx)
+
+    def test_reported_packet_does_not_turn_derived_rows_into_disclosures(self):
+        self.setUp(derived=True)
+        with self.assertRaisesRegex(ValueError, '来源直接披露'):
+            self.begin(self.plan())
 
     def test_reject_swapped_candidate_and_post_save_change(self):
         plan = self.plan()
@@ -275,7 +282,7 @@ class PeriodSync(unittest.TestCase):
     def setUp(self):
         ContextCorrection.setUp(self, sync=True)
 
-    def plan(self, change=None):
+    def plan(self, change=None, extra_period=None):
         packet, notes = copy.deepcopy((self.packet, self.note))
         package = pub.raw_admission.load_json(self.root / self.norm)
         target = packet['records'][-3]
@@ -288,7 +295,12 @@ class PeriodSync(unittest.TestCase):
         entry['record_sha256'] = pub.raw_admission.digest(record)
         entry['raw_dependencies'][0]['record_sha256'] = pub.normalize_admission.raw_digest(packet, target)
         nr = dict(self.admission, records=[entry])
-        rr = review_for([{**packet, 'records': [target]}])
+        rows = [target]
+        if extra_period:
+            extra = packet['records'][-2]
+            extra['context']['period'].update(extra_period)
+            rows.append(extra)
+        rr = review_for([{**packet, 'records': rows}])
         source = self.write(self.base / 'raw', packet)
         notes['covered_sources'][0]['content_sha256'] = source['sha256']
         proof = dict(status='period_sync', basis='fixture', base_transaction_id=self.old['transaction_id'],
@@ -298,6 +310,10 @@ class PeriodSync(unittest.TestCase):
                     dependency_review=self.write(self.base / 'dependency', proof),
                     replacements={self.raw: source, self.notes: self.write(self.base / 'notes', notes),
                                   self.norm: self.write(self.base / 'normalize', package)})
+
+    def test_unlinked_rows_share_the_same_date_only_scope(self):
+        self.reject(self.plan(extra_period={'note': 'new text'}))
+        self.reject(self.plan(extra_period={'start': '2024-02-01'}))
 
     def test_only_dates_can_change(self):
         for mutation in (

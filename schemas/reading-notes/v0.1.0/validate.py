@@ -64,6 +64,9 @@ def validate_bound_bundles(package, bundles, hashes, *, reported_source_ids=None
         reported = set(reported_source_ids)
         if not reported <= sources.keys():
             errors.append('原披露覆盖范围引用未知来源')
+    disclosure_sources = {p['source']['id'] for _, p in bundles
+                          if p['source']['id'] in reported
+                          and not financial.is_non_company_source_type(p['source']['source_type'])}
     coverage = {}
     for entry in package['covered_sources']:
         sid = entry['source_id']
@@ -109,7 +112,7 @@ def validate_bound_bundles(package, bundles, hashes, *, reported_source_ids=None
             errors.append(f'{nid}: 空分类仅用于独立选值决定')
         if 'period_disclosure' in note:
             item = note['period_disclosure']
-            if (item['start'] > item['end'] or not note['source_ids']
+            if (item['start'] > item['end'] or disclosure_sources.isdisjoint(note['source_ids'])
                     or not any(b['kind'] in ('company_disclosure','review_conclusion') for b in note['basis'])):
                 errors.append(f'{nid}: 未披露事实须关联已核实际期间、披露来源及核验依据')
         if 'share_basis' in note:

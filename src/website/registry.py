@@ -33,7 +33,7 @@ def company_scope(settings):
 
     try:
         scope = select(Input(directory), Input(watch))
-        if watch_bytes is None and watch != 'config/watchlist.json':
+        if watch_bytes is None and not settings.shared_watchlist:
             raise FileNotFoundError
         # Only resolve legacy rows relevant to re-enabling or explicit report
         # aliases. They never add an issuer or provide the displayed identity.

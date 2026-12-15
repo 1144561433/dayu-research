@@ -58,6 +58,11 @@ def _identity(data):
 
 
 def _match(reports, previous, path, data):
+    if "localId" not in data:
+        # Seed a local key on first publication only. The saved key survives revisions.
+        prior = next((r for r in reports if r.get("sourceMd") == path), None)
+        data["localId"] = (_identity(previous[prior["id"]]) if prior else
+                           "local-" + hashlib.sha256(path.encode()).hexdigest()[:20])
     key = _identity(data)
     if not key or not data.get("sourceUrl") or not data.get("material"):
         raise ValueError("须填写稳定的本地文档标识、资料和公开来源")
@@ -74,8 +79,6 @@ def _match(reports, previous, path, data):
                 raise ValueError("相同文档标识指向不同公司目录")
         elif old.get("sourceUrl") != data["sourceUrl"]:
             raise ValueError("无原稿路径的旧篇与新稿来源不一致")
-        if old.get("audioFile") and not data.get("audioHash"):
-            raise ValueError("旧篇有录音，请核实稿件音频行")
         # Preserve stable locations, not stale descriptions or overrides.
         return {k: rep[k] for k in ("id", "html", "data", "assetDir") if k in rep}
     if any(d["title"] == data["title"] and d["date"] == data["date"] for d in previous.values()):
@@ -92,7 +95,9 @@ def _recording(src, link, data, rep):
         raise ValueError("音频须位于同一公司目录")
     rep["audio"] = audio.relative_to(ROOT).as_posix()
     data["audioFile"] = site.audio_target(rep).as_posix()
-    media = probe(audio, expected_sha256=data["audioHash"])["media"]
+    receipt = probe(audio, expected_sha256=data.get("audioHash"))
+    data["audioHash"] = receipt["source"]["sha256"]
+    media = receipt["media"]
     fmt = media["format"]
     ext = audio.suffix.lower()[1:]
     if ext not in fmt["format_name"].split(",") or not any(s["codec_type"] == "audio" for s in media["streams"]):
@@ -105,7 +110,7 @@ def _recording(src, link, data, rep):
             raise ValueError(f"第 {i} 段超出录音时长 {duration} 秒")
 
 
-def _read_source(src, reports, previous, inputs):
+def _read_source(src, reports, previous, inputs, local_id=None):
     src = (ROOT / src).resolve(strict=True)
     if (not src.is_relative_to(ROOT / "1财报") or len(src.relative_to(ROOT).parts) < 3
             or src.suffix.lower() != ".md"):
@@ -117,11 +122,19 @@ def _read_source(src, reports, previous, inputs):
     site.validate_data(data)
     if re.search(r"(?<![\w/])(?:records|orch|1财报|/Users|/home)/", json.dumps(data, ensure_ascii=False)):
         raise ValueError("稿面含内部路径，请改用可读的依据名称")
+    if local_id is not None:
+        if not local_id.strip() or local_id not in {_identity(d) for d in previous.values()}:
+            raise ValueError("换路径须使用已核实的旧篇标识")
+        if "localId" in data and _identity(data) != local_id:
+            raise ValueError("稿件与指定的旧篇标识冲突")
+        data["localId"] = local_id
     rep = _match(reports, previous, path, data)
     rep["sourceMd"] = path
     if link:
         _recording(src, link, data, rep)
         inputs[rep["audio"]] = data["audioHash"]
+    elif previous.get(rep["id"], {}).get("audioFile"):
+        raise ValueError("旧篇有录音，请核实稿件音频链接")
     return rep, data
 
 
@@ -139,7 +152,7 @@ def _snapshot(cfg):
         page = BeautifulSoup(_target(rep["html"]).read_bytes(), "html.parser", from_encoding="utf-8")
         payload = page.select_one("#payload")
         embedded = json.loads(payload.string) if payload else {}
-        if any(embedded.get(k) != data.get(k) for k in ("segments", "audioFile", "audioHash", "date", "title", "notes")):
+        if embedded != {**data, **(rep.get("ui") or {})}:
             raise ValueError("旧页和数据不一致，请先核对未完成写入 " + rep["id"])
         previous[rep["id"]] = data
         names = [rep["html"], rep["data"]]
@@ -163,8 +176,10 @@ def _snapshot(cfg):
     return previous, before, owners
 
 
-def build(sources):
+def build(sources, *, local_id=None):
     """Fix the comparison baseline before preparing the candidate. No lock during review."""
+    if local_id is not None and len(sources) != 1:
+        raise ValueError("指定旧篇标识时只接收一份修订稿")
     with locked(CONFIG):
         cfg = _current()
         config_hash = _digest(CONFIG)
@@ -174,7 +189,7 @@ def build(sources):
     reports = {r["id"]: r for r in cfg["reports"]}
     for source in sources:
         try:
-            rep, data = _read_source(source, reports.values(), previous, inputs)
+            rep, data = _read_source(source, reports.values(), previous, inputs, local_id)
         except ValidationError as exc:
             raise ValueError(f"{source} {exc.json_path}：{exc.message}") from exc
         except (ValueError, OSError, RuntimeError) as exc:
@@ -249,7 +264,7 @@ def _preview(cfg, data_by_id, selected, before, owners, inputs, config_hash):
     return path
 
 
-def apply(plan_path):
+def apply(plan_path, *, resume=False):
     """Preflight every file under the shared lock. Same plan can resume after any write."""
     path = (ROOT / plan_path).resolve(strict=True)
     if path.parent.parent != WORK:
@@ -260,12 +275,9 @@ def apply(plan_path):
     plan = json.loads(encoded)
     preview = path.parent / "site"
     with locked(CONFIG):
-        for name, expected in plan["inputs"].items():
-            src = (ROOT / name).resolve()
-            if not src.is_relative_to(ROOT / "1财报") or _digest(src) != expected:
-                raise ValueError("稿件或录音已变化 " + name)
         targets = plan["targets"]
         pending = set()
+        started = False
         for name, before in plan["before"].items():
             target = _target(name)
             after = targets.get(name, before)
@@ -276,6 +288,8 @@ def apply(plan_path):
                 raise ValueError("预览内容已改变 " + name)
             if current != after:
                 pending.add(name)
+            elif before != after:
+                started = True
         config = path.parent / "config.json"
         if _digest(config) != plan["configAfter"]:
             raise ValueError("预览配置已改变")
@@ -285,6 +299,13 @@ def apply(plan_path):
         writes = [(_target(n), preview / n, h) for n, h in targets.items() if n in pending]
         if current != plan["configAfter"]:
             writes.append((CONFIG, config, plan["configAfter"]))
+        # A reviewed, hash-bound preview is self-contained. Only an explicit
+        # recovery of a demonstrably partial write may finish from that version.
+        if not (resume and started and writes):
+            for name, expected in plan["inputs"].items():
+                src = (ROOT / name).resolve()
+                if not src.is_relative_to(ROOT / "1财报") or _digest(src) != expected:
+                    raise ValueError("稿件或录音已变化 " + name)
         writes.sort(key=lambda entry: entry[0] == OUT / "index.html")
         for target, candidate, expected in writes:
             content = candidate.read_bytes()
@@ -298,16 +319,20 @@ def apply(plan_path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     actions = parser.add_subparsers(dest="action", required=True)
-    actions.add_parser("build").add_argument("--source", type=Path, nargs="+", required=True)
-    actions.add_parser("apply").add_argument("plan", type=Path)
+    prepare = actions.add_parser("build")
+    prepare.add_argument("--source", type=Path, nargs="+", required=True)
+    prepare.add_argument("--local-id", help="单篇换路径时指定已核旧篇的 localId")
+    install = actions.add_parser("apply")
+    install.add_argument("plan", type=Path)
+    install.add_argument("--resume", action="store_true", help="按仍获授权的原预览完成已部分写入的版本")
     args = parser.parse_args()
     try:
         if args.action == "build":
-            plan = build(args.source)
+            plan = build(args.source, local_id=args.local_id)
             print("预览", plan.parent / "site/index.html")
             print("清单", plan.relative_to(ROOT))
         else:
-            apply(args.plan)
+            apply(args.plan, resume=args.resume)
     except (ValueError, OSError, RuntimeError, ValidationError) as exc:
         parser.error(str(exc))
 

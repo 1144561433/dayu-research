@@ -24,9 +24,10 @@ def stamp():
 
 def target_identity(target):
     metadata = {'attempts', 'reviewed', 'access_ok', 'blocker'}
-    return {**{k: v for k, v in target.items() if k not in metadata},
+    request = {**{k: v for k, v in target.items() if k not in metadata},
             'method': target.get('method', 'GET'), 'kind': target.get('kind', 'html'),
             'data': target.get('data')}
+    return json.dumps(request, sort_keys=True)
 
 
 def save_access(path, results):
@@ -67,7 +68,7 @@ def allowed_url(url):
     parsed = urlparse(url)
     if parsed.scheme not in ('http', 'https') or not parsed.hostname or parsed.username or parsed.password:
         raise URLPolicyError('只接受公开HTTP(S)入口')
-    return parsed.hostname.lower()
+    return parsed.hostname.lower().removesuffix('.')
 
 
 def ensure_settings():
@@ -255,7 +256,9 @@ async def install_sec_guard(session, row):
 def html_fields(directory, html, url):
     soup = BeautifulSoup(html, 'html.parser')
     title = soup.title.get_text(' ', strip=True) if soup.title else ''
-    links = [{'text': a.get_text(' ', strip=True), 'url': urljoin(url, a['href'])} for a in soup.select('a[href]')]
+    base = soup.select_one('base[href]')
+    base_url = urljoin(url, base['href']) if base else url
+    links = [{'text': a.get_text(' ', strip=True), 'url': urljoin(base_url, a['href'])} for a in soup.select('a[href]')]
     for tag in soup(['script', 'style']):
         tag.decompose()
     text = soup.get_text('\n', strip=True)

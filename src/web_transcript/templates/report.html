@@ -50,7 +50,6 @@ a:hover{text-decoration:underline}
 .metabar{background:#fbfaf6;border-bottom:1px solid var(--line)}
 .metabar .wrap{display:flex;flex-wrap:wrap;gap:8px 22px;padding:12px 24px;font-size:12.5px;color:var(--ink2);overflow-wrap:anywhere}
 .metabar a{font-weight:600}
-.metabar .hash{font-family:var(--mono);font-size:11px;color:var(--muted);word-break:break-all}
 
 /* 控制栏 */
 .controls{position:sticky;top:0;z-index:100;background:rgba(255,255,255,.94);
@@ -171,8 +170,7 @@ body.only-cn .seg-item,body.only-en .seg-item{padding-top:16px;padding-bottom:16
 <div class="metabar"><div class="wrap">
   <a id="backLink" href="index.html" style="font-weight:600;white-space:nowrap">← __BACK_LABEL__</a>
   <span>来源：<a id="srcLink" target="_blank" rel="noopener"></a></span>
-  <span>本地标识：<span id="localId" style="font-family:var(--mono)"></span></span>
-  <span class="hash" id="hashLine"></span>
+  <span id="audioNote"></span>
 </div></div>
 
 <div class="controls"><div class="wrap">
@@ -224,8 +222,7 @@ body.only-cn .seg-item,body.only-en .seg-item{padding-top:16px;padding-bottom:16
   $('#fCount').textContent = D.segments.length + ' 段';
   var sl=$('#srcLink'); sl.textContent=D.sourceLabel||'';
   if(D.sourceUrl){ sl.href=D.sourceUrl; } else { sl.removeAttribute('href'); }
-  $('#localId').textContent = (D.localId||'').replace(/。$/,'').trim();
-  $('#hashLine').textContent = D.audioHash ? ('SHA-256 ' + D.audioHash + (D.audioNote ? ' · ' + D.audioNote : '')) : '';
+  $('#audioNote').textContent = D.audioNote || '';
 
   var ol=$('#notesList');
   if(D.notes && D.notes.length){
@@ -254,7 +251,7 @@ body.only-cn .seg-item,body.only-en .seg-item{padding-top:16px;padding-bottom:16
         : '<span class="timestamp">'+times+'</span>';
       art.innerHTML=
         '<div class="head">'+timestamp+
-          '<span class="role '+seg.role+'">'+esc((D.roleLabels&&D.roleLabels[seg.role])||(seg.role==='host'?'主持人':'嘉宾'))+'</span>'+
+          (D.roleLabels&&D.roleLabels[seg.role] ? '<span class="role '+seg.role+'">'+esc(D.roleLabels[seg.role])+'</span>' : '')+
           '<span class="spkname">'+esc(seg.speaker)+'</span>'+
           '<button class="copy" data-copy="'+i+'">复制本段</button>'+
         '</div>'+
@@ -342,7 +339,7 @@ body.only-cn .seg-item,body.only-en .seg-item{padding-top:16px;padding-bottom:16
   },{passive:true});
   $('#toTop').addEventListener('click',function(){window.scrollTo({top:0,behavior:'smooth'})});
 
-  $('#footnote').textContent = D.footnote || ('资料：'+D.sourceLabel+' · 时间戳为录音零点起的段落定位（ASR 分段，精度有限） · 本页由中英文对照稿自动渲染');
+  $('#footnote').textContent = D.footnote || (D.sourceLabel ? '资料：'+D.sourceLabel : '');
 
   render();
   clampEn();

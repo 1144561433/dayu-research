@@ -309,16 +309,11 @@ class PublishedReferences:
                 metric = mapping['metrics'][binding['metric']]
                 if (metric['currency'] is not None and context.get('currency') != metric['currency']):
                     raise ValueError('所选记录币种与定义不同：'+bid)
-        for gid, fact in mapping.get('period_comparability', {}).items():
-            growth = fact.get('reported_growth_binding')
-            if not growth:continue
-            binding = mapping['bindings'][growth['binding_id']]
-            selected = next(c for c in binding['candidates'] if c['record_id']==binding['selected_record_id'])
-            r = sources[selected['source_id']][selected['record_id']]
-            dimensions = [str(x['value']).casefold() for x in r['context'].get('dimensions', [])]
-            dimensions.extend(str(label).casefold() for label in r['context'].get('column_headers', []))
-            if not any(any(word in d for word in ('同比','按年','year-on-year','year-over-year','yoy')) for d in dimensions):
-                raise ValueError('所选公司增长率缺少正式同比列身份：'+gid)
+                if growth := metadata.get('issuer_yoy'):
+                    columns = list(context.get('column_headers', []))
+                    columns.extend(d['value'] for d in context.get('dimensions', []))
+                    if growth['comparison'] not in columns:
+                        raise ValueError('所选同比依据不在原始表头或维度中：'+bid)
         self._notes(mapping['bindings'].values())
         return mapping
 
@@ -553,8 +548,9 @@ def main():
             result=public_definitions()
         elif args.command=='validate':
             mapping=loads(args.mapping.read_bytes()); validate_mapping(mapping)
-            normal=loads(args.normalization.read_bytes()) if args.normalization else None
-            if normal is not None: validate_normalization(normal,mapping)
+            normal=None
+            if args.normalization is not None:
+                normal=validate_normalization(loads(args.normalization.read_bytes()),mapping)
             if args.data_root:
                 formal=PublishedReferences(args.data_root,mapping['company']); formal.mapping(mapping)
                 if normal is not None: formal.normalization(normal,mapping)

@@ -106,6 +106,16 @@ class DataTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.repo.files.url('records/companies/示例公司.json')
 
+    def test_web_paths_do_not_expose_local_settings(self):
+        from src.website.config import Settings
+        for section, key, value in [('transcript', 'linked_quarterly_directory', 'config'),
+                                    ('watchlist', 'path', 'Config/SETTING.json'),
+                                    ('disclosure_plan', 'path', 'config/setting.json')]:
+            data = self.settings.data.copy()
+            data[section] = {**data[section], key: value}
+            with self.assertRaises(ValueError):
+                Settings(self.settings.root, data)
+
     def test_missing_custom_watch_path_is_not_default(self):
         self.settings.data['watchlist']['path'] = 'config/missing-watch.json'
         with self.assertRaises(ValueError):

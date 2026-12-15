@@ -17,7 +17,7 @@
 - 同 run 的 `completion_wake.json`：完成消息的回执身份、sending/queued/failed/unknown 状态及逐次尝试证据。
 - `orch/workpapers/scheduler_logs/wake.log`：单次等待和消息入队结果。
 
-规则身份由 task、Cron 表达式、时区和生效时间生成。每条规则独立保存 `observed_trigger` 和 `last_processed_trigger`：前者表示到期触发已经原子归入 pending 或 active，后者表示对应一轮已经按任务返回。覆盖的 first/last 是该规则在闭区间内的所有命中。Cron 以配置 IANA 时区和项目 `croniter` 计算；时间保留偏移。
+规则身份由规范化的任务相对路径、Cron 表达式、时区和生效时间生成。新规则入账前核实可展开。旧规则无法展开时，observe 和 next-wake 报出该行并继续其他规则，父端按调度协议单独核对。每条规则独立保存 `observed_trigger` 和 `last_processed_trigger`：前者表示到期触发已经原子归入 pending 或 active，后者表示对应一轮已经按任务返回。覆盖的 first/last 是该规则在闭区间内的所有命中。Cron 以配置 IANA 时区和项目 `croniter` 计算；时间保留偏移。
 
 每个 task 只有一个 active_run。状态依次为 `reserved → running → finished`；未知派发结果、崩溃或缺回执进入 `recovery_required` 并保持互斥。新到期触发继续合并进独立 pending。撤销或替换规则的未派发 pending 保存为 cancelled，保留原时刻及原因，禁止推进已处理水位。已有 run 继续关联原规则身份。
 

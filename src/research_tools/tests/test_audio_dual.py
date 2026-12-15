@@ -88,6 +88,17 @@ class DualTests(unittest.TestCase):
         self.assertEqual(r['listening_review'],'pending')
         self.assertTrue(any(x['kind']=='replace' for x in r['alignments'][1]['blocks']))
 
+    def test_interrupted_export_is_evidence_that_recognition_finished(self):
+        with patch.object(t, "_call_worker", side_effect=self.worker), \
+                patch.object(dual.audio_pipeline, "export_products", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                self.run_job()
+        (self.output / "whisper/asr/00001/stage.json").unlink()
+        with patch.object(t, "_call_worker", side_effect=self.worker) as worker:
+            result = self.run_job()
+            self.assertEqual(result["status"], "failed")
+            self.assertEqual([c.args[0]["job"]["backend"] for c in worker.call_args_list], ["qwen"])
+
     def test_missing_stage_does_not_repeat_recognition(self):
         with patch.object(t,'_call_worker',side_effect=self.worker) as worker:
             self.assertEqual(self.run_job()['status'],'completed_unreviewed')

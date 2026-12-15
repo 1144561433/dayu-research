@@ -110,6 +110,23 @@ class LedgerTests(unittest.TestCase):
         self.assertFalse(any(t["pending_startup"] for t in migrated["parallel"]["tasks"].values()))
         self.assertEqual(old, legacy())
 
+    def test_migration_uses_one_task_path_for_startup_reservation_and_receipt(self):
+        old = legacy()
+        old["rules"] = [dict(old["rules"][0], task="./" + A, last_processed_trigger=None)]
+        old["startup_tasks"] = [A, "./" + A]
+        state = ledger.migrate(old, THREAD, fresh_start=True)
+        self.assertEqual(list(state["parallel"]["tasks"]), [A])
+        state = ledger.observe(state, "2026-10-26T20:00:00+08:00")
+        state, manifest = reserve(state, "./" + A)
+        self.assertEqual(manifest["task"], A)
+        state = ledger.bind(state, "a1", manifest["expected_child_agent_id"])
+        state = ledger.accept(state, receipt(manifest))
+        self.assertEqual(state["rules"][0]["last_processed_trigger"], "2026-10-26T20:00:00+08:00")
+        self.assertEqual(state["rules"][0]["task"], "./" + A)
+        old["rules"].append(dict(old["rules"][0], task=A))
+        with self.assertRaisesRegex(ValueError, "重复规则"):
+            ledger.migrate(old, THREAD, fresh_start=True)
+
     def test_migration_requires_owner_timezone_and_original_epoch(self):
         with self.assertRaises(ValueError):
             ledger.migrate(legacy(), "other-thread")
@@ -121,6 +138,22 @@ class LedgerTests(unittest.TestCase):
         del old["rules"][0]["last_processed_trigger"]
         with self.assertRaises(ValueError):
             ledger.migrate(old, THREAD)
+
+    def test_unexpandable_cron_cannot_strand_other_rules_or_block_its_removal(self):
+        now = "2026-10-26T08:30:00+08:00"
+        old = legacy()
+        old["rules"][1]["expression"] = "0 0 31 2 *"
+        with self.assertRaisesRegex(ValueError, "无法展开"):
+            ledger.migrate(old, THREAD)
+        old["rules"][1]["expression"] = "0 0 29 2 *"
+        state = ledger.migrate(old, THREAD)
+        rules = state["parallel"]["rules"]
+        bad = next(x for x in rules.values() if x["task"] == B)
+        bad["expression"] = "0 0 31 2 *"
+        self.assertEqual(ledger.next_wake(state, now), "2026-10-26T09:00:00+08:00")
+        result = ledger.reconfigure(state, [old["rules"][0]], "2026-10-26T09:01:00+08:00", "remove")
+        self.assertTrue(result["parallel"]["tasks"][A]["pending"])
+        self.assertFalse(any(r["enabled"] and r["task"] == B for r in result["parallel"]["rules"].values()))
 
     def test_due_collection_is_idempotent_and_does_not_commit(self):
         state = due()

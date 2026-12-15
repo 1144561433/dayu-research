@@ -253,13 +253,13 @@ def readback(control, rpc, key):
         current = current_notice(control, data, key, record)
         existing = current.setdefault('readback', {})
         # An older or negative query cannot erase a later receipt or its manual evidence.
-        if existing.get('checked_at', '') <= evidence['checked_at']:
+        if current.get('last_readback', existing).get('checked_at', '') <= evidence['checked_at']:
             current['last_readback'] = evidence
-            if found or not existing.get('message_in_context'):
-                existing.update(evidence)
+        if (bool(found), evidence['checked_at']) >= (bool(existing.get('message_in_context')), existing.get('checked_at', '')):
+            existing.update(evidence)
+            if found:
+                current['turn_id'] = turn
         existing.setdefault('agent_acknowledged', False)
-        if found:
-            current['turn_id'] = turn
         if found and current['state'] != 'agent_confirmed' and not existing['agent_acknowledged']:
             current['state'] = 'received_pending_agent_confirmation'
     latest = control.update(finish, stopped=True)

@@ -48,20 +48,21 @@ class Settings:
             pattern = data[section]['include']
             if not isinstance(pattern, str) or pattern.startswith('/') or '..' in pattern or '\\' in pattern:
                 raise ValueError('无效文件匹配模式')
-        relative(data['transcript']['linked_quarterly_directory'])
         aliases = data['transcript'].get('company_prefixes', {})
         if not isinstance(aliases, dict):
             raise ValueError('公司文件前缀映射必须是对象')
         for values in aliases.values():
             if not isinstance(values, list) or not values or any(not isinstance(x, str) or not x.strip() or any(c in x for c in '/\\\r\n') for x in values):
                 raise ValueError('显式文件前缀必须为非空字符串数组，并覆盖自动代码匹配')
-        for path in data['linked_roots']:
+        for path in [*data['linked_roots'], data['transcript']['linked_quarterly_directory']]:
             relative(path)
             if path.split('/')[0] not in ('1财报', 'data', 'orch', 'records', 'output'):
                 raise ValueError('来源链接目录超出展示范围')
         # The registry is private to A even when document link roots are customized.
         for path in self.public_roots + [data[k]['path'] for k in ('watchlist', 'disclosure_plan')]:
             parts = PurePosixPath(path.casefold()).parts
+            if parts == ('config', 'setting.json'):
+                raise ValueError('网站不能开放本机 SEC 设置')
             if parts == ('records',) or parts[:2] == ('records', 'companies'):
                 raise ValueError('网站展示和名单路径不能开放公司登记目录')
         for key, entry in data['execution']['protocols'].items():
@@ -88,6 +89,10 @@ class Settings:
 
     def path(self, section, key='path'):
         return self.root / self.data[section][key]
+
+    @property
+    def shared_watchlist(self):
+        return self.data['watchlist']['path'] == 'config/watchlist.json'
 
     @property
     def public_roots(self):

@@ -107,7 +107,7 @@ CLI 0 为机器完成待核，1 为完成带诊断待核，2 为失败，130 为
 
 原始 `raw_result.text` 与拼接的 `segments.text` 分别保留并核对；两者不同时返回明确诊断、源内对照及两种表示各自的跨稿对照，不静默选一份消除差异。段时间和字符范围只对应 `segment_text`，不能套到未对齐的原始全文；原始全文缺失时显式标明回退与限制。
 
-整场对照用 `iter_alignment_blocks(comparison, alignment_index)` 按顺序一次遍历所有块，单块用 `locate_alignment_block(comparison, alignment_index, block_index)`。两者默认取 `segment_alignments`，也可指定 `collection="alignments"`。直接使用各侧返回的 `text` 和相交的完整 `segments`，避免重新拼接时遗漏换行或把两路段号当作对应关系。原始全文与段文本不同时，原始全文块保持 `unmapped_text_basis`，参考文字和空侧不生成时间。返回的 `segment_check`、粗分块时间及时间轴限制继续由调用方核定。
+整场对照用 `iter_alignment_blocks(comparison, alignment_index)` 按顺序一次遍历所有块，单块用 `locate_alignment_block(comparison, alignment_index, block_index)`。先按 left、right 定位来源对。有对应分段对照时使用默认集合 segment_alignments，否则指定 `collection="alignments"`。下标只在选定集合内有效。直接使用各侧返回的 `text` 和相交的完整 `segments`，避免重新拼接时遗漏换行或把两路段号当作对应关系。原始全文与段文本不同时，原始全文块保持 `unmapped_text_basis`，参考文字和空侧不生成时间。返回的 `segment_check`、粗分块时间及时间轴限制继续由调用方核定。
 
 长稿使用 `align_sections(left, right, sections, max_tokens=30000)`；每项明确两份完整输入的 `left_chars/right_chars`，采用左闭右开字符区间，必须从零起、顺序相接、覆盖至各自末尾。缺段、重叠、尾部遗漏或单段超上限均拒绝；空侧可表达插删。输出保存全文与计划，块字符范围回到完整输入坐标，token 范围仍属本段。`literal_coverage_complete` 只证明输入字符分配无遗漏，不证明两边章节配对正确或原始会议完整。调用方按实际内容核定分段，禁止按时长／字符比例自动假定对应，或因零秒起始、空白裁剪丢失原文。
 

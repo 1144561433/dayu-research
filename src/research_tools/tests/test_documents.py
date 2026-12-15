@@ -276,6 +276,18 @@ class DocumentTests(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(main(args), 0)
 
+    def test_translation_selection_preserves_the_source_order(self):
+        source, paragraphs, translations = self.root / 'source.txt', self.root / 'p.json', self.root / 't.json'
+        selected, report = self.root / 'ids.json', self.root / 'result.json'
+        source.write_text('A中B')
+        paragraphs.write_text('[{"id":"a","text":"A"},{"id":"c","text":"中"},{"id":"b","text":"B"}]')
+        translations.write_text('{"b":"乙","a":"甲"}')
+        selected.write_text('["b","a"]')
+        args = ['paragraphs', str(source), '--paragraphs', str(paragraphs), '--translations', str(translations),
+                '--translation-ids', str(selected), '--report', str(report)]
+        self.assertEqual(main(args), 1)
+        self.assertFalse(json.loads(report.read_text())['translations']['order_matches'])
+
     def test_tables_have_visible_cell_text(self):
         text = '| 项目 | 值 |\n| --- | --- |\n| 收入 | -12.5 |\n'
         self.assertEqual(markdown_counts(text)['full_visible_nonwhitespace'], len('项目值收入-12.5'))

@@ -43,6 +43,22 @@ class TranscriptSiteTests(unittest.TestCase):
             self.cli(command, success=False)
         self.assertFalse((self.root / "output").exists())
 
+    def test_standalone_checks_each_output_including_server_script(self):
+        self.config["site"]["outDir"] = "output/web"
+        for dest in ("dayu-research-site/index.html", "serve.py"):
+            self.config["reports"][0]["html"] = dest
+            self.local.write_text(json.dumps(self.config))
+            self.cli("all", success=False)
+            self.assertFalse((self.root / "output").exists())
+
+    def test_standalone_output_cannot_replace_formal_config(self):
+        self.config["site"]["outDir"] = "config"
+        self.config["reports"][0]["data"] = self.local.name
+        (self.root / "standalone.json").write_text(json.dumps(self.config))
+        self.local.write_text("preserve")
+        self.cli("all", "--config", "standalone.json", success=False)
+        self.assertEqual(self.local.read_text(), "preserve")
+
     def test_conflict_before_write(self):
         first,second=self.config["reports"]
         for key,target in (("html","index.html"),("html",first["html"]),("data",first["data"]),("id",first["id"])):

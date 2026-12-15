@@ -87,14 +87,14 @@ class Repository:
         scope = self._scope()
         rows = [c for c in scope['companies'] if c['enabled'] is enabled]
         return {'value': {'companies': rows}, 'version': self._version(scope),
-                'unmatched_count': scope['unmatched_count']}
+                'unmatched_count': scope['unmatched_count'], 'editable': self.settings.shared_watchlist}
 
     def _config(self):
         rel = self.settings.data['watchlist']['path']
         try:
             raw = self.config_files.read(rel)
         except FileNotFoundError:
-            if rel != 'config/watchlist.json':
+            if not self.settings.shared_watchlist:
                 raise
             return {'disabled': []}, None
         self.watch_contract.parse_watchlist(raw)
@@ -104,6 +104,8 @@ class Repository:
     def set_enabled(self, name, enabled, version):
         if not isinstance(name, str) or type(enabled) is not bool or not isinstance(version, str):
             raise ValueError('请指定登记公司、启停状态及名单版本。')
+        if not self.settings.shared_watchlist:
+            raise ValueError('自定义名单只读。请切回任务共用的停用设置后修改。')
         path = self.settings.path('watchlist')
         self._config()  # Reject redirected parents before creating a lock.
         parent = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)

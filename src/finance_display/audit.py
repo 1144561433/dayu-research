@@ -65,9 +65,10 @@ def inspect(g,table,series):
                 expected=Decimal(raw['decimal'])*Decimal(context['scale'])
                 if str(context['unit']).strip().casefold() in ('%','％','percent','percentage','百分比'):expected/=100
                 if bid in g.growth_bindings:
-                    words=[d['value'] for d in context.get('dimensions',[]) if d['name']=='原文变动']
-                    if words and words[0].strip().removeprefix('同比').startswith(('下降','下跌','減少','减少')):
-                        expected=-abs(expected)
+                    selected=next(c for c in b['candidates'] if c['record_id']==record['id'])
+                    sign=selected['metadata']['issuer_yoy']['sign']
+                    check(sign=='signed' or expected>=0,'growth_magnitude',bid)
+                    if sign=='decrease':expected=-expected
                 check(Decimal(cell['value'])==expected,'reported_amount',bid)
             elif raw['kind']!='decimal':check(cell['value'] is None,'non_numeric_preserved',bid)
         for tid,cell in g.own.items():

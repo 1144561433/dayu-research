@@ -48,7 +48,7 @@ if ($('#content')) {
     for(const item of items){
       if(!['待确认日期','待披露','到期待核查'].includes(item.status))continue;
       const supportingEvent=/电话会|电话会议|電話會|電話會議|业绩说明会|業績說明會|\bcall\b|presentation|演示|filing|申报|申報/i.test(item.target.name);
-      const releaseEvent=item.target.category==='event'&&!supportingEvent&&/业绩(?:公布|公告|发布)|(?:财报|财务)(?:公布|发布)|(?:earnings|results)\s+(?:announcement|release)/i.test(item.target.name);
+      const releaseEvent=item.target.category==='event'&&!supportingEvent&&/(?:业绩|業績)(?:公布|公告|发布|發布)|(?:财报|财务|財報|財務)(?:公布|发布|發布)|(?:earnings|results)\s+(?:announcement|release)/i.test(item.target.name);
       if(item.target.category!=='R'&&!releaseEvent)continue;
       const key=JSON.stringify([item.company.directory,item.period.fiscal_year,item.period.fiscal_period]);
       if(!groups.has(key))groups.set(key,{key,company:item.company,period:item.period,items:[]});
@@ -96,7 +96,7 @@ if ($('#content')) {
   }
   function setViewState(value){viewState=value;for(const name of ['#search','#filter','#add'])$(name).disabled=value!=='ready';}
   const emptyMessages = {
-    stocks:'暂无启用的公司。可切换到“已停用”重新启用。',
+    stocks:'暂无启用的公司。',
     plan:'暂无待跟进的财报发布日期。',
     news:'暂无自选股新闻。',
     reports:'暂无研究报告。',
@@ -117,11 +117,11 @@ if ($('#content')) {
         ['transcript', '译稿与季度总结'],
         ['transcript_timeline', '梳理跨季度脉络'],
       ].filter(([protocol]) => available.has(protocol));
-      content.append(table(['公司 / 证券提示','新闻与公开活动','电话会梳理','操作'],rows.map(c => {
+      content.append(table(['公司 / 证券提示',watchVersion ? '新闻与公开活动' : '自定义名单','电话会梳理','操作'],rows.map(c => {
         const company = el('div', c.display_name);
         if (c.securities.length) company.append(el('span', c.securities.map(s => s.market + ':' + s.ticker).join(' · '), 'muted'));
         const actions = el('div', undefined, 'row-actions');
-        actions.append(button(c.enabled ? '停用' : '重新启用', () => toggleCompany(c, watchVersion)));
+        if (watchVersion) actions.append(button(c.enabled ? '停用' : '重新启用', () => toggleCompany(c, watchVersion)));
         for (const [protocol, label] of shortcuts) {
           actions.append(button(label, () => openRun(protocol, c)));
         }
@@ -159,10 +159,11 @@ if ($('#content')) {
       if(generation!==loadGeneration)return;
       if(target==='stocks'){
         data=value.value.companies;
-        watchVersion=value.version;
+        watchVersion=value.editable ? value.version : null;
         $('#filter').replaceChildren(new Option('已启用','enabled'), new Option('已停用','disabled'));
         $('#filter').value=stocksEnabled?'enabled':'disabled';
-        $('#page-note').textContent = (stocksEnabled?'已启用':'已停用')+' '+data.length+' 家。'+notes.stocks+
+        $('#page-note').textContent = (stocksEnabled?'已启用':'已停用')+' '+data.length+' 家。'+
+          (watchVersion ? notes.stocks : '自定义名单只读。这里的状态仅供查看，任务使用共用的停用设置。')+
           (value.unmatched_count ? ' 另有 '+value.unmatched_count+' 个停用名称未匹配登记。' : '');
       }
       else if(target==='plan'){data=disclosureGroups(value.items);$('#page-note').textContent=notes[target]+(value.updated_at?' 更新于 '+value.updated_at:'');configureFilters([]);}

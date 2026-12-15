@@ -59,6 +59,10 @@ class MediaTests(unittest.TestCase):
     def test_receipt_must_match_requested_and_decoded_interval(self):
         result = media.clip(self.source, self.folder / 'clip', start=0.2, end=0.4)
         interval = result['actual_sample_interval']
+        with self.assertRaises(ValueError):
+            media.validate_receipt(dict(result, actual_sample_interval=None))
+        with self.assertRaises(ValueError):
+            media.validate_receipt(dict(result, decoded_audio=dict(result['decoded_audio'], duration_seconds=12)))
         for delta in (0.25, 3600):
             moved = dict(interval)
             for key in ('first_sample', 'end_sample_exclusive'):

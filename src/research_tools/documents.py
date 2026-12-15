@@ -503,10 +503,14 @@ def main(argv=None):
             if args.translations:
                 expected = read(args.translation_ids) if args.translation_ids else [item["id"] for item in records]
                 translation_result = check_translation_ids(expected, read(args.translations))
-                paragraph_ids = {item["id"] for item in records}
-                unknown = list(dict.fromkeys(value for value in expected if value not in paragraph_ids))
+                paragraph_ids = result["paragraph_ids"]
+                selected, known = set(expected), set(paragraph_ids)
+                unknown = list(dict.fromkeys(value for value in expected if value not in known))
                 if unknown:
                     translation_result["issues"].append(_issue("expected_translation_ids_not_in_paragraphs", ids=unknown))
+                elif expected != [key for key in paragraph_ids if key in selected]:
+                    translation_result["order_matches"] = False
+                    translation_result["issues"].append(_issue("expected_translation_ids_out_of_order"))
                 result["translations"] = translation_result
                 result["issues"].extend(translation_result["issues"])
             else:

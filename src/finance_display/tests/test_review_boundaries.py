@@ -35,13 +35,55 @@ class BoundaryTests(unittest.TestCase):
         value=self.case.run_request([self.case.target(name,(view,),version)],period,period)
         return value['cells'][next(iter(slots(value['pages']).values()))]
 
-    def full(self, period='2026Q3'):
+    def full(self, period='2026Q3', last=None):
         r=self.root
         dump(self.np,self.n)
-        args=['--project',str(r),'--company','TEST','--cutoff','2026-11-06','--first',period,'--last',period,'--review',str(r/'generation.json'),'--draft',str(r/'full.json')]
+        args=['--project',str(r),'--company','TEST','--cutoff','2026-11-06','--first',period,'--last',last or period,'--review',str(r/'generation.json'),'--draft',str(r/'full.json')]
         with redirect_stdout(io.StringIO()):generate(args)
         value=json.loads((r/'full.json').read_text())
         return value
+
+    def test_full_recalculation_preserves_distinct_statement_variants(self):
+        packet=json.loads((self.root/'data/TEST/fictional.json').read_text())
+        bid='revenue_2026Q3'
+        prior=deepcopy(next(x for x in packet['records'] if x['id']==self.m['bindings'][bid]['selected_record_id']))
+        prior['id']=uid('data',12345)
+        prior['context']['statement']='Income Statement'
+        prior['value'].update(raw='1000', decimal='1000')
+        packet['records'].append(prior)
+        binding=self.add('revenue','revenue_restated',bid,prior)
+        binding['variant']='restated'
+        binding['candidates'][0]['metadata']['statement']='Income Statement'
+        self.update(packet)
+        dump(self.mp,self.m)
+        saved = self.case.store(self.full())
+        self.case.store(self.full(),saved['sha256'])
+
+    def test_full_recalculation_cannot_drop_prior_period_by_default(self):
+        saved = self.case.store(self.full('2026Q2'))
+        saved = self.case.store(self.full('2026Q2', '2026Q3'), saved['sha256'])
+        original = Path(saved['path']).read_bytes()
+        candidate = self.full('2026Q3')
+        with self.assertRaisesRegex(ValueError, '遗漏已有覆盖'):
+            self.case.store(candidate, saved['sha256'])
+        self.assertEqual(Path(saved['path']).read_bytes(), original)
+        review = dict(candidate_sha256=cfg.digest(candidate), **{k:dict(passed=True,evidence='test')
+                      for k in ('financial','coverage','forward','reverse')})
+        review['coverage']['replacement_ref'] = 'synthetic user request for Q3 only'
+        result = current.save(self.root,candidate,review,saved['sha256'])
+        self.assertEqual(current.load(result['path'],result['sha256'])['request']['first'], '2026Q3')
+
+    def test_validation_rejects_explicit_null_normalization(self):
+        from contextlib import redirect_stderr
+        self.np.write_text('null')
+        args=['configuration','validate','--mapping',str(self.mp)]
+        with patch('sys.argv',args), redirect_stdout(io.StringIO()):
+            self.assertEqual(cfg.main(),0)
+        for extra in ([], ['--data-root',str(self.root/'data')]):
+            with patch('sys.argv',args+['--normalization',str(self.np)]+extra), redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit) as exc:
+                    cfg.main()
+                self.assertEqual(exc.exception.code,1)
 
     def test_mapping_only(self):
         self.np.unlink()
@@ -438,6 +480,66 @@ class BoundaryTests(unittest.TestCase):
         self.assertIsNotNone(self.read('cfo','ltm_yoy',period='2025Q4')['value'])
         self.assertIsNone(self.read('fcf','ltm_yoy',period='2025Q4')['value'])
 
+    def test_disjoint_lease_payments_cannot_add_back_the_same_cash_twice(self):
+        from itertools import combinations
+        m=self.m
+        packet=json.loads((self.root/'data/TEST/fictional.json').read_text())
+        base='capital_expenditure_payments_2026Q3'
+        prior=next(x for x in packet['records'] if x['id']==m['bindings'][base]['selected_record_id'])
+        mids=('lease_principal_payments_cash','lease_liability_payments_cash','cash_interest_paid')
+        for i, (mid, number) in enumerate(zip(mids, ('20','30','5'))):
+            m['metrics'][mid]={**m['metrics']['capital_expenditure_payments'],'label':mid,'definition_id':mid,'meaning':mid,'measurement':mid}
+            r=deepcopy(prior)
+            r.update(id=uid('data',12346+i),label=mid)
+            r['value'].update(decimal=number,raw=number)
+            packet['records'].append(r)
+            self.add(mid,mid,base,r)
+        scope=m['cash_scopes']['2026Q3']
+        scope['coverage']['lease']['status']='complete'
+        for pid, mid in zip(('one','two'),mids):
+            scope['payments'][pid]=dict(source=self.ref(mid),role='lease',direction='outflow_positive',basis='fiction')
+        scope['payment_relations']={a+b:dict(left=a,right=b,kind='disjoint',basis='fiction') for a,b in combinations(scope['payments'],2)}
+        partial=dict(extent='partial',basis='fiction',portion=dict(source=self.ref(mids[2]),direction='outflow_positive',basis='fiction'))
+        scope['lease_cfo']=dict(one=partial,two=dict(extent='none',basis='fiction'))
+        scope['evidence_bindings'].extend(mids)
+        del self.n['cash_assessments']['assessment_2026Q3']
+        self.update(packet)
+        self.assertEqual(Decimal(self.read('fcf','period')['value']), Decimal(155))
+        scope['lease_cfo']['two']=partial
+        with self.assertRaisesRegex(ValueError,'互斥付款不能共用'):
+            cfg.validate_mapping(m)
+
+    def test_issuer_growth_uses_reviewed_sign_across_languages(self):
+        m=self.m
+        packet=json.loads((self.root/'data/TEST/fictional.json').read_text())
+        rate=deepcopy(next(x for x in packet['records'] if x['id']==m['bindings']['revenue_2026Q3']['selected_record_id']))
+        rate.update(id=uid('data',12346),label='Revenue YoY')
+        rate['context'].update(unit='%',currency=None,dimensions=[dict(name='Comparison',value='Year-over-year'),
+                                                                  dict(name='Direction',value='Decrease')])
+        rate['value'].update(raw='decreased 5%',decimal='5')
+        packet['records'].append(rate)
+        m['metrics']['growth_rate']={**m['metrics']['revenue'],'kind':'ratio','unit':'ratio','definition_id':'company.revenue_yoy','currency':None}
+        growth=self.add('growth_rate','growth','revenue_2026Q3',rate)
+        metadata=growth['candidates'][0]['metadata']
+        metadata['sign_meaning']='decrease magnitude'
+        groups=m['period_comparability']
+        del groups['revenue']
+        groups['yoy']=self.group([self.ref('revenue_2025Q3'),self.ref('revenue_2026Q3')],'pending',usage='issuer_yoy',reported_growth_binding=self.ref('growth'))
+        self.update(packet)
+        self.assertIsNone(self.read('revenue','yoy')['value'])
+        metadata['issuer_yoy']=dict(comparison='Year-over-year',sign='decrease')
+        groups['yoy']['reported_growth_binding']=self.ref('growth')
+        self.assertEqual(Decimal(self.read('revenue','yoy')['value']),Decimal('-0.05'))
+        self.assertEqual(json.loads((self.root/'generation.json').read_text())['arithmetic_and_references']['arithmetic_failures'],[])
+        source = next(cell for cell in json.loads((self.root/'candidate.json').read_text())['cells'].values()
+                      if cell.get('inputs') == [rate['id']])
+        self.assertEqual(source['origin'], 'derived')
+        self.assertIn('−1', source['formula'])
+        metadata['issuer_yoy']['comparison']='different period'
+        groups['yoy']['reported_growth_binding']=self.ref('growth')
+        with self.assertRaisesRegex(ValueError, '原始表头'):
+            cfg.PublishedReferences(self.root/'data','TEST').mapping(m)
+
     def test_selection_and_issuer(self):
         m,n,d=self.m,self.n,self.root/'data'
         groups=m['period_comparability']
@@ -462,7 +564,9 @@ class BoundaryTests(unittest.TestCase):
         rate['label']='Revenue YoY'
         packet['records'].append(rate)
         m['metrics']['growth_rate']={**m['metrics']['revenue'],'kind':'ratio','unit':'ratio','definition_id':'company.revenue_yoy','currency':None}
-        self.add('growth_rate','growth','revenue_2026Q3',rate)
+        growth=self.add('growth_rate','growth','revenue_2026Q3',rate)
+        metadata=growth['candidates'][0]['metadata']
+        metadata.update(issuer_yoy=dict(comparison='同比下降5%',sign='decrease'),sign_meaning='下降幅度')
         groups['yoy']=self.group([self.ref('revenue_2025Q3'),self.ref('revenue_2026Q3')],'pending',usage='issuer_yoy',reported_growth_binding=self.ref('growth'))
         dash=deepcopy(prior);dash.update(id=uid('data',12347),value=dict(kind='missing',raw='—',reason='unknown'))
         packet['records'].append(dash)

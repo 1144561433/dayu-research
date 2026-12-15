@@ -5,7 +5,6 @@ import copy
 import hashlib
 import json
 import re
-import subprocess
 import sys
 import time
 from datetime import timedelta, timezone as datetime_timezone
@@ -17,6 +16,7 @@ from zoneinfo import ZoneInfo
 from common import ASSETS, ROOT, context, dt, fingerprint, identifier, inside, locked, now, read, sha, timed_stage, write, record_path
 from review import check_media_coverage
 from identities import news_input
+from src.notifications.imessage import IMessageTransport
 
 SOURCE_REGISTRY = ASSETS / 'sources.json'
 NOTIFICATION_CONFIG = ROOT / "config/schedule/news_notifications.json"
@@ -29,6 +29,13 @@ def initialize(base, watchlist, sources, cutoff, triggers, timezone, output_base
     return _initialize(base, lambda history, registry: news_input(directory, watchlist, history, registry, base),
                        sources, cutoff, triggers, timezone, output_base, media_sources,
                        manual_request_ids, discovery_policy)
+
+
+def _check_coverage_cutoff(old, cutoff):
+    ends = [old.get('last_successful_coverage_end')]
+    ends.extend(gap.get('window_end') for gap in old.get('pending_gaps', []))
+    if any(end and dt(end) > cutoff for end in ends):
+        raise ValueError('拒绝回退较新覆盖时间或待补窗口')
 
 
 def _initialize(base, snapshot, sources, cutoff, triggers, timezone, output_base=None, media_sources=None,
@@ -119,6 +126,7 @@ def _initialize(base, snapshot, sources, cutoff, triggers, timezone, output_base
     for company in enabled:
         cid = company['company_id']
         old = history.get(cid, {})
+        _check_coverage_cutoff(old, cutoff_utc)
         last = old.get('last_successful_coverage_end')
         start = dt(last) - timedelta(hours=2) if last and old.get('enabled', True) else initial_start
         for gap in old.get('pending_gaps', []):
@@ -304,6 +312,10 @@ def validate(run, meta, review):
             raise ValueError('未知日期不得写成已核实新增事件')
         if not event.get('sources'):
             raise ValueError('事件无来源')
+        if event['verification'] != '未核实线索' and all(
+                s.get('date_evidence', {}).get('status') == 'unknown' or s.get('published_raw') == '未知'
+                for s in event['sources']):
+            raise ValueError('全部原页日期未知，只能列为未核实线索')
         if (pub and precision == 'day' and day == end.astimezone(ZoneInfo(meta['timezone'])).date()
                 and event['verification'] != '未核实线索'):
             if event.get('public_by'):
@@ -359,7 +371,7 @@ def _release_delivered_cache(run):
 def finalize(run):
     run, meta = context(run, mutable=False)
     if meta['status'] == 'finalized':
-        return  # no regeneration, watermark changes or notification resend
+        return _record_result(run, meta)
     review_path = run / 'workpapers/review.json'
     reviewed = review_path.read_bytes()
     review = json.loads(reviewed)
@@ -394,8 +406,7 @@ def finalize(run):
         cid = company['company_id']
         checked, events = review['companies'][cid], by_company[cid]
         old = history.setdefault(cid, {})
-        if old.get('last_successful_coverage_end') and dt(old['last_successful_coverage_end']) > dt(meta['cutoff']):
-            raise ValueError('拒绝回退较新覆盖时间')
+        _check_coverage_cutoff(old, dt(meta['cutoff']))
         old.pop('last_summary', None)
         old.update(last_attempt_at=now(), last_run_id=meta['run_id'], last_digest=str(output / '自选股新闻汇总.md'), last_status=checked['status'])
         old['seen_event_ids'] = sorted(set(old.get('seen_event_ids', [])) | {e['event_id'] for e in events if e['verification'] != '未核实线索'})
@@ -459,8 +470,18 @@ def finalize(run):
         raise ValueError('已有研究结果与原轮不符，先核对写入状态')
     meta.update(status='finalized', completed_at=now(), result=result, review_sha256=qa['review_sha256'])
     write(run / 'run.json', meta)
-    with (base / '运行记录.md').open('a') as handle:
-        handle.write(f'\n- {meta["run_id"]}：{completed}/{len(companies)}公司限定范围完成；{output / "自选股新闻汇总.md"}\n')
+    _record_result(run, meta)
+
+
+def _record_result(run, meta):
+    # This view can be repaired from the finalized run without replaying research.
+    result = meta['result']
+    key = f'- {meta["run_id"]}：'
+    with (run.parent.parent / '运行记录.md').open('a+', encoding='utf-8') as handle:
+        handle.seek(0)
+        if not any(line.startswith(key) and line.endswith('\n') for line in handle):
+            handle.write(f'\n{key}{result["completed"]}/{result["total"]} 公司完成，{result["partial"]} 家有缺口。'
+                         f'汇总 {result["summary_path"]}，逐公司依据 [审核稿](runs/{run.name}/workpapers/review.json)\n')
 
 
 def _project_notification_status(run, run_id, record):
@@ -564,17 +585,10 @@ def notify(run, config, retry_not_sent=False):
     write(dest, record)
     _project_notification_status(run, meta['run_id'], record)
     try:
-        response = subprocess.run(['/bin/zsh', '-ic', 'imessage "$1" "$2"', 'news-notify', recipient, message],
-                                  capture_output=True, text=True, timeout=60)
-        record.update(returncode=response.returncode,
-                      status='submitted' if response.returncode == 0 and '已提交 iMessage 发送请求' in response.stdout else 'unknown')
-    except (FileNotFoundError, PermissionError) as exc:
-        if exc.filename == '/bin/zsh':
-            record.update(status='not_sent', reason='shell_start_failed')
-        else:
-            record['status'] = 'unknown'
-    except (subprocess.TimeoutExpired, OSError):
-        record['status'] = 'unknown'
+        response = IMessageTransport().send(recipient, message)
+        record.update(status=response.status, reason=response.reason, returncode=response.returncode)
+    except ValueError:
+        record.update(status='not_sent', reason='invalid_transport_payload')
     # Never persist process arguments, raw stdout/stderr, exceptions, or recipient.
     write(dest, record)
     _project_notification_status(run, meta['run_id'], record)
@@ -628,6 +642,7 @@ def main():
             notify(run, NOTIFICATION_CONFIG, args.retry_not_sent)
             return
         if args.stage == 'finalize' and meta['status'] == 'finalized':
+            _record_result(run, meta)
             _release_delivered_cache(run)
             return
         with timed_stage(run, args.stage, {'name': args.name} if args.stage == 'pages' else None):

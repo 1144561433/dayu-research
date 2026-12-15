@@ -25,13 +25,22 @@ class CaptureTests(unittest.TestCase):
                 batch.capture({'url': 'https://example.org/b'})
             self.assertEqual(factory.call_count, 2);second.close.assert_called_once()
 
+    def test_document_base_resolves_relative_links_once(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            page = '<base href="/issued/"><base href="/wrong/"><a href="q1.pdf">Q1</a>'
+            files = capture.html_fields(Path(tmp), page, 'https://example.org/ir/index.html')
+            links = json.loads((Path(tmp) / files['links']['path']).read_text())
+            self.assertEqual(links, [{'text': 'Q1', 'url': 'https://example.org/issued/q1.pdf'}])
+
     def test_batch_still_checks_sec_redirect_and_closes_on_failure(self):
         session=MagicMock()
-        session.request.return_value=self.response('https://example.org/a',302,'https://www.sec.gov/a')
+        session.request.return_value=self.response('https://example.org/a',302,'https://www.sec.gov./a')
         with patch.object(capture.requests,'Session',return_value=session),patch.object(capture,'sec_agent',return_value=''):
             with self.assertRaises(capture.SECConfigurationError):
                 with capture.HTTPCaptureBatch() as batch:batch.capture({'url':'https://example.org/a'})
         self.assertEqual(session.request.call_count,1);session.close.assert_called_once()
+        with patch.object(capture, 'sec_agent', return_value='test'):
+            self.assertEqual(capture.request_headers('https://data.sec.gov./a'), {'User-Agent': 'test'})
 
     def test_resume_rejects_removed_request_fields_and_accepts_equivalent_defaults(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -47,6 +56,13 @@ class CaptureTests(unittest.TestCase):
                 targets.write_text(json.dumps([new]))
                 with patch.object(sys, 'argv', args), patch.object(capture, 'capture') as call:
                     with self.subTest(field=field), self.assertRaisesRegex(ValueError, '目标发生变更'):
+                        capture.main()
+                    call.assert_not_called()
+            ledger.write_text(json.dumps([{**old, 'data': {'pageNum': 1}}]))
+            for value in (True, 1.0):
+                targets.write_text(json.dumps([{**old, 'data': {'pageNum': value}}]))
+                with patch.object(sys, 'argv', args), patch.object(capture, 'capture') as call:
+                    with self.assertRaisesRegex(ValueError, '目标发生变更'):
                         capture.main()
                     call.assert_not_called()
             ledger.write_text(json.dumps([{'name': 'query', 'url': old['url'], 'access_ok': True}]))

@@ -191,7 +191,7 @@ period_comparability 的 member_scope 缺省为 exact，只认可声明的成员
 
 滚动窗口在需要改变历史选列时使用 `ltm`（一个窗口）或 `ltm_yoy`（两个窗口）。`quarter_sources` 按实际日期引用直接绑定、同列报的累计整体和独立段，或已核完整组成的 ID 和指纹。没有直接合计时，`reported_breakdowns` 引用标识经济对象的正式绑定、实际组成和结算／付款范围。公共程序按 DR-04 加总互斥组成，或按公司已披露的现金桥扣已核资本付款。配置只保存事实，输出保留派生身份。研究版本的跨列报比较另核 `comparison_effects`。
 
-公司正式比较列可在 period_comparability 中登记 usage 为 issuer_yoy 的相邻财年同一财季或同一半年的两个实际期间及依据，仅供该对期间普通同比。确需采用披露百分数时，reported_growth_binding 引用本期同对象的正式同比列。第二配置的 comparison_effects 绑定该组事实指纹和实际承接的已批判断，给出 aligned 或 residual_unresolved 的具体事由。单次用途事实不参与累计恢复或其它窗口。capital_components 保存同一实际期间、币种及资本角色的互斥成员和原符号，注明覆盖全部还是仅已核部分；公式由公共程序提供。
+公司正式比较列可在 period_comparability 中登记 usage 为 issuer_yoy 的相邻财年同一财季或同一半年的两个实际期间及依据，仅供该对期间普通同比。确需采用披露百分数时，reported_growth_binding 引用本期同对象的正式同比列。数值候选在 metadata.issuer_yoy.comparison 逐字引用原同比表头或维度值，按原披露在 sign 记录带符号值 signed 或非负幅度 increase／decrease，依据写在 sign_meaning。未核定时保留原文，不作数值回退。第二配置的 comparison_effects 绑定该组事实指纹和实际承接的已批判断，给出 aligned 或 residual_unresolved 的具体事由。单次用途事实不参与累计恢复或其它窗口。capital_components 保存同一实际期间、币种及资本角色的互斥成员和原符号，注明覆盖全部还是仅已核部分；公式由公共程序提供。
 
 普通同比在 `period_comparability` 登记本次比较实际使用的两个同频期间。某端只能由同列报累计列恢复时，`quarter_sources` 指向累计整体和独立前段，成员涵盖全部实际绑定。Normalized 的 `comparison_effects` 可按四个连续季度、两个连续半年组成的 LTM 窗口或同比两端登记 `judgments_by_end`，程序在对应期间的实际计算输入中核实承接；结论区分已统一、剩余影响待核、已证实无法统一。现金付款作为无形资产采购时，按来源及资产性质核用途；对于媒体内容付款，将实际采购依据的绑定引用放入该付款的 `purchase_evidence`。现金流保留原值但带未量化事项时，期间资格保留其具体依据和正式判断。
 

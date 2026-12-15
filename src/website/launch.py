@@ -248,11 +248,14 @@ def install(root, config, port=8765, provider=None, agent_source=None, local_por
     common = [str(release), str(root / '.venv'), str((root / '.venv').resolve()), *SYSTEM_READ, str(Path(sys.executable).resolve().parent.parent)]
     web_dirs = [str(root / path) for path in settings.public_roots] + [str(control / 'web-state')]
     web_files = [str(settings.path(x)) for x in ('watchlist', 'disclosure_plan')] + [str(control / 'ipc/token'), str(control / 'ipc/broker.sock'), str(settings.path('watchlist').parent)]
-    watch = str(settings.path('watchlist'))
-    patterns = ['^' + re.escape(str(settings.path('watchlist').parent / ('.' + settings.path('watchlist').name + '.website-'))) + '[a-f0-9]+$']
+    writable, patterns = [], []
+    if settings.shared_watchlist:
+        watch = settings.path('watchlist')
+        writable = [str(watch), str(watch.with_name('.' + watch.name + '.lock'))]
+        patterns = ['^' + re.escape(str(watch.with_name('.' + watch.name + '.website-'))) + '[a-f0-9]+$']
     web_common = [str(release), *SYSTEM_READ, str(Path(runtime['web_python']).parent.parent)]
     web_profile = profile(web_common + web_dirs, web_files, [str(control / 'web-state')],
-                          [watch, str(settings.path('watchlist').parent / ('.' + settings.path('watchlist').name + '.lock'))], patterns,
+                          writable, patterns,
                           control / 'ipc/broker.sock', port=port, loopback_only=settings.network.loopback_only)
     agent_dirs = [str(root / name) for name in ('1财报', 'config', 'data', 'handbook', 'orch', 'records', 'output', 'schemas', 'src', '.venv')]
     remote = settings.data['execution']['scheduler']['remote']

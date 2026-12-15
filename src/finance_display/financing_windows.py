@@ -78,11 +78,15 @@ def build(g,table,series,periods):
         key=f'capital-window|{role}|{years}|{end}'
         if len(ps)!=size or any(not s['start'] or not s['end'] for s in ps) or not partition(ps,period['start'],end):
             return table.missing(key,period,'period_pending','该融资窗口尚缺连续实际财期。')
-        refs=[];i=0
-        member_sets=[]
-        while i<size:
-            chosen=None
-            for n in range(min(size-i,g.calendar.year_steps),0,-1):
+        # Select the whole partition before summing. A long partial period
+        # cannot displace a complete sequence of independent fiscal periods.
+        costs={size:(0,0,0)}
+        choices={}
+        for i in reversed(range(size)):
+            gaps,partial,merged=costs[i+1]
+            costs[i]=(gaps+1,partial,merged)
+            choices[i]=(None,1,None)
+            for n in range(1,min(size-i,g.calendar.year_steps)+1):
                 block=ps[i:i+n];s=block[0]['start'];e=block[-1]['end']
                 if block[0]['fiscal_year']!=block[-1]['fiscal_year']:continue
                 ref=series.get((role,'reported',s,e,'original'))
@@ -93,14 +97,22 @@ def build(g,table,series,periods):
                         # The H2 qualification already binds both fiscal endpoints.
                         yr=block[-1]['fiscal_year'];a=g.calendar.get(yr,1)['start']
                         members=[*groups[role,a,e],*groups[role,a,g.calendar.get(yr,n)['end']]]
-                if ref and point(ref):
-                    chosen=(ref,n,members);break
-            if chosen is None:
+                if not ref or not point(ref):continue
+                gaps,partial,merged=costs[i+n]
+                score=(gaps,partial+(n if table.cells[ref]['value'] is None else 0),merged+n-1)
+                if score<costs[i]:
+                    costs[i],choices[i]=score,(ref,n,members)
+                    if score==(0,0,0):break
+        refs=[];i=0
+        member_sets=[]
+        while i<size:
+            ref,n,members=choices[i]
+            if ref is None:
                 missing=table.missing(f'financing-gap|{role}|'+ps[i]['end'],ps[i],'scope_pending',
                     ps[i]['label']+' 缺同范围的'+ROLES[role][1]+'或可覆盖该段的原生现金期间。')
                 refs.append(missing);i+=1
             else:
-                ref,n,members=chosen;refs.append(ref);member_sets.append(members);i+=n
+                refs.append(ref);member_sets.append(members);i+=n
         if years==1 and len(refs)>1 and all(point(r) for r in refs):
             by_metric={}
             for members in member_sets:

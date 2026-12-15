@@ -185,9 +185,14 @@ def save(project,value,review,expected_current=None):
             if observed!=expected_current:raise ValueError('Current changed concurrently')
             if observed is None and value.get('request',{}).get('rebuild_current'):
                 raise ValueError('精简重建缺少已核已有current基线')
-            if observed is not None and 'selection' in value.get('request',{}):
-                from .current_scope import assert_preserved, rebuild_baseline, assert_rebuilt
-                if value['request'].get('rebuild_current') is True:
+            if observed is not None:
+                from .current_scope import assert_preserved, rebuild_baseline, assert_rebuilt, assert_coverage
+                if 'selection' not in value['request']:
+                    previous = rebuild_baseline(target, observed)
+                    if previous['company'] != company or not isinstance(previous.get('financial_review'), dict):
+                        raise ValueError('已有结果身份或审核依据不符')
+                    assert_coverage(previous, value, review['coverage'].get('replacement_ref'))
+                elif value['request'].get('rebuild_current') is True:
                     assert_rebuilt(rebuild_baseline(target,observed),value)
                 else:
                     assert_preserved(load(target,observed),value)

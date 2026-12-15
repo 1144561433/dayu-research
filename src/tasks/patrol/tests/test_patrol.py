@@ -183,6 +183,23 @@ class PatrolTests(unittest.TestCase):
         self.assertEqual(result['readback']['pages_checked'], 2)
         self.assertFalse(result['readback']['agent_acknowledged'])
 
+    def test_earlier_hit_committed_after_a_miss_preserves_the_positive_receipt(self):
+        rpc = FakeRPC(self.root)
+        record = notify(self.control, rpc, '公司', 'k', self.text)
+        rpc.pages = [{'data': [{'turnId': 'turn', 'item': {'type': 'userMessage', 'id': 'actual',
+                     'clientId': record['clientUserMessageId']}}]}, {'data': []}]
+        update = self.control.update
+        def interleave(fn, stopped):
+            with patch.object(self.control, 'update', update):
+                readback(self.control, rpc, 'k')
+            return update(fn, stopped)
+        times = ['2026-10-26T12:00:01+08:00', '2026-10-26T12:00:02+08:00']
+        with patch.object(self.control, 'update', interleave), patch('src.tasks.patrol.core.now', side_effect=times):
+            result = readback(self.control, rpc, 'k')
+        self.assertFalse(result['last_readback']['message_in_context'])
+        self.assertEqual(result['readback']['item_id'], 'actual')
+        self.assertEqual(result['state'], 'received_pending_agent_confirmation')
+
     def test_readback_preserves_actual_manual_confirmation(self):
         rpc = FakeRPC(self.root)
         record = notify(self.control, rpc, '公司', 'k', self.text)

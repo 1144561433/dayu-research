@@ -238,6 +238,15 @@
               "type": "string",
               "pattern": "\\S"
             },
+            "issuer_yoy": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "comparison": {"type": "string", "pattern": "\\S"},
+                "sign": {"enum": ["signed", "increase", "decrease"]}
+              },
+              "required": ["comparison", "sign"]
+            },
             "sign_meaning": {
               "type": "string",
               "pattern": "\\S"

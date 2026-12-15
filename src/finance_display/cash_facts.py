@@ -122,31 +122,34 @@ def _validate_scope(mapping, scope):
         if left not in payments or right not in payments or left == right or key in seen:
             raise ValueError('付款关系含未知/自身成员或竞争关系')
         seen.add(key)
-        if 'portion' in relation:
-            part = relation['portion']['source']
-            _, actual, _ = cash_sources.metadata(mapping, part)
-            if actual['definition_id'] not in ALL_PAYMENTS:
-                raise ValueError('共同分量须是实际资本/无形/租赁现金来源')
-            for ref in cash_sources.leaves(part):
-                binding, _ = _source(mapping, ref)
-                if ref['binding_id'] in bids or binding['selected_record_id'] in selected:
-                    raise ValueError('部分重叠分量不能以付款整体或重复付款槽冒充')
     contained = _contained(scope)
-    _disjoint(scope, contained)
+    disjoint = _disjoint(scope, contained)
+    owners = {}
+
+    def check_portion(relation, payments):
+        if 'portion' not in relation:
+            return
+        part = relation['portion']['source']
+        _, actual, _ = cash_sources.metadata(mapping, part)
+        if actual['definition_id'] not in ALL_PAYMENTS:
+            raise ValueError('共同分量须是实际资本/无形/租赁现金来源')
+        for ref in cash_sources.leaves(part):
+            binding, _ = _source(mapping, ref)
+            rid = binding['selected_record_id']
+            if ref['binding_id'] in bids or rid in selected:
+                raise ValueError('部分扣除或重叠分量不能以整个付款冒充')
+            prior = owners.setdefault(rid or ref['binding_id'], set())
+            if any(frozenset((a, b)) in disjoint for a in payments for b in prior):
+                raise ValueError('互斥付款不能共用同一现金分量')
+            prior.update(payments)
+
     for relation in scope['payment_relations'].values():
         left, right = relation['left'], relation['right']
         if relation['kind'] in ('disjoint','overlap') and (right in contained[left] or left in contained[right]):
             raise ValueError('完整包含与互斥/部分重叠事实冲突')
+        check_portion(relation, (left, right))
     for pid, relation in scope['lease_cfo'].items():
-        if 'portion' in relation:
-            part = relation['portion']['source']
-            _, actual, _ = cash_sources.metadata(mapping, part)
-            if actual['definition_id'] not in ALL_PAYMENTS:
-                raise ValueError('CFO部分扣除须引用独立实际现金分量')
-            for ref in cash_sources.leaves(part):
-                binding, _ = _source(mapping, ref)
-                if ref['binding_id'] in bids or binding['selected_record_id'] in selected:
-                    raise ValueError('CFO部分扣除不能以整个租赁款冒充')
+        check_portion(relation, (pid,))
 
 
 def validate_mapping(mapping):

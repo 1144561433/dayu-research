@@ -21,7 +21,7 @@ from zoneinfo import ZoneInfo
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from schemas.persistent_paths import record_path
 
-from croniter import croniter
+from croniter import CroniterBadDateError, croniter
 
 
 VERSION = 1
@@ -55,11 +55,23 @@ def rule_id(rule):
     return digest({key: rule[key] for key in ("task", "expression", "effective_at", "timezone")})
 
 
+def _next_trigger(rule, start):
+    anchor = start.astimezone(ZoneInfo(rule["timezone"])) if "timezone" in rule else start
+    try:
+        return croniter(rule["expression"], anchor, day_or=True).get_next(datetime)
+    except CroniterBadDateError:
+        # A previously accepted expression must not block reconciliation of unrelated tasks.
+        print(f'无法展开 Cron，请单独核对该行：{rule["expression"]} {rule["task"]}', file=sys.stderr)
+        return None
+
+
 def validate_rule(rule):
     task_path(rule["task"])
     if len(rule["expression"].split()) != 5 or not croniter.is_valid(rule["expression"]):
         raise ValueError("规则必须是有效五字段 Cron")
     effective = stamp(rule["effective_at"])
+    if _next_trigger(rule, effective) is None:
+        raise ValueError("Cron 无法展开，核对该行后再纳入有效规则")
     last = rule.get("last_processed_trigger")
     if last is not None and stamp(last) < effective:
         raise ValueError("已处理触发早于规则生效时间")
@@ -68,6 +80,10 @@ def validate_rule(rule):
 def owned(state, thread_id):
     if not thread_id or state.get("thread_id") != thread_id:
         raise ValueError("目标线程与调度所有者不符")
+
+
+def _legacy_rule(old, timezone):
+    return {**old, "task": task_path(old["task"]), "timezone": old.get("timezone", timezone)}
 
 
 def migrate(state, thread_id, fresh_start=False):
@@ -92,15 +108,14 @@ def migrate(state, thread_id, fresh_start=False):
     for old in result["rules"]:
         if "last_processed_trigger" not in old:
             raise ValueError("旧规则缺少已处理水位，须先核定")
-        validate_rule(old)
-        rule = {**copy.deepcopy(old), "timezone": old.get("timezone", result["timezone"])}
-        ZoneInfo(rule["timezone"])
+        rule = _legacy_rule(copy.deepcopy(old), result["timezone"])
+        validate_rule(rule)
         identity = rule_id(rule)
         if identity in parallel["rules"]:
             raise ValueError("旧状态含重复规则身份")
         rule.update(enabled=True, observed_trigger=old.get("last_processed_trigger"))
         parallel["rules"][identity] = rule
-        parallel["tasks"].setdefault(old["task"], _empty_task())
+        parallel["tasks"].setdefault(rule["task"], _empty_task())
     if fresh_start:
         started_at = result["started_at"]
         stamp(started_at)
@@ -108,8 +123,7 @@ def migrate(state, thread_id, fresh_start=False):
                or stamp(rule["effective_at"]) != stamp(started_at)
                for rule in result["rules"]):
             raise ValueError("全新启动须有独立启动时刻及尚未处理的规则")
-        for task in dict.fromkeys(result.get("startup_tasks", [])):
-            task_path(task)
+        for task in map(task_path, result.get("startup_tasks", [])):
             parallel["tasks"].setdefault(task, _empty_task())["pending_startup"] = [started_at]
     if result.get("started_at"):
         parallel["startup_sessions"][result["started_at"]] = "fresh" if fresh_start else "inherited"
@@ -279,9 +293,9 @@ def _coverage(rule, after, until, zone):
     # Adjust inclusive bounds on the absolute timeline. Wall-time arithmetic resets fold.
     tick = timedelta(microseconds=1)
     anchor = (stamp(after) if after else stamp(rule["effective_at"]) - tick).astimezone(zone)
-    first = croniter(rule["expression"], anchor, day_or=True).get_next(datetime)
+    first = _next_trigger(rule, anchor)
     end = stamp(until)
-    if first.timestamp() > end.timestamp():
+    if first is None or first.timestamp() > end.timestamp():
         return None
     last = croniter(rule["expression"], (end + tick).astimezone(zone), day_or=True).get_prev(datetime)
     # Reverse traversal can choose the first fold during a repeated DST hour.
@@ -330,11 +344,8 @@ def next_wake(state, now):
             task["active_run"] and ledger["runs"][task["active_run"]]["manifest"].get("manual_requests")
             for task in ledger["tasks"].values())
         return (stamp(now) + timedelta(seconds=60)).isoformat() if manual_work else None
-    targets = [
-        croniter(rule["expression"], stamp(now).astimezone(ZoneInfo(rule["timezone"])),
-                 day_or=True).get_next(datetime)
-        for rule in _ledger(state)["rules"].values() if rule["enabled"]
-    ]
+    targets = [target for rule in ledger["rules"].values()
+               if rule["enabled"] and (target := _next_trigger(rule, stamp(now))) is not None]
     if any(
             task["active_run"] or task["pending"] or task["pending_startup"] or _ready_manual(ledger, path, task)
             for path, task in ledger["tasks"].items()):
@@ -433,7 +444,7 @@ def reserve(state, task, now, definition, parent_agent_path, run_root, run_id=No
         raise ValueError("任务当前不可派发")
     if running and any(not _pending_authorized(ledger, task, identity) for identity in entry["pending"]):
         raise ValueError("pending 已失去当前规则授权，须先核对并记录撤销")
-    if running and entry["pending_startup"] and task not in result.get("startup_tasks", []):
+    if running and entry["pending_startup"] and task not in map(task_path, result.get("startup_tasks", [])):
         raise ValueError("startup pending 已失去当前启动规则授权")
     run_id = run_id or secrets.token_hex(16)
     if not re.fullmatch(r"[a-z0-9_]{1,64}", run_id) or run_id in ledger["runs"]:
@@ -750,7 +761,7 @@ def accept(state, receipt):
         if previous_wake is None or stamp(coverage["last"]) > stamp(previous_wake):
             result["last_processed_wake"] = coverage["last"]
         for legacy in result["rules"]:
-            if rule_id({**legacy, "timezone": legacy.get("timezone", result["timezone"])}) == identity:
+            if rule_id(_legacy_rule(legacy, result["timezone"])) == identity:
                 legacy["last_processed_trigger"] = rule["last_processed_trigger"]
     run["status"] = "finished"
     task = ledger["tasks"][manifest["task"]]

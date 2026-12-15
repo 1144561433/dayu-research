@@ -83,7 +83,10 @@ class Generation:
             binding=dict(record_id=rid,comparability=config.encoded(identity).decode().strip(),selection_basis=b['basis'],locator=candidate['metadata']['locator'],scope_basis=m['scope'])
             if m['unit'] in ('shares','per_share'):binding['share_basis']='original'
             args=dict(binding=binding,expected=expected,unit=m['unit'],currency=m['currency'],kind=kind)
-            if bid in self.growth_bindings:args['reported_growth']=True
+            if bid in self.growth_bindings:
+                args['reported_growth']=True
+                binding['issuer_yoy']=candidate['metadata'].get('issuer_yoy')
+                binding['sign_meaning']=candidate['metadata']['sign_meaning']
             key=config.digest(args)
             if key not in cache:
                 cell=self.reader.read(**args);cell.reference='reported|'+key+'|input'

@@ -214,6 +214,28 @@ def _read_candidate(source):
     return data
 
 
+def _synchronized_periods(prior, current):
+    # Apply the same date-only scope to Raw rows with and without a retained judgment.
+    dates = {'start', 'end', 'instant'}
+    def metadata(period):
+        return {k: v for k, v in period.items() if k not in dates}
+    if metadata(prior) != metadata(current) or any(
+            p.get('instant') and (p.get('start') or p.get('end')) for p in (prior, current)):
+        raise ValueError('同步改期只允许修改原披露日期')
+    if (prior.get('instant') and prior['instant'] == current.get('end')
+            and current.get('start') and current['start'] < current['end']):
+        old_basis, new_basis = 'instant', 'cumulative'
+    elif (prior.get('label') == '上年度末' and prior.get('start') and prior.get('end')
+          and prior['start'][:4] == prior['end'][:4]
+          and current.get('instant') == prior['end'][:4] + '-12-31'):
+        # Calendar-year balances only. The reporting date and scope are
+        # independently reviewed against the source before admission.
+        old_basis, new_basis = 'cumulative', 'instant'
+    else:
+        raise ValueError('同步改期仅支持同一期末累计数或同一自然年上年度末余额')
+    return {**prior, 'basis': old_basis}, {**current, 'basis': new_basis}
+
+
 def _period_sync(before, after, periods, review, authorization):
     """Match approved retained judgments to the exact old and new Raw dates."""
     digest = raw_admission.digest
@@ -228,21 +250,10 @@ def _period_sync(before, after, periods, review, authorization):
                 raise ValueError('同步改期不得修改其他判断')
             continue
         prior, current = periods[target]
-        if (prior.get('instant') and prior['instant'] == current.get('end')
-                and current.get('start') and current['start'] < current['end']):
-            old_basis, new_basis = 'instant', 'cumulative'
-        elif (prior.get('label') == '上年度末' and prior.get('start') and prior.get('end')
-              and prior['start'][:4] == prior['end'][:4]
-              and current.get('instant') == prior['end'][:4] + '-12-31'):
-            # Calendar-year balances only. The reporting date and scope are
-            # independently reviewed against the source before admission.
-            old_basis, new_basis = 'cumulative', 'instant'
-        else:
-            raise ValueError('同步改期仅支持同一期末累计数或同一自然年上年度末余额')
         if (old['adjust'] is not False or old['fact_status'] != 'complete'
                 or old['amount'] is not None or old['direction'] is not None
-                or old['period'] != {**prior, 'basis': old_basis}
-                or digest(new) != digest({**old, 'period': {**current, 'basis': new_basis}})):
+                or old['period'] != prior
+                or digest(new) != digest({**old, 'period': current})):
             raise ValueError('已核保留判断仅允许与原披露期间同步')
         synced.add(new['id'])
     if (not synced or not isinstance(review, dict) or not isinstance(review.get('records'), list)
@@ -315,10 +326,9 @@ def _context_plan(root, previous, authorization_ref, update):
                 for row in delta:
                     old = originals[row['id']]['context']
                     period = row['context']['period']
-                    if (digest(row['context']) != digest({**old, 'period': period})
-                            or old['period'].get('label') != period.get('label')):
+                    if digest(row['context']) != digest({**old, 'period': period}):
                         raise ValueError('同步改期只允许修改原披露日期')
-                    periods[row['id']] = old['period'], period
+                    periods[row['id']] = _synchronized_periods(old['period'], period)
             coverage[sid]['content_sha256'] = source['sha256']
         documents[name] = candidate
         hashes[name] = source['sha256']
@@ -396,6 +406,8 @@ def _check_context(company, documents, hashes, review, normalize_review, plan):
     for k, p in bundles:
         if k in plan['replacements'] or 'disclosure_review_sha256' in plan:
             rows = [r for r in p['records'] if r['id'] in ids]
+            if any(r['origin'] != 'source' for r in rows):
+                raise ValueError('局部更正仅适用于来源直接披露的记录')
             if rows:
                 subset.append({**p, 'records': rows})
     scoped = raw_admission.check(subset, review, notes)
@@ -578,6 +590,10 @@ def save(data_root, company, transaction_id, expected_files, replacements, raw_r
         else:
             raw_receipt, admission = _check_collection(company, documents, hashes, raw_review, normalize_review)
         for name in replacements.keys() | set(removals):
+            if name.startswith(company + '/') and name in current and name in replacements:
+                if any(current[name][key]['id'] != documents[name][key]['id']
+                       for key in ('subject', 'source')):
+                    raise ValueError('原披露同路径不得替换主体或来源 ID: ' + name)
             authority = authorities.get(name, {})
             if (not isinstance(authority, dict) or set(authority) - {'authorized_ids', 'instruction_ref'}
                     or not isinstance(authority.get('authorized_ids', []), list)):

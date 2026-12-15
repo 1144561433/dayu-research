@@ -88,6 +88,18 @@ class MixedCollectionTests(unittest.TestCase):
                 run = subprocess.run(cmd, capture_output=True, text=True)
                 self.assertEqual(0, run.returncode, run.stderr)
 
+    def test_non_disclosure_requires_a_reported_source(self):
+        self.prepare()
+        note = self.notes['notes'][0]
+        note.update(record_ids=[], source_ids=[self.sid], category='其他使用限制',
+                    period_disclosure=dict(metric='拆分科目', start='2024-04-01',
+                                           end='2024-06-30', status='not_disclosed'))
+        def validate():
+            return admission.NOTES.validate_package(self.notes, self.paths, reported_source_ids=self.reported)
+        self.assertTrue(any('未披露事实' in e for e in validate()))
+        note['source_ids'].extend(self.reported)
+        self.assertEqual([], validate())
+
     def test_full_reference_universe_still_rejects_unknown_scope_cross_company_and_stale_bytes(self):
         self.prepare()
         def errors(notes=None, reported=None):

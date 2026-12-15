@@ -68,10 +68,19 @@ def assert_rebuilt(previous, candidate):
     actual = set(slots(candidate['pages']))
     if actual != declared:
         raise ValueError('重建结果须完整且仅覆盖本次明确请求')
-    old = {(m, v, view, candidate['cutoff'] if view == 'point' else end)
-           for m, v, view, end in slots(previous['pages'])}
-    if not old <= actual:
-        raise ValueError('精简重建遗漏已有覆盖；请请求全部旧指标、视图及流量日期')
+    assert_coverage(previous, candidate)
+
+
+def assert_coverage(previous, candidate, replacement_ref=None):
+    # Full statement rows distinguish original/restated even on the same date.
+    selected = previous['request'].get('full_display') is False
+    def keys(value):
+        return {((row['metric'], row['version']) if selected else row['id'], view,
+                 candidate['cutoff'] if view == 'point' else end)
+                for rows in value['pages'].values() for row in rows
+                for view, refs in row['values'].items() for end in refs}
+    if not keys(previous) <= keys(candidate) and not (isinstance(replacement_ref, str) and replacement_ref.strip()):
+        raise ValueError('重建遗漏已有覆盖；请请求全部旧指标、视图及流量日期')
 
 
 def compatible(previous, candidate):

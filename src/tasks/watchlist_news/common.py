@@ -70,9 +70,10 @@ def fingerprint():
     assets = {str(p.relative_to(ASSETS)): sha(p) for p in sorted(ASSETS.rglob('*'))
               if p.is_file() and p.suffix in ('.py', '.json', '.md') and '__pycache__' not in p.parts}
     from src.tasks import company_scope
+    from src.notifications import imessage, transport
     assets['src/tasks/append_journal.py'] = sha(ROOT / 'src/tasks/append_journal.py')
     assets['src/research_tools/capture.py'] = sha(ROOT / 'src/research_tools/capture.py')
-    for shared in (Path(company_scope.__file__),
+    for shared in (Path(company_scope.__file__), Path(imessage.__file__), Path(transport.__file__),
                    company_scope.REGISTRY, company_scope.CONTRACT, company_scope.CONTRACT.with_name('schema.json')):
         assets[str(shared.relative_to(company_scope.ROOT))] = sha(shared)
     return assets

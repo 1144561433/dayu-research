@@ -50,9 +50,9 @@ def build(g,table,series,modes,periods,window_refs,calendar=None):
         p=calendar[i];key=f"share-average|{p['end'] or p['label']}|{'ltm' if ltm else 'period'}"
         if ltm:
             window=calendar[i-steps+1:i+1]
-            if not all(q['start'] and q['end'] for q in window) or not partition(window,window[0]['start'],p['end']):
-                return table.missing(key,p,'input_pending','缺少连续、可核实的期初期末，不能按真实天数加权。',unit='shares')
             bounds=dict(start=window[0]['start'],end=p['end'],window_years=1)
+            if not all(q['start'] and q['end'] for q in window) or not partition(window,bounds['start'],p['end']):
+                return table.missing(key,bounds,'input_pending','缺少连续、可核实的期初期末，不能按真实天数加权。',unit='shares')
             refs=[denominator(j) for j in range(i-steps+1,i+1)]
             if steps==4 and p['slot'] in (2,4) and any(table.cells[r]['value'] is None for r in refs):
                 halves=[dict(start=window[k]['start'],end=window[k+1]['end']) for k in (0,2)]

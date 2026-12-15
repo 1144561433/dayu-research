@@ -68,11 +68,11 @@ def reconcile_notification_status(store, stable_key):
 
 外层改用 stdin **不保证用户自定义函数及其内部 AppleScript/子进程也不使用 argv 或日志**。由获授权调用方核查实际接口。工具不承诺消息送达。
 
-可通过 `Transport` Protocol 提供其他测试替身或适配器，使用 `TransportResult` 报告传输事实。`not_sent` 只能用于能证明未提交的调用前失败，不能用于网络超时或无确认。现行接受的 status/reason 配对见 `transport.py`、`core.py`；返回不符或抛普通异常一律视为 unknown。不直接调用适配器的 `send()` 执行业务通知，应使用持锁的 `send_once`。
+可通过 `Transport` Protocol 提供其他测试替身或适配器，使用 `TransportResult` 报告传输事实。`not_sent` 只能用于能证明未提交的调用前失败，不能用于网络超时或无确认。现行接受的 status/reason 配对见 `transport.py`、`core.py`；返回不符或抛普通异常一律视为 unknown。本包管理回执时统一使用持锁的 `send_once`。
 
 ## 从原入口复用的边界
 
-通知入口和回执由调用任务指定。已有固定入口时，禁止自行改用本包、并行发送或迁移原轮。
+通知入口和回执由调用任务指定。已有持锁、发送前落盘和防重的固定入口时，只能在原入口和原回执下复用传输适配器。禁止另建发送身份、并行发送或迁移原轮。
 
 接入前检查原通知记录及调度交付状态。已发送、sending、unknown 的旧运行禁止换 store/key 重新发送；已有旧流程的运行继续按其原回执处理。本包不把“新 store 没记录”解释为旧任务没发送。接入业务 state 时从本包回执同步真实状态，不把 submitted 改成 delivered，不因显示 pending 而调用旧入口补发。原任务配置禁用时调用方跳过发送。
 

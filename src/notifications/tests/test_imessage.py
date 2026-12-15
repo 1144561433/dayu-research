@@ -50,6 +50,7 @@ class TransportTests(unittest.TestCase):
 
     def test_response_classification(self):
         for returncode, stdout, status in ((0, 'unconfirmed', 'unknown'),
+                (0, '启动横幅 已提交 iMessage 发送请求', 'unknown'),
                 (1, '__notifications_v1_submitted__\n', 'unknown'),
                 (0, 'startup\n__notifications_v1_submitted__\n', 'submitted'),
                 (78, '__notifications_v1_no_interface__\n', 'not_sent')):

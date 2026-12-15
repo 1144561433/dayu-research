@@ -46,18 +46,18 @@ def _validate(instance, schema_file):
     jsonschema.Draft202012Validator(schema).validate(instance)
 
 
-def load_config(config_arg):
+def load_config(config_arg, *, standalone=False):
     p = ROOT / config_arg
     cfg = json.loads(p.read_bytes())
-    validate_config(cfg, p)
+    validate_config(cfg, p, standalone=standalone)
     return cfg
 
 
-def validate_config(cfg, p):
+def validate_config(cfg, p, *, standalone=False):
     _validate(cfg, "site-config.schema.json")
     root = (ROOT / cfg["site"]["outDir"]).resolve()
-    inputs = {p.resolve()}
-    targets = ["index.html"]
+    inputs = {p.resolve(), LOCAL_CONFIG.resolve()}
+    targets = ["index.html", "serve.py"] if standalone else ["index.html"]
     ids = set()
     for report in cfg["reports"]:
         if report["id"] in ids:
@@ -71,6 +71,8 @@ def validate_config(cfg, p):
     for name in targets:
         path = (root / name).resolve()
         key = str(path).casefold()
+        if standalone and Path(key).is_relative_to(Path(str(LIBRARY.resolve()).casefold())):
+            raise ValueError("正式报告库请使用 python -m src.web_transcript.library build --source 稿件.md")
         if (root not in path.parents or key in seen
                 or path.exists() and (not path.is_file() or path.stat().st_nlink > 1)):
             raise ValueError("站点路径越界或冲突 " + str(name))
@@ -120,6 +122,16 @@ def _link(line):
     return links
 
 
+AUDIO_EXTENSIONS = {".m4a", ".mp3", ".wav", ".ogg", ".flac", ".webm"}
+
+
+def _audio_link(url):
+    path = Path(unquote(url))
+    if not url or any(c in url for c in "?#") or urlsplit(url).scheme or path.is_absolute():
+        raise ValueError("音频链接须为相对路径")
+    return path
+
+
 def parse_markdown(text):
     """Parse the transcript dialect. Keep literal speech and the entire heading suffix."""
     preface, *sections = re.split(r"(?m)^##[ \t]+全文[ \t]*$", text)
@@ -155,19 +167,24 @@ def parse_markdown(text):
             if not urlsplit(data["sourceUrl"]).hostname:
                 raise ValueError("来源须为 HTTP(S) 链接")
             for url, label in links[1:]:
-                data["notes"].append(f"{label}：{url}" if urlsplit(url).scheme in {"http", "https"} else label)
+                address = urlsplit(url)
+                if not address.scheme and Path(unquote(address.path)).suffix.lower() in AUDIO_EXTENSIONS:
+                    if audio is not None:
+                        raise ValueError("每篇须明确一个播放音频")
+                    audio, data["audioLabel"] = _audio_link(url), label
+                else:
+                    data["notes"].append(f"{label}：{url}" if address.scheme in {"http", "https"} else label)
         elif key == "音频" and audio is None:
             links = _link(value)
             if len(links) != 1:
                 raise ValueError("每篇须明确一个播放音频")
             url, data["audioLabel"] = links[0]
             match = re.search(r"SHA-256[：:]\s*([a-fA-F0-9]{64})[。.]?$", value)
-            if not match or not url or any(c in url for c in "?#") or urlsplit(url).scheme:
-                raise ValueError("音频须给出相对路径和同一行的 SHA-256")
-            audio = Path(unquote(url))
-            if audio.is_absolute():
-                raise ValueError("音频链接须为相对路径")
-            data["audioHash"] = match[1].lower()
+            audio = _audio_link(url)
+            if match:
+                data["audioHash"] = match[1].lower()
+            elif "SHA-256" in value.upper():
+                raise ValueError("音频 SHA-256 格式不符")
         elif key in {"会议日期", "本地文档标识", "来源", "音频"} or line.startswith("#"):
             raise ValueError(f"重复或非法的稿首字段：{key}")
         elif key != "原文文件":
@@ -212,7 +229,7 @@ def validate_data(data):
 
 def audio_target(rep):
     suffix = Path(rep["audio"]).suffix.lower()
-    if suffix not in {".m4a", ".mp3", ".wav", ".ogg", ".flac", ".webm"}:
+    if suffix not in AUDIO_EXTENSIONS:
         raise ValueError("不支持的音频格式 " + suffix)
     return Path(rep.get("assetDir") or "assets/" + rep["id"]) / ("audio" + suffix)
 
@@ -357,9 +374,7 @@ def main(argv=None):
     args = ap.parse_args(argv)
 
     path = select_config(args.command, args.config)
-    cfg = load_config(path)
-    if (ROOT / cfg["site"]["outDir"]).resolve().is_relative_to(LIBRARY.resolve()):
-        ap.error("正式报告库请使用 python -m src.web_transcript.library build --source 稿件.md")
+    cfg = load_config(path, standalone=True)
     example = path == SAMPLE_CONFIG
     if example:
         print("离线演示，仅使用虚构样例。配置:", path.relative_to(ROOT))

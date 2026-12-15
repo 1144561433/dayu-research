@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import run as task
 from fixture_scope import fixture_init
 from src.tasks.company_scope import select
+from src.notifications.transport import TransportResult
 from common import read, sha, write
 from collect import query_text, snapshot, pages, rss, extract
 
@@ -138,7 +139,7 @@ class TaskTests(unittest.TestCase):
         state = read(self.base / 'state.json')
         state['runs'][run.name]['notification_status'] = 'submitted'
         write(self.base / 'state.json', state)
-        with patch.object(sys, 'stdin') as stdin, patch.object(task.subprocess, 'run') as sender:
+        with patch.object(sys, 'stdin') as stdin, patch.object(task.IMessageTransport, 'send') as sender:
             for record in (None, {}, {'status': 'blocked_missing_recipient'},
                            {'status': 'submitted', 'run_id': 'another'}):
                 if record is not None:
@@ -148,6 +149,17 @@ class TaskTests(unittest.TestCase):
             stdin.readline.assert_not_called()
             sender.assert_not_called()
             self.assertEqual(state, read(self.base / 'state.json'))
+
+    def test_earlier_cutoff_cannot_replace_a_gap_or_successful_coverage(self):
+        for hour, partial in ((9, True), (10, False)):
+            first = self.init(f'2026-10-27T{hour:02}:00:00+08:00')
+            self.reviewed(first, partial=partial)
+            task.finalize(first)
+            before = read(self.base / 'state.json')
+            with self.assertRaisesRegex(ValueError, '回退'):
+                self.init()
+            self.assertEqual(read(self.base / 'state.json'), before)
+            self.assertFalse((self.base / 'runs/20261027T080000000000+0800').exists())
 
     def test_failed_first_run_retains_old_gap(self):
         write(self.base / 'state.json', {'research': {'companies': {'test': {'last_successful_coverage_end': None,
@@ -312,6 +324,40 @@ class TaskTests(unittest.TestCase):
         rows = {c['name']: c for c in read(next_run / 'originals/watchlist.json')['companies']}
         self.assertEqual({name for name, c in rows.items() if c['enabled']}, {'甲', '丙', '丁'})
         self.assertEqual(rows['甲']['company_id'], 'hk_00999')
+
+    def test_old_ids_keep_their_own_windows_across_different_last_runs(self):
+        state = {'runs': {}, 'research': {'companies': {}}}
+        start = '2026-10-24T08:00:00+08:00'
+        for day, cid, name in ((25, 'old_a', '甲'), (26, 'old_b', '乙')):
+            ticker = 'ABCA' if day == 25 else 'ABCB'
+            self.register(name, 'NYSE ' + ticker)
+            prior = f'202610{day}T080000000000+0800'
+            run = self.base / 'runs' / prior
+            path = run / 'originals/watchlist.json'
+            write(path, {'companies': [dict(company_id=cid, display_name='旧' + name, enabled=True,
+                                            securities=[dict(market='US', ticker=ticker)])]})
+            write(run/'run.json', dict(run_id=prior, watchlist_sha256=sha(path)))
+            state['runs'][prior] = dict(scheduled_triggers=[])
+            state['research']['companies'][cid] = dict(last_run_id=prior, pending_gaps=[dict(window_start=start)])
+        write(self.base/'state.json', state)
+        write(self.sources, {'us_abca': dict(search_en='ABCA', search_zh='甲', official_urls=[])})
+        windows = read(self.registered_init()/'run.json')['windows']
+        self.assertEqual({k: v['start'] for k, v in windows.items()}, {'old_a': start, 'old_b': start})
+
+    def test_direct_ticker_match_cannot_bypass_snapshot_identity(self):
+        prior = '20261026T080000000000+0800'
+        run = self.base / 'runs' / prior
+        path = run / 'originals/watchlist.json'
+        self.register('甲', 'NYSE ABCA')
+        self.register('乙', 'NYSE ABCB')
+        rows = [dict(company_id='us_' + ticker.lower(), display_name=name, enabled=True,
+                     securities=[dict(market='US', ticker=ticker)]) for name, ticker in [('甲','ABCB'), ('乙','ABCA')]]
+        write(path, {'companies': rows})
+        write(run/'run.json', dict(run_id=prior, watchlist_sha256=sha(path)))
+        history = {row['company_id']: dict(last_run_id=prior) for row in rows}
+        write(self.base/'state.json', dict(runs={prior: {'scheduled_triggers': []}}, research=dict(companies=history)))
+        with self.assertRaisesRegex(ValueError, '旧证券与登记主体冲突'):
+            self.registered_init()
 
     def test_old_display_alias_uses_verified_input_only(self):
         self.register('甲', '境外发行人、示例集团')
@@ -786,17 +832,32 @@ class TaskTests(unittest.TestCase):
         self.assertEqual([a['mode'] for a in attempts], ['headless', 'normal'])
         self.assertFalse(any(a['success'] for a in attempts))
 
+    def test_finalize_repairs_only_the_missing_run_index_once(self):
+        run = self.init()
+        self.reviewed(run, partial=True)
+        index = self.base/'运行记录.md'
+        index.mkdir()
+        with self.assertRaises(IsADirectoryError):
+            task.finalize(run)
+        index.rmdir()
+        before = (self.base/'state.json').read_bytes()
+        with patch.object(task, 'validate', side_effect=AssertionError('already reviewed')):
+            task.finalize(run)
+            task.finalize(run)
+        self.assertEqual(index.read_text().count('- ' + run.name), 1)
+        self.assertIn('1 家有缺口', index.read_text())
+        self.assertEqual(before, (self.base/'state.json').read_bytes())
+
     def test_notification_unknown_not_retried_and_input_not_persisted(self):
         import io
-        import subprocess
         run = self.init()
         self.reviewed(run)
         task.finalize(run)
         config = self.root / 'notify.json'
         write(config, {'enabled': True, 'persist_recipient': False, 'function_name': 'imessage'})
-        # Synthetic non-phone token, subprocess is mocked. No actual messaging.
+        # Synthetic non-phone token, the transport is mocked. No actual messaging.
         with patch.object(sys, 'stdin', io.StringIO('SECRET_TEST_TOKEN\n')), \
-             patch.object(task.subprocess, 'run', side_effect=subprocess.TimeoutExpired('fixture', 60)) as sender:
+             patch.object(task.IMessageTransport, 'send', return_value=TransportResult('unknown', 'timeout')) as sender:
             task.notify(run, config)
             task.notify(run, config, retry_not_sent=True)
             self.assertEqual(sender.call_count, 1)
@@ -813,7 +874,7 @@ class TaskTests(unittest.TestCase):
         write(config, {'enabled': True, 'persist_recipient': False, 'function_name': 'imessage'})
         with patch.object(task.sys, 'platform', 'linux'), \
              patch.object(task.sys, 'stdin') as stdin, \
-             patch.object(task.subprocess, 'run') as sender:
+             patch.object(task.IMessageTransport, 'send') as sender:
             stdin.readline.side_effect = AssertionError('must not read recipient')
             task.notify(run, config)
             task.notify(run, config, retry_not_sent=True)
@@ -824,7 +885,6 @@ class TaskTests(unittest.TestCase):
         self.assertEqual(read(run / 'run.json')['status'], 'finalized')
 
     def test_notification_includes_first_three_reviewed_major_titles(self):
-        from types import SimpleNamespace
         run = self.init()
         review = self.reviewed(run, partial=True)
         event = self.event(run)
@@ -835,30 +895,29 @@ class TaskTests(unittest.TestCase):
         task.finalize(run)
         config = self.root / 'notify.json'
         write(config, {'enabled': True, 'persist_recipient': False, 'function_name': 'imessage'})
-        with patch.object(sys, 'stdin', io.StringIO('fixture\nfixture\n')), patch.object(task.subprocess, 'run',
-                  return_value=SimpleNamespace(returncode=0, stdout='已提交 iMessage 发送请求')) as sender:
+        with patch.object(sys, 'stdin', io.StringIO('fixture\nfixture\n')), patch.object(task.IMessageTransport, 'send',
+                  return_value=TransportResult('submitted', 'acknowledged', 0)) as sender:
             write(review_path, dict(review, events=[]))
             with self.assertRaisesRegex(ValueError, '审核底稿已改变'):
                 task.notify(run, config)
             sender.assert_not_called()
             write(review_path, review)
             task.notify(run, config)
-            lines = sender.call_args.args[0][-1].splitlines()
+            lines = sender.call_args.args[-1].splitlines()
             self.assertEqual(lines[1:-1], ['• 合成事项1（媒体报道）', '• 合成事项2（未核实线索）', '• 合成事项3（媒体报道）'])
             self.assertEqual(lines[-1], read(run / 'run.json')['result']['summary_path'])
             task.notify(run, config, retry_not_sent=True)
             sender.assert_called_once()
 
     def test_confirmed_shell_start_failure_is_terminal_even_with_old_retry_flag(self):
-        import errno
         run = self.init()
         self.reviewed(run)
         task.finalize(run)
         config = self.root / 'notify.json'
         write(config, {'enabled': True, 'persist_recipient': False, 'function_name': 'imessage'})
         receipt = run / 'workpapers/notification.json'
-        failure = FileNotFoundError(errno.ENOENT, 'fixture', '/bin/zsh')
-        with patch.object(task.subprocess, 'run', side_effect=failure) as sender:
+        failure = TransportResult('not_sent', 'spawn_failed')
+        with patch.object(task.IMessageTransport, 'send', return_value=failure) as sender:
             with patch.object(sys, 'stdin', io.StringIO('fixture\n')):
                 task.notify(run, config)
             original = read(receipt)
@@ -906,19 +965,18 @@ class TaskTests(unittest.TestCase):
             task.validate(run, read(run / 'run.json'), review)
 
     def test_notification_missing_recipient_projects_then_original_run_can_send(self):
-        from types import SimpleNamespace
         run = self.init()
         self.reviewed(run)
         task.finalize(run)
         config = self.root / 'notify.json'
         write(config, {'enabled': True, 'persist_recipient': False, 'function_name': 'imessage'})
         rid = read(run / 'run.json')['run_id']
-        with patch.object(sys, 'stdin', io.StringIO('')), patch.object(task.subprocess, 'run') as sender:
+        with patch.object(sys, 'stdin', io.StringIO('')), patch.object(task.IMessageTransport, 'send') as sender:
             task.notify(run, config)
             sender.assert_not_called()
         self.assertEqual(read(self.base / 'state.json')['runs'][rid]['notification_status'], 'blocked_missing_recipient')
-        with patch.object(sys, 'stdin', io.StringIO('SYNTHETIC_TOKEN\n')), patch.object(task.subprocess, 'run',
-                return_value=SimpleNamespace(returncode=0, stdout='已提交 iMessage 发送请求')) as sender:
+        with patch.object(sys, 'stdin', io.StringIO('SYNTHETIC_TOKEN\n')), patch.object(task.IMessageTransport, 'send',
+                return_value=TransportResult('submitted', 'acknowledged', 0)) as sender:
             task.notify(run, config)
             task.notify(run, config)
             self.assertEqual(sender.call_count, 1)
@@ -941,7 +999,7 @@ class TaskTests(unittest.TestCase):
                 write(self.base / 'state.json', state)
                 write(run / 'workpapers/notification.json', {'status': status})
                 receipt_hash = sha(run / 'workpapers/notification.json')
-                with patch.object(sys, 'stdin') as stdin, patch.object(task.subprocess, 'run') as sender:
+                with patch.object(sys, 'stdin') as stdin, patch.object(task.IMessageTransport, 'send') as sender:
                     stdin.readline.side_effect = AssertionError('reconciliation must not read recipient')
                     task.notify(run, config)
                     before = sha(self.base / 'state.json')
@@ -967,7 +1025,7 @@ class TaskTests(unittest.TestCase):
                     write(self.base / 'state.json', state)
                     write(receipt, {'status': previous})
                 write(config, {'enabled': False, 'persist_recipient': False, 'function_name': 'imessage'})
-                with patch.object(sys, 'stdin') as stdin, patch.object(task.subprocess, 'run') as sender:
+                with patch.object(sys, 'stdin') as stdin, patch.object(task.IMessageTransport, 'send') as sender:
                     stdin.readline.side_effect = AssertionError('disabled must not read recipient')
                     task.notify(run, config)
                     saved = read(receipt)
@@ -1000,7 +1058,7 @@ class TaskTests(unittest.TestCase):
         state['active_run_id'] = 'newer-run'
         state.setdefault('runs', {})['newer-run'] = {'notification_status': 'pending'}
         write(state_path, state)
-        with patch.object(task.subprocess, 'run') as sender:
+        with patch.object(task.IMessageTransport, 'send') as sender:
             task.notify(run, config)
             sender.assert_not_called()
         expected = copy.deepcopy(state)
@@ -1041,7 +1099,7 @@ class TaskTests(unittest.TestCase):
         sample = self.root / 'news_notifications.sample.json'
         sample.write_text('{"enabled":true,"persist_recipient":false,"function_name":"imessage"}')
         with patch.object(task, 'NOTIFICATION_CONFIG', config), patch.object(task, 'NOTIFICATION_SAMPLE', sample), \
-                patch.object(sys, 'stdin') as stdin, patch.object(task.subprocess, 'run') as sender:
+                patch.object(sys, 'stdin') as stdin, patch.object(task.IMessageTransport, 'send') as sender:
             with self.assertRaisesRegex(ValueError, '样例不能启用'):
                 task.notify(run, config)
             stdin.readline.assert_not_called()
@@ -1054,7 +1112,7 @@ class TaskTests(unittest.TestCase):
         config = self.root / 'news_notifications.json'
         template = task.ROOT / 'config/schedule/news_notifications.sample.json'
         with patch.object(task, 'NOTIFICATION_CONFIG', config), patch.object(sys, 'stdin') as stdin, \
-                patch.object(task.subprocess, 'run') as sender:
+                patch.object(task.IMessageTransport, 'send') as sender:
             task.notify(run, config)
             stdin.readline.assert_not_called()
             sender.assert_not_called()
@@ -1080,7 +1138,7 @@ class TaskTests(unittest.TestCase):
                 config = self.root / 'notify.json'
                 write(config, {'enabled': True, 'skip_cron_time': '06:00'})
                 receipt = run / 'workpapers/notification.json'
-                with patch.object(sys, 'stdin') as stdin, patch.object(task.subprocess, 'run') as sender:
+                with patch.object(sys, 'stdin') as stdin, patch.object(task.IMessageTransport, 'send') as sender:
                     stdin.readline.side_effect = AssertionError('morning must not read recipient')
                     task.notify(run, config)
                     saved = read(receipt)
@@ -1098,7 +1156,6 @@ class TaskTests(unittest.TestCase):
                     sender.assert_not_called()
 
     def test_evening_and_manual_notifications_remain_eligible(self):
-        from types import SimpleNamespace
         cases = {'evening': (['2026-10-26T18:00:00+08:00'], []), 'manual': ([], ['manual'])}
         for name, (triggers, manual_ids) in cases.items():
             with self.subTest(name=name):
@@ -1111,9 +1168,9 @@ class TaskTests(unittest.TestCase):
                 config = self.root / 'notify.json'
                 write(config, {'enabled': True, 'skip_cron_time': '06:00',
                                'persist_recipient': False, 'function_name': 'imessage'})
-                response = SimpleNamespace(returncode=0, stdout='已提交 iMessage 发送请求')
+                response = TransportResult('submitted', 'acknowledged', 0)
                 with patch.object(sys, 'stdin', io.StringIO('SYNTHETIC_TOKEN\n')), patch.object(
-                        task.subprocess, 'run', return_value=response) as sender:
+                        task.IMessageTransport, 'send', return_value=response) as sender:
                     task.notify(run, config)
                     sender.assert_called_once()
                 self.assertEqual(read(run / 'workpapers/notification.json')['status'], 'submitted')
@@ -1124,14 +1181,13 @@ class TaskTests(unittest.TestCase):
         task.finalize(run)
         config = self.root / 'notify.json'
         write(config, {})
-        with patch.object(task.subprocess, 'run') as sender:
+        with patch.object(task.IMessageTransport, 'send') as sender:
             with self.assertRaisesRegex(ValueError, 'enabled'):
                 task.notify(run, config)
             sender.assert_not_called()
         self.assertFalse((run / 'workpapers/notification.json').exists())
 
     def test_notification_after_projection_failure_reconciles_without_second_send(self):
-        from types import SimpleNamespace
         run = self.init()
         self.reviewed(run)
         task.finalize(run)
@@ -1145,8 +1201,7 @@ class TaskTests(unittest.TestCase):
                     and value['runs'][rid]['notification_status'] == 'submitted'):
                 raise OSError('synthetic projection failure')
             return writer(path, value)
-        with patch.object(task.subprocess, 'run', return_value=SimpleNamespace(
-                returncode=0, stdout='已提交 iMessage 发送请求')) as sender:
+        with patch.object(task.IMessageTransport, 'send', return_value=TransportResult('submitted', 'acknowledged', 0)) as sender:
             with patch.object(sys, 'stdin', io.StringIO('SYNTHETIC_TOKEN\n')), \
                  patch.object(task, 'write', side_effect=fail_projection):
                 with self.assertRaises(OSError):

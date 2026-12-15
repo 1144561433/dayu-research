@@ -1,6 +1,6 @@
 # 自选股票新闻固定工程资产
 
-遵循任务定义 `config/schedule/tasks/自选股票新闻.md`。在项目根目录用 `.venv/bin/python src/tasks/watchlist_news/run.py` 调用。将代码、媒体来源表、[虚构公司来源样例](sources.sample.json)、模板和测试纳入 Git。本机 `sources.json` 不纳入 Git。缺失时按名单名称检索，官方入口留空并标为待核实，禁止将样例作为正式来源。禁止将工程代码复制到运行目录。保留历史运行中的旧脚本，禁止调用或覆盖旧脚本。
+遵循任务定义 `config/schedule/tasks/自选股票新闻.md`。在项目根目录用 `.venv/bin/python src/tasks/watchlist_news/run.py` 调用。将代码、媒体来源表、[虚构公司来源样例](sources.sample.json)、模板和测试纳入 Git。本机 `sources.json` 按接续后的 `company_id` 维护，不纳入 Git。缺失时按名单名称检索，官方入口留空并标为待核实，禁止将样例作为正式来源。禁止将工程代码复制到运行目录。保留历史运行中的旧脚本，禁止调用或覆盖旧脚本。
 
 启动本机 Chrome／Chromium 前（含自动回退），须按[本机浏览器启动与恢复](../../research_tools/BROWSER_RUNTIME.md)核对已验证的环境条件及浏览器复用范围。
 
@@ -12,7 +12,7 @@
 4. 选中正文、查找补充来源时，仅写 `workpapers/article_targets.json` 数据列表，例如 `[{"company_id":"us_example","key":"article-1","url":"https://example.org/news","kind":"article"}]`。执行 `run.py pages --run <run> --targets <targets路径> --name articles`。补查用不同 stage 名保留历史。访问成功但语义上正文不完整时，用同一目标文件、不同 `--name` 加 `--normal-only` 重试普通浏览器。禁止把字数或HTTP成功当内容审核通过。
 5. 执行 `run.py packet --run <run>`，提取候选原文入口、日期原值及各段JSON-LD，按公司生成分段审核索引。先读返回的主索引及相关公司索引，再按capture_id读取日期候选和带源行号正文。由Agent核定日期与文章的对应关系，完成筛选、事实核对及投资判断，填写 `workpapers/judgments.json` 和 `audit.md`；执行 `run.py assemble-review --run <run> --judgments workpapers/judgments.json` 组装未批准的review。完成正反向审核后，Agent亲自设置review的approved及reviewed_at。新轮组装时自动把实际查询覆盖版本和采用的官方原件写入 `discovery_evidence`。采集或依据变化时先保留原审核，复核变更并重新组装、审核，禁止只改哈希。旧轮沿原身份核查，缺少原索引依据且尚未固定终审时保留缺口。禁止将未经审核的候选标为已核实。每轮调用固定入口并编辑数据和底稿；修改固定工程资产时遵循任务定义中的维护条件。禁止按轮重新编写采集、生成或状态更新代码。
 6. 完成数据审核后执行 `run.py finalize --run <run>`，校验审核状态、公司范围、日期、引用原文、哈希及历史事件去重。将已采纳事实、必要来源和覆盖状态保存在 records/news，在 `output/news/<run_id>/` 仅生成 `自选股新闻汇总.md`。调用固定 `digest.py`，按任务的“汇总阅读格式”展示有采纳新闻公司的全部事件；禁止列出无采纳新闻的公司。每条显示具体标题、摘要、可能影响、后续关注及原文链接。开头使用可读的截止日期时间和时区，保留影响阅读的覆盖缺口；精确时间戳、覆盖计数和审核入口写入文末HTML注释。渲染后检查注释隐藏且事实限制可见。禁止将结构校验通过标为数据审核通过。保留失败公司的成功覆盖时间及所有待补窗口。已完成运行再次调用时，核对返回状态并结束本阶段，禁止重复生成产物。
-7. 由原调度线程调用 `run.py notify --run <run>`。缺少本机 `config/schedule/news_notifications.json` 时使用[默认关闭的通知样例](../../../config/schedule/news_notifications.sample.json)，不读号码也不启动发送程序。配置须明确布尔值 `enabled`，可选 `skip_cron_time` 使用 `HH:MM`。入口按原轮时区把最近一个已覆盖Cron与该时间比较，纯手动轮沿用发送规则。全局停用或时段命中时，父端传空标准输入，入口分别记 `skipped_disabled` 或 `skipped_schedule`，保存同次配置哈希，时段跳过另记匹配的触发及其时区。符合发送条件时，按任务要求重读 `~/.zshrc` 的 `imessage` 函数，通过结构化子进程参数及标准输入传入当前线程授权号码，禁止将号码写入文件、脚本、环境或日志。缺号时记录阻塞。`notification.json` 是权威回执，入口在共同任务锁内幂等同步到state。已有 `sending`、`submitted`、`unknown`、`not_sent`、`skipped_disabled` 或 `skipped_schedule` 回执时只对账，配置变化不重开已跳过的旧轮。同一业务run的iMessage最多尝试发送一次；失败或未确认也禁止重发，不得重跑研究或换身份绕过。Shell未启动的`not_sent`也保留原回执，不再重试；`--retry-not-sent`仅兼容旧调用，不能解锁终态。缺号但未尝试发送时，取得原授权号码后可首次发送。`submitted` 表示已提交，送达状态仍待确认。代码测试只用模拟通知。
+7. 由原调度线程调用 `run.py notify --run <run>`。缺少本机 `config/schedule/news_notifications.json` 时使用[默认关闭的通知样例](../../../config/schedule/news_notifications.sample.json)，不读号码也不启动发送程序。配置须明确布尔值 `enabled`，可选 `skip_cron_time` 使用 `HH:MM`。入口按原轮时区把最近一个已覆盖Cron与该时间比较，纯手动轮沿用发送规则。全局停用或时段命中时，父端传空标准输入，入口分别记 `skipped_disabled` 或 `skipped_schedule`，保存同次配置哈希，时段跳过另记匹配的触发及其时区。符合发送条件时，核对本机 imessage 函数与授权接口，固定入口仅复用[通知传输适配器](../../notifications/imessage.py)经标准输入传入授权号码和正文，按函数回执判定提交，禁止将号码写入文件、脚本、环境或日志。缺号时记录阻塞。`notification.json` 是权威回执，入口在共同任务锁内幂等同步到state。已有 `sending`、`submitted`、`unknown`、`not_sent`、`skipped_disabled` 或 `skipped_schedule` 回执时只对账，配置变化不重开已跳过的旧轮。同一业务run的iMessage最多尝试发送一次；失败或未确认也禁止重发，不得重跑研究或换身份绕过。Shell未启动的`not_sent`也保留原回执，不再重试；`--retry-not-sent`仅兼容旧调用，不能解锁终态。缺号但未尝试发送时，取得原授权号码后可首次发送。`submitted` 表示已提交，送达状态仍待确认。代码测试只用模拟通知。
 
 原调度线程创建或选定本轮run；委派研究子任务时，仅传入任务规则、本轮范围、固定截止/时区及研究路径。按 [任务的父子交接与通知回执](../../../config/schedule/tasks/自选股票新闻.md#父子交接与通知回执) 在预留manifest时固定 `task_context.news_run`，以固定入口的 `cutoff.astimezone(ZoneInfo(timezone)).strftime('%Y%m%dT%H%M%S%f%z')` 核定业务run_id，run_path为项目内 `records/news/runs/<业务run_id>`；父端随后init并读回核对。研究子任务完成检索、正文核对、审核及finalize，返回研究状态、缺口、产物入口和一项 `notify_news_completion` 父端交付声明，字段遵循任务定义。通知及涉及当前线程私密上下文的交付由原调度线程执行；禁止向研究子任务下传通知授权或私密上下文，研究子任务禁止调用notify及读取通知接口。父端先接纳并持久化交付，再按notification.json对账；研究已完成不等于通知已交付，缺号或未知通知状态不能触发研究重跑。
 
@@ -92,7 +92,7 @@ run.json已取消而state尚未同步时，以同一取消JSON重试；下一次
 ## 输入、状态及版本
 
 - init 调用[共用范围入口](../company_scope.py)，从 `records/companies/*.json` 读取登记身份，按[停用设置](../../../schemas/watchlist/v0.1.0/README.md)筛选。每次新轮重新读取，同轮接续只用 `originals/watchlist.json` 和 run.json 的 `watchlist_sha256`。快照包含登记身份、配置哈希、停用及未匹配名称和新闻 ID，不含公司操作记录。
-- 登记名关联原新闻 ID。首次接续用明确的市场和证券标识匹配已有 ID，必要时用已校验历史快照的显示名对照登记别名。冲突须核清。没有旧 ID 时按登记名生成稳定 ID。保留 identifiers 原文，结构化证券提示不替代官方身份核验。来源表只维护别名和候选入口，不能增删研究主体。入口受限或身份待核实时记录缺口，保留查源依据。
+- 登记名关联原新闻 ID。首次接续先按证券匹配历史 ID，必要时按各 ID 最后一次已核快照的证券或别名对照登记，冲突须核清。无历史匹配才使用对应来源表键或按登记名生成稳定 ID。保留 identifiers 原文，结构化证券提示不替代官方身份核验。来源表只维护别名和候选入口，不能增删研究主体。入口受限或身份待核实时记录缺口，保留查源依据。
 - 按任务书“自选股维护请求”调整停用，禁止把输出快照写回配置。
 - 在 `records/news/state.json` 保存跨运行状态，在 `records/news/runs/<run_id>/` 保存输入快照、原始网页、RSS、Raw data、审核底稿和日志。分别保存失败范围与成功覆盖；将已报未核实线索ID单独记入 `seen_unverified_event_ids`，与 `seen_event_ids` 合并查重，禁止将其标为已核实。删除或停用公司时保留历史记录。恢复同轮时使用名单快照，新一轮读取最新名单。
 - 在 `output/news/<run_id>/` 仅保存最终 `自选股新闻汇总.md`。将已采纳原文、Raw data、逐公司审核结果及状态保存到 records/news；解析和调试日志留 orch。禁止生成与汇总并列的 `summaries/` 或 `news/` 子目录。维护既有输出时，将这两个目录移入对应run的 `workpapers/retired_outputs/`；保存路径映射和字节哈希，更新历史兼容链接的目标。

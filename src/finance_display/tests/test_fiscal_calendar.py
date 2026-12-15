@@ -138,6 +138,23 @@ class FiscalCalendarTests(unittest.TestCase):
         scope=input_scope(g,request,cal)
         self.assertEqual(scope['bindings'],set(m['bindings']))
 
+        from src.finance_display.display_rows import build
+        m['metrics']={'revenue':dict(kind='flow',unit='money',currency='USD',definition_id='revenue',label='Revenue')}
+        table, series = Table('USD'), {}
+        for label, b in m['bindings'].items():
+            p=b['period']
+            b['candidates']=[]
+            series['revenue','reported',p['start'],p['end'],'original']=table.add(label,dict(
+                reference=label,value='100',period=p,unit='money',currency='USD',sources=[],notes=[]))
+        g.reader=SimpleNamespace(notes={},records={})
+        g.calendar, g.cash_comparisons, g.company_fcf, g.deferred_revenue, g.links=cal, {}, None, None, {}
+        pages, *_=build(g,table,series,cal.first,cal.last)
+        self.assertEqual(len(pages),9)
+        prior=table.cells['share-average|2023-01-28|ltm']
+        self.assertIsNone(prior['period']['start'])
+        self.assertEqual(prior['reason'],'input_pending')
+        self.assertEqual(table.cells[cal.last]['value'],'100')
+
     def test_conflicting_fiscal_dates_cannot_select_arbitrary_metric(self):
         h1,h2=june_year(2024)
         bad=mapping([h1,h2])

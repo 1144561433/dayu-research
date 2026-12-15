@@ -256,6 +256,12 @@ class ContractTests(unittest.TestCase):
                 forbidden = root / "data/packet.json"
                 self.assertEqual(merger.main(base + ["--output", str(forbidden)]), 1)
                 self.assertFalse(forbidden.exists())
+                empty = root / "empty.json"
+                empty.write_text("null")
+                for inputs in (["--current", str(empty), "--incoming", str(incoming)], ["--incoming", str(empty)]):
+                    dest = output.with_name("null.json")
+                    self.assertEqual(merger.main(inputs + ["--project-root", str(root), "--output", str(dest)]), 1)
+                    self.assertFalse(dest.exists())
                 incoming.write_text('{"broken": true}')
                 failed = root / "orch/workpapers/test/failed.json"
                 self.assertEqual(merger.main(base + ["--output", str(failed)]), 1)

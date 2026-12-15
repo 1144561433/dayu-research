@@ -17,7 +17,7 @@ from frozen_records import check_update
 def prepare_update(current, incoming, replace_ids=(), *, authorized_ids=(), instruction_ref=None):
     """Reuse identical records, append new IDs, and require explicit corrections."""
     for label, packet in [("incoming", incoming), ("current", current)]:
-        if packet is not None:
+        if label == "incoming" or packet is not None:
             errors = validate_bundles([(label, packet)])
             if errors:
                 raise ValueError("\n".join(errors))
@@ -73,6 +73,8 @@ def main(argv=None):
         if not output.is_relative_to(workpapers):
             raise ValueError("候选包必须写入项目 orch/workpapers/ 下")
         current = load_json(args.current) if args.current else None
+        if args.current is not None and current is None:
+            raise ValueError("已指定的当前包不得为 null")
         incoming = load_json(args.incoming)
         candidate = prepare_update(current, incoming, args.replace_id,
                                    authorized_ids=args.user_authorized_id,

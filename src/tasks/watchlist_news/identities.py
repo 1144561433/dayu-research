@@ -3,24 +3,29 @@ import hashlib
 import json
 import re
 
-from src.tasks.company_scope import aliases, encoded, select
+from src.tasks.company_scope import encoded, match_legacy_company, select
 
 
-def _legacy_names(base, history):
-    """Consult the last hash-bound input only for old IDs without a market match."""
-    prior = max((item['last_run_id'] for item in history.values()
-                 if item.get('last_run_id') and not item.get('registry_name')), default=None)
-    if not prior or not re.fullmatch(r'[0-9]+T[0-9]+[+-][0-9]+', prior):
-        return {}
-    run = base / 'runs' / prior
-    meta = json.loads((run / 'run.json').read_bytes())
-    if meta.get('company_scope_version') or not meta.get('watchlist_sha256'):
-        return {}
-    snapshot = (run / 'originals/watchlist.json').read_bytes()
-    if hashlib.sha256(snapshot).hexdigest() != meta['watchlist_sha256']:
-        raise ValueError('旧新闻身份快照校验失败')
-    return {c['company_id']: c['display_name'].split('（')[0]
-            for c in json.loads(snapshot)['companies'] if c['company_id'] in history}
+def _legacy_names(base, history, companies):
+    """Resolve each unbound ID against its own last hash-bound input."""
+    by_run = {}
+    for cid, item in history.items():
+        prior = item.get('last_run_id')
+        if prior and not item.get('registry_name') and re.fullmatch(r'[0-9]+T[0-9]+[+-][0-9]+', prior):
+            by_run.setdefault(prior, set()).add(cid)
+    names = {}
+    for prior, ids in by_run.items():
+        run = base / 'runs' / prior
+        meta = json.loads((run / 'run.json').read_bytes())
+        if meta.get('company_scope_version') or not meta.get('watchlist_sha256'):
+            continue
+        snapshot = (run / 'originals/watchlist.json').read_bytes()
+        if meta.get('run_id') != prior or hashlib.sha256(snapshot).hexdigest() != meta['watchlist_sha256']:
+            raise ValueError('旧新闻身份快照校验失败')
+        for row in json.loads(snapshot)['companies']:
+            if row['company_id'] in ids:
+                names[row['company_id']] = match_legacy_company({'securities': [], **row}, companies)
+    return names
 
 
 def news_input(directory, watchlist, history, sources, base):
@@ -31,21 +36,22 @@ def news_input(directory, watchlist, history, sources, base):
             if name in pinned:
                 raise ValueError(f'多个新闻 ID 绑定同一登记名：{name}')
             pinned[name] = cid
-    known = set(history) | set(sources)
     legacy = None
     assigned = set()
     for company in scope['companies']:
         name = company['name']
         codes = {f"{s['market']}_{s['ticker']}".lower() for s in company['securities']}
-        matches = codes & known
         if name in pinned:
             cid = pinned[name]
         else:
-            if not matches and history:
-                if legacy is None:
-                    legacy = _legacy_names(base, history)
-                labels = aliases(company)
-                matches = {key for key, label in legacy.items() if label in labels}
+            if legacy is None:
+                legacy = _legacy_names(base, history, {c['name']: c for c in scope['companies']})
+            matches = {key for key, label in legacy.items() if label == name}
+            matches.update(codes & history.keys())
+            if any(key in legacy and legacy[key] != name for key in matches):
+                raise ValueError(f'旧证券与登记主体冲突：{name}')
+            if not matches:
+                matches = codes & sources.keys()
             if len(matches) > 1:
                 raise ValueError(f'登记主体匹配多个新闻 ID，请核实：{name}')
             cid = next(iter(matches), 'registry_' + hashlib.sha256(name.encode()).hexdigest()[:24])

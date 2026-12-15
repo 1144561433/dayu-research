@@ -61,6 +61,8 @@ def validate_receipt(receipt):
     if type(receipt.get("audio_stream_index")) is not int or receipt["audio_stream_index"] < 0:
         raise ValueError("Invalid audio_stream_index")
     interval = receipt.get("actual_sample_interval")
+    if interval is None and (receipt["operation"] == "clip" or receipt.get("requested_interval") is not None):
+        raise ValueError("Clips require actual sample boundaries")
     if interval is not None:
         if not isinstance(interval, dict):
             raise ValueError("Invalid actual_sample_interval")
@@ -75,6 +77,8 @@ def validate_receipt(receipt):
             count = decoded.get("sample_count") if isinstance(decoded, dict) else None
             if type(count) is not int or last > count or (receipt["operation"] == "prepare" and (first, last) != (0, count)):
                 raise ValueError("Sample interval outside decoded source")
+            if "duration_seconds" in decoded and decoded["duration_seconds"] != count / SAMPLE_RATE:
+                raise ValueError("Decoded duration does not match sample count")
         requested = receipt.get("requested_interval")
         if requested is not None:
             if not isinstance(requested, dict) or receipt["operation"] != "clip":

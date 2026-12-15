@@ -2,7 +2,6 @@
 from __future__ import annotations
 import hashlib
 import importlib.util
-import re
 from schemas import publication
 from copy import deepcopy
 from datetime import date
@@ -279,28 +278,28 @@ class PublishedCompany:
                     return cell
         cell.value = product(value, scale)
         if reported_growth:
-            dimensions = context.get('dimensions', [])
-            if any(d['name'] == '比较基础' and d['value'] in ('环比', '環比') for d in dimensions):
+            growth = binding.get('issuer_yoy')
+            # An explicit contrary comparison defeats the mapping. A label alone cannot qualify it.
+            comparisons = [d['value'] for d in context.get('dimensions', [])]
+            if growth:
+                comparisons.append(growth['comparison'])
+            if any(s.strip().casefold() in ('环比', '環比', 'qoq', 'quarter-over-quarter') for s in comparisons):
                 cell.value, cell.reason, cell.detail = None, 'scope_pending', '正式记录的比较基础与所请求的同比不同'
                 return cell
-            changes = [d['value'] for d in dimensions if d['name'] == '原文变动']
-            if changes:
-                match = re.fullmatch(r'(?:同比)?(增長|增长|上升|增加|下降|下跌|減少|减少)\s*([+−-]?\d+(?:\.\d+)?)\s*[%％]', changes[0].strip())
-                if (len(changes) != 1 or not percent_unit or not match
-                        or decimal(match[2].replace('−','-')).copy_abs() != value.copy_abs()):
-                    cell.value, cell.reason, cell.detail = None, 'scope_pending', '正式变动方向或幅度与所选同比记录尚未核平'
-                    return cell
-                decrease = match[1] in ('下降','下跌','減少','减少')
-                if (not decrease and (value < 0 or match[2].startswith(('-', '−')))
-                        or decrease and match[2].startswith('+')):
-                    cell.value, cell.reason, cell.detail = None, 'scope_pending', '原披露同比方向与符号冲突'
-                    return cell
-                if decrease and value > 0:
-                    raw = deepcopy(cell)
-                    raw.unit = 'number'
-                    calculation_step(cell, 'scale', [raw], factor='-1')
-                    cell.value = cell.value.copy_negate()
-                cell.notes.append({'kind':'scope','text':'正式披露变动方向：'+changes[0]})
+            raw_text = record['value']['raw'].lstrip()
+            if (not growth or (growth['sign'] != 'signed' and value < 0)
+                    or (raw_text.startswith(('+', '＋')) and (growth['sign'] == 'decrease' or value < 0))
+                    or (raw_text.startswith(('-', '−', '－')) and value > 0)):
+                cell.value, cell.reason, cell.detail = None, 'scope_pending', '原披露同比方向与数值符号待核'
+                return cell
+            if growth['sign'] == 'decrease' and value:
+                raw = deepcopy(cell)
+                raw.unit = 'number'
+                calculation_step(cell, 'scale', [raw], factor='-1')
+                cell.value = cell.value.copy_negate()
+                cell.origin = 'derived'
+                cell.formula = '原披露下降幅度转为有符号同比（乘以−1）'
+            cell.notes.append({'kind': 'scope', 'text': growth['comparison'] + ' · ' + binding['sign_meaning']})
         cell.notes.append({'kind': 'display_scale', 'factor': str(scale),
                            'reported_unit': context['unit'], 'reported_scale': context['scale']})
         if conversion and conversion['origin'] == 'derived':
@@ -318,7 +317,8 @@ class PublishedCompany:
             calculation_step(cell, 'scale', [raw_percent], divisor='100')
             cell.value = product(cell.value,'0.01')
             cell.origin = 'derived'
-            cell.formula = '原披露百分数转为比率值（除以100）'
+            cell.formula = ((raw_percent.formula + '，再除以100') if raw_percent.origin == 'derived'
+                            else '原披露百分数转为比率值（除以100）')
         if binding.get('normalized') is not None:
             cell = self.normalize(cell, record, binding['normalized'])
         return cell
