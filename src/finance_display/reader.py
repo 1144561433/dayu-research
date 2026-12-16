@@ -26,6 +26,31 @@ normalize_validator = load_module('display_normalize', 'schemas/normalize/v0.2.0
 shares = load_module('display_shares', 'schemas/reading-notes/v0.1.0/share_basis.py')
 
 
+def _adjustment_impact(cell, record, amount):
+    """Scale a direct adjustment in the same share basis as its target."""
+    if amount['currency'] != cell.currency or decimal(amount['scale']) <= 0:
+        raise ValueError('调整币种/数量级与目标不符')
+    impact = product(amount['value'], amount['scale'])
+    raw_unit = record['context']['unit']
+    share_unit = f"{cell.currency}/shares"
+    if cell.unit == 'per_share' or share_unit in (raw_unit, amount['unit']):
+        if (cell.unit != 'per_share' or not cell.currency or raw_unit != share_unit
+                or amount['unit'] != share_unit):
+            raise ValueError('每股调整与目标的币种及每股单位须一致')
+        for note in cell.notes:
+            if note.get('kind') == 'share_conversion':
+                conversion = note['conversion']
+                if conversion['record_id'] != record['id']:
+                    raise ValueError('每股调整与股份换算目标不符')
+                factor = conversion['factor']
+                with precision_context(impact, factor['numerator'], factor['denominator']):
+                    return impact * decimal(factor['numerator']) / decimal(factor['denominator'])
+        return impact
+    if cell.unit != 'money' or raw_unit in ('%', 'percent', 'percentage'):
+        raise ValueError('货币金额Normalize调整只能作用于货币金额目标')
+    return impact
+
+
 def _record_limitation(note, rid):
     return {'kind': 'reading_limitation', 'note_id': note['id'], 'target_record_id': rid,
             'text': note['summary'], 'scope': note['scope'], 'note': deepcopy(note)}
@@ -380,8 +405,6 @@ class PublishedCompany:
                 raise ValueError('调整和目标实际期间/时点不一致')
             execution = adjustment.get('execution')
             unavailable = execution is not None and execution['status'] == 'unavailable'
-            if adjustment['adjust'] and not unavailable and (cell.unit != 'money' or record['context']['unit'] in ('%', 'percent', 'percentage')):
-                raise ValueError('货币金额Normalize调整只能作用于货币金额目标')
             for source_ref in adjustment['sources']:
                 public_day = self.normalize_source_day(source_ref)
                 if public_day is None or public_day.isoformat() > self.as_of:
@@ -414,10 +437,7 @@ class PublishedCompany:
                     decisions.append(decision_result(adjustment, 'unavailable', effect_key=key))
                     continue
                 keys.append(key)
-                amount = adjustment['amount']
-                if amount['currency'] != cell.currency or decimal(amount['scale']) <= 0:
-                    raise ValueError('调整币种/数量级与目标不符')
-                impact = product(amount['value'],amount['scale'])
+                impact = _adjustment_impact(cell, record, adjustment['amount'])
                 signed = impact if adjustment['direction'] == 'add' else impact.copy_negate()
                 cell.value = addition(cell.value,signed)
                 cell.effect_amounts[key] = signed
