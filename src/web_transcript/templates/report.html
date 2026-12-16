@@ -123,7 +123,7 @@ body.only-en .en-block { margin: 0 }
       <time id="fDate"></time>
       <span id="tickerText"></span>
       <span id="fCount"></span>
-      <span>中英对照</span>
+      <span>__LANGUAGE__</span>
     </div>
   </div>
 </header>
@@ -151,8 +151,8 @@ body.only-en .en-block { margin: 0 }
 
 <div class="layout wrap">
   <nav class="toc" aria-label="段落目录">
-    <span class="eyebrow">时间轴</span>
-    <button type="button" class="toc-toggle" aria-expanded="false" aria-controls="tocList">时间轴<span aria-hidden="true">⌄</span></button>
+    <span class="eyebrow">__CONTENTS__</span>
+    <button type="button" class="toc-toggle" aria-expanded="false" aria-controls="tocList">__CONTENTS__<span aria-hidden="true">⌄</span></button>
     <div id="tocList" class="toc-links"></div>
   </nav>
   <main class="stream" id="stream"></main>
@@ -201,6 +201,10 @@ body.only-en .en-block { margin: 0 }
   }else{ $('.preface').hidden=true; }
 
   if(D.audioFile){ $('#audio').src = D.audioFile; } else { $('.player').style.display='none'; }
+  if(D.language==='zh'){
+    $('#langSeg').style.display='none';
+    $('#expandBtn').style.display='none';
+  }
 
   const tocToggle = $('.toc-toggle');
   tocToggle.addEventListener('click',function(){
@@ -219,7 +223,7 @@ body.only-en .en-block { margin: 0 }
     stream.innerHTML=''; toc.innerHTML='';
     var shown=0;
     D.segments.forEach(function(seg,i){
-      var hay=(seg.en+' '+seg.cn+' '+seg.speaker).toLowerCase();
+      var hay=((seg.en||'')+' '+seg.cn+' '+seg.speaker).toLowerCase();
       if(q && hay.indexOf(q)<0) return;
       shown++;
       var id='seg-'+i;
@@ -236,7 +240,7 @@ body.only-en .en-block { margin: 0 }
           '<span class="spkname">'+esc(seg.speaker)+'</span>'+
           '<button class="copy" data-copy="'+i+'">复制本段</button>'+
         '</div>'+
-        '<div class="en-block"><span class="lang-tag">English</span><div class="en-text">'+esc(seg.en)+'</div></div>'+
+        (seg.en ? '<div class="en-block"><span class="lang-tag">English</span><div class="en-text">'+esc(seg.en)+'</div></div>' : '')+
         '<div class="cn-block"><span class="lang-tag">中文</span><div class="cn-text">'+esc(seg.cn)+'</div></div>';
       stream.appendChild(art);
       // 目录
@@ -293,7 +297,7 @@ body.only-en .en-block { margin: 0 }
     if(ts){ var a=$('#audio'); if(a.src){ a.currentTime=+ts.dataset.seek; a.play().catch(function(){}); } return; }
     var cp=e.target.closest('.copy');
     if(cp){ var seg=D.segments[+cp.dataset.copy];
-      var txt='【'+timeLabel(seg)+' '+seg.speaker+'】\nEN: '+seg.en+'\n中: '+seg.cn;
+      var txt='【'+timeLabel(seg)+' '+seg.speaker+'】\n'+(seg.en?'EN: '+seg.en+'\n中: ':'')+seg.cn;
       navigator.clipboard.writeText(txt).then(function(){var o=cp.textContent;cp.textContent='已复制 ✓';setTimeout(function(){cp.textContent=o},1400)});
     }
   });

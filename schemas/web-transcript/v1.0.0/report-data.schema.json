@@ -8,7 +8,13 @@
   "additionalProperties": true,
   "if": {"required": ["audioFile"], "properties": {"audioFile": {"minLength": 1}}},
   "then": {"required": ["audioHash"], "properties": {"audioHash": {"minLength": 64}}},
+  "allOf": [{
+    "if": {"required": ["language"], "properties": {"language": {"const": "zh"}}},
+    "then": {"properties": {"segments": {"items": {"properties": {"en": {"type": "null"}}}}}},
+    "else": {"properties": {"segments": {"items": {"properties": {"en": {"type": "string", "pattern": "\\S"}}}}}}
+  }],
   "properties": {
+    "language": {"const": "zh", "description": "仅纯中文稿声明。省略时逐段英中配对。"},
     "title": {"type": "string", "minLength": 1, "description": "报告标题，用于页面 title 与 hero 主标题。"},
     "date": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "description": "报告/会议日期，ISO 日期；首页按此倒序排列。"},
     "material": {"type": "string", "description": "资料类型，如「炉边谈话」「业绩电话会」；显示在 hero 与首页标签。"},
@@ -36,8 +42,8 @@
           "startSec": {"type": ["integer", "null"], "minimum": 0, "description": "起点换算为秒，用于点击时间戳跳转播放。"},
           "speaker": {"type": "string", "pattern": "\\S", "description": "时间后完整的段头原文，含发言人、段号、原文定位和限制标注。"},
           "role": {"type": "string", "enum": ["host", "guest"], "description": "host=主持人侧配色，guest=嘉宾侧配色。"},
-          "en": {"type": "string", "pattern": "\\S", "description": "英文原文。"},
-          "cn": {"type": "string", "pattern": "\\S", "description": "中文译文。"}
+          "en": {"description": "英文原文。纯中文稿为 null。"},
+          "cn": {"type": "string", "pattern": "\\S", "description": "中文译文或中文原文。"}
         }
       }
     }

@@ -79,6 +79,15 @@ Three
                     self.build()
                 self.assertEqual(page.read_bytes(), previous)
 
+    def test_chinese_and_bilingual_segments_cannot_mix(self):
+        data, _ = site.parse_markdown(self.text)
+        data["segments"][0]["en"] = None
+        for lang in (None, "zh"):
+            if lang:
+                data["language"] = lang
+            with self.assertRaises(ValidationError):
+                site.validate_data(data)
+
     def test_explicit_unlocated_segment_keeps_text_and_no_seek(self):
         self.src.write_text(self.text.replace("00:01-00:02 乙", "未定位 乙"))
         library.apply(self.build())

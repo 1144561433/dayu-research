@@ -12,7 +12,7 @@ FastAPI/Jinja2 工作台。股票列表与自选股新闻、公司公开活动�
 
 ## 公司活动与双语报告库
 
-“公司活动”汇总[公开活动](../../schemas/ir-public-events/v1.0.0/README.md)和[股东大会](../../schemas/shareholder-meeting-catalog/v1.0.0/README.md)。A 调用 [library.catalog](../web_transcript/library.py)，传入业务根目录，核对清单、底稿和本地站点。工作台列出场次、资料、限制和网页状态。清单尚未生成时可查看另一份，核验失败时显示警告。公司启停只影响相应任务后续收集，已收录的场次继续可见。
+“公司活动”汇总[公开活动](../../schemas/ir-public-events/v1.0.0/README.md)和[股东大会](../../schemas/shareholder-meeting-catalog/v1.0.0/README.md)。A 调用 [library.catalog](../web_transcript/library.py)，传入业务根目录，核对清单、底稿和本地站点。工作台列出场次、资料、限制和网页状态。报告库兼容双语对照和中文原文。只有附件时按[中文原文网页](../../handbook/活动双语译稿与网页.md#中文原文网页)人工核对，首次制页前保持待核。清单尚未生成时可查看另一份，核验失败时显示警告。公司启停只影响相应任务后续收集，已收录的场次继续可见。
 
 旧安装需把[样例](../../config/website.sample.json)中的 `execution.protocols.activity` 加到本机配置，按[更新生效表](#首次安装与更新生效)重新冻结并切换服务。未登记时可阅读。新任务在“公司活动”选择缺篇或旧版，按弹窗核对全部所选场次后提交。A 复核来源清单、场次 ID、稿件、配对录音和网页状态，将选择与本次要求保存在同一请求中。输入或状态变化时刷新后重选。接续从“执行记录”进入，沿用原请求。
 

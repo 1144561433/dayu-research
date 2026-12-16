@@ -57,6 +57,15 @@ def reading(event, sha256=None):
     return text
 
 
+def attachment(event, sha256):
+    """A reviewed Chinese document may be the only available text."""
+    items = event["materials"]
+    matches = [m for m in items if m["kind"] == "attachment" and m["sha256"] == sha256]
+    if len(matches) != 1 or any(m["kind"] != "attachment" for m in items):
+        raise ValueError("须核实仅有附件的场次及指定的中文原件版本")
+    return matches[0]
+
+
 def candidates(event, reports, previous):
     """Match bound IDs first. Legacy path, recording and label hints are review-only."""
     bound = [r for r in reports if r.get("publicEvent", {}).get("event_id") == event["event_id"]]
@@ -87,6 +96,9 @@ def candidates(event, reports, previous):
 
 
 def bind(event, checks, text, rep, data, inputs):
+    chinese = data.get("language") == "zh"
+    if text["kind"] == "attachment" and not chinese:
+        raise ValueError("仅允许已核中文原文绑定附件")
     if data["date"] != event["event_date"] or (
             Path(rep["sourceMd"]).parts[:2] != Path(text["path"]).parts[:2]):
         raise ValueError("对照稿与清单公司目录或活动日期不符")
@@ -94,9 +106,11 @@ def bind(event, checks, text, rep, data, inputs):
         raise ValueError("对照稿录音与清单阅读稿配对不符")
     inputs.update(files(event["source"], checks))
     inputs[text["path"]] = text["sha256"]
-    rep["publicEvent"] = dict(event_id=event["event_id"], catalog_sha256=checks["json_sha256"],
-                              reading_sha256=text["sha256"], audio_sha256=text.get("audio_sha256"),
-                              bilingual_sha256=inputs[rep["sourceMd"]])
+    binding = dict(event_id=event["event_id"], catalog_sha256=checks["json_sha256"],
+                   audio_sha256=text.get("audio_sha256"))
+    binding[text["kind"] + "_sha256"] = text["sha256"]
+    binding["chinese_sha256" if chinese else "bilingual_sha256"] = inputs[rep["sourceMd"]]
+    rep["publicEvent"] = binding
 
 
 def inspect(event, reports, previous, digest):
@@ -105,11 +119,17 @@ def inspect(event, reports, previous, digest):
     result = dict(event, status="待核", candidates=[
         dict(id=r["id"], html=r["html"], localId=previous[r["id"]].get("localId"))
         for r in matches])
+    bound = matches[0].get("publicEvent", {}) if len(matches) == 1 else {}
     try:
-        text = reading(event)
+        if "attachment_sha256" in bound and all(m["kind"] == "attachment" for m in event["materials"]):
+            text = attachment(event, bound["attachment_sha256"])
+        else:
+            text = reading(event)
     except ValueError as exc:
         return dict(result, reason=str(exc))
-    result.update(reading_sha256=text["sha256"], audio_sha256=text.get("audio_sha256"))
+    key = text["kind"] + "_sha256"
+    result[key] = text["sha256"]
+    result["audio_sha256"] = text.get("audio_sha256")
     if not event["event_date"]:
         return dict(result, reason="活动日期待核")
     if not matches:
@@ -117,13 +137,14 @@ def inspect(event, reports, previous, digest):
     if len(matches) != 1 or "publicEvent" not in matches[0]:
         return dict(result, reason="旧篇身份或底本版本待核")
     rep = matches[0]
-    old = rep["publicEvent"]
+    old = bound
     page = previous[rep["id"]]
     if page["date"] != event["event_date"] or (page.get("audioHash") or None) != old.get("playback_sha256", old["audio_sha256"]):
         return dict(result, reason="旧篇日期或录音与关联不一致")
-    if any(old[k] != result[k] for k in ("reading_sha256", "audio_sha256")):
+    if any(old.get(k) != result[k] for k in (key, "audio_sha256")):
         return dict(result, status="旧版")
+    draft_key = "chinese_sha256" if page.get("language") == "zh" else "bilingual_sha256"
     current = digest(rep.get("sourceMd", ""))
-    if not current:
-        return dict(result, reason="对照稿待核")
-    return dict(result, status="同版" if current == old["bilingual_sha256"] else "旧版")
+    if not current or draft_key not in old or (text["kind"] == "attachment" and current != old[draft_key]):
+        return dict(result, reason="网页底稿待核")
+    return dict(result, status="同版" if current == old[draft_key] else "旧版")

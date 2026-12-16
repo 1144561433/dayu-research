@@ -107,6 +107,44 @@ class EventTests(unittest.TestCase):
             library.catalog(root=other, source="all")
         self.assertEqual(library.ROOT, self.root)
 
+    def test_reviewed_chinese_attachment_keeps_its_own_identity(self):
+        args = self.meeting(attachment=True)
+        args["attachment_sha256"] = args.pop("reading_sha256")
+        src = self.root / "1财报/Example/问答.md"
+        src.write_text("# 问答\n会议日期：2026-03-02。资料：中文纪要。\n正文语言：中文\n"
+                       "来源：参会者提供\n\n## 全文\n\n### 未定位 A1 · 第 2 页\n\n第一段。\n\n第二段。")
+        with self.assertRaisesRegex(ValueError, "中文原文"):
+            library.build([self.src], **args)
+        with self.assertRaisesRegex(ValueError, "原件版本"):
+            library.build([src], **{**args, "attachment_sha256": "0"*64})
+        library.apply(library.build([src], **args))
+        report, = json.loads(self.cfg.read_bytes())["reports"]
+        self.assertNotIn("reading_sha256", report["publicEvent"])
+        self.assertEqual(report["publicEvent"]["chinese_sha256"], catalog.digest(src))
+        page = BeautifulSoup((self.out / report["html"]).read_text(), "html.parser")
+        data = json.loads(page.select_one("#payload").string)
+        self.assertEqual(data["sourceUrl"], "")
+        self.assertEqual(data["sourceLabel"], "参会者提供")
+        self.assertIsNone(data["segments"][0]["en"])
+        self.assertEqual(data["segments"][0]["cn"], "第一段。\n\n第二段。")
+        self.assertIn("中文原文", page.get_text())
+        self.assertIn("中文原文", (self.out / "index.html").read_text())
+        library.apply(library.restyle())
+        self.assertEqual(library.catalog(source="meetings")["events"][0]["status"], "同版")
+        src.write_text("changed")
+        self.assertEqual(library.catalog(source="meetings")["events"][0]["status"], "待核")
+
+    def test_chinese_reading_requires_explicit_language_and_consistent_segments(self):
+        self.src.write_text(self.src.read_text().replace("来源：", "正文语言：中文\n来源："))
+        with self.assertRaisesRegex(ValueError, "中文原文"):
+            library.build([self.src], **self.args)
+        self.src.write_text(self.src.read_text().replace("Hello\n\n", ""))
+        library.apply(library.build([self.src], **self.args))
+        self.assertEqual(self.row()["status"], "同版")
+        with self.assertRaisesRegex(ValueError, "仅有附件"):
+            library.build([self.src], event_id=self.args["event_id"], catalog_sha256=self.args["catalog_sha256"],
+                          attachment_sha256=self.text["sha256"])
+
     def test_transfer_during_combined_read_requires_retry(self):
         read = catalog.read_catalog
 

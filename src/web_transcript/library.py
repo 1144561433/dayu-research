@@ -69,8 +69,8 @@ def _match(reports, previous, path, data):
         data["localId"] = (_identity(previous[prior["id"]]) if prior else
                            "local-" + hashlib.sha256(path.encode()).hexdigest()[:20])
     key = _identity(data)
-    if not key or not data.get("sourceUrl") or not data.get("material"):
-        raise ValueError("须填写稳定的本地文档标识、资料和公开来源")
+    if not key or not data.get("sourceLabel") or not data.get("material"):
+        raise ValueError("须填写稳定的本地文档标识、资料和来源")
     matches = [r for r in reports if r.get("sourceMd") == path or _identity(previous[r["id"]]) == key]
     if len(matches) > 1:
         raise ValueError("同一稿件匹配多篇，须核实原文档标识和路径")
@@ -246,7 +246,7 @@ def catalog(event_ids=None, *, source="public", root=None):
 
 
 def build(sources, *, local_id=None, source="public", event_id=None, catalog_sha256=None,
-          reading_sha256=None, continuous_audio=False):
+          reading_sha256=None, attachment_sha256=None, continuous_audio=False):
     """Fix the comparison baseline before preparing the candidate. No lock during review."""
     if continuous_audio and not event_id:
         raise ValueError("调整站内播放时间轴须绑定清单活动及原录音")
@@ -254,13 +254,13 @@ def build(sources, *, local_id=None, source="public", event_id=None, catalog_sha
         raise ValueError("指定旧篇标识时只接收一份修订稿")
     if source not in events.CATALOGS:
         raise ValueError("构建须指定单份清单")
-    if source != "public" or any(x is not None for x in (event_id, catalog_sha256, reading_sha256)):
-        if not event_id or not catalog_sha256 or not reading_sha256 or len(sources) != 1:
-            raise ValueError("清单构建须指定一篇对照稿、活动 ID、清单和阅读稿 SHA-256")
+    if source != "public" or any(x is not None for x in (event_id, catalog_sha256, reading_sha256, attachment_sha256)):
+        if not event_id or not catalog_sha256 or bool(reading_sha256) == bool(attachment_sha256) or len(sources) != 1:
+            raise ValueError("清单构建须指定一篇稿件、活动 ID、清单及阅读稿或附件 SHA-256")
         checks, (event,) = events.select(ROOT, [event_id], source=source)
         if checks["json_sha256"] != catalog_sha256:
             raise ValueError("清单版本已变化，请核对原选篇")
-        text = events.reading(event, reading_sha256)
+        text = events.attachment(event, attachment_sha256) if attachment_sha256 else events.reading(event, reading_sha256)
     with locked(CONFIG):
         cfg = _current()
         config_hash = _digest(CONFIG)
@@ -334,7 +334,13 @@ def _preview(cfg, data_by_id, selected, before, owners, inputs, config_hash, con
     preview = folder / "site"
     preview.mkdir()
     settings = {**site.SITE_DEFAULTS, **cfg["site"]}
-    if settings["title"] == "活动双语报告库":
+    if any(d.get("language") == "zh" for d in data_by_id.values()):
+        if settings["title"] in ("活动双语报告库", "公司活动双语报告库"):
+            settings["title"] = "公司活动报告库"
+        settings["subtitle"] = cfg["site"].get("subtitle", "按场次阅读原文或双语对照，有录音时可逐段回听。")
+        if "facts" not in cfg["site"]:
+            settings["facts"] = [settings["facts"][0], {"k": "格式", "v": "双语 / 中文"}]
+    elif settings["title"] == "活动双语报告库":
         settings["title"] = "公司活动双语报告库"
     entries, resources, pages = [], [], []
 
@@ -471,6 +477,7 @@ def main():
     prepare.add_argument("--event-id")
     prepare.add_argument("--catalog-sha256")
     prepare.add_argument("--reading-sha256")
+    prepare.add_argument("--attachment-sha256", help="仅有附件时指定已核中文原件摘要")
     prepare.add_argument("--continuous-audio", action="store_true",
                          help="仅在原段按连续解码采样定位且容器时间轴失真时，无重编码重封装站内录音")
     actions.add_parser("restyle", help="使用现有站内数据和录音预览全站样式，只更新 HTML")
@@ -485,7 +492,7 @@ def main():
             plan = restyle() if args.action == "restyle" else build(
                 args.source, local_id=args.local_id, source=args.catalog, event_id=args.event_id,
                 catalog_sha256=args.catalog_sha256, reading_sha256=args.reading_sha256,
-                continuous_audio=args.continuous_audio)
+                attachment_sha256=args.attachment_sha256, continuous_audio=args.continuous_audio)
             print("预览", plan.parent / "site/index.html")
             print("清单", plan.relative_to(ROOT))
         else:

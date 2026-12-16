@@ -166,7 +166,12 @@ def parse_markdown(text):
                 data["notes"].append("会议日期：" + data["date"] + note)
         elif key == "本地文档标识" and "localId" not in data:
             data["localId"] = value.removesuffix("。")
+        elif key == "正文语言" and value == "中文" and "language" not in data:
+            data["language"] = "zh"
         elif key == "来源" and "sourceUrl" not in data:
+            if data.get("language") == "zh" and value and "[" not in value:
+                data["sourceUrl"], data["sourceLabel"] = "", value
+                continue
             links = _link(value)
             data["sourceUrl"], data["sourceLabel"] = links[0]
             if not urlsplit(data["sourceUrl"]).hostname:
@@ -190,7 +195,7 @@ def parse_markdown(text):
                 data["audioHash"] = match[1].lower()
             elif "SHA-256" in value.upper():
                 raise ValueError("音频 SHA-256 格式不符")
-        elif key in {"会议日期", "本地文档标识", "来源", "音频"} or line.startswith("#"):
+        elif key in {"会议日期", "本地文档标识", "来源", "音频", "正文语言"} or line.startswith("#"):
             raise ValueError(f"重复或非法的稿首字段：{key}")
         elif key != "原文文件":
             data["notes"].append(line)
@@ -208,16 +213,21 @@ def parse_markdown(text):
         blocks = re.split(r"\n\s*\n", content.strip())
         # A source-only paragraph followed by an annotation is not a translation pair.
         # Legacy drafts may lack the marker. Leave ambiguous text for source review.
-        if (blocks[0].startswith("<!-- 中文原文 -->") or
+        chinese = data.get("language") == "zh"
+        if chinese:
+            if not re.search(r"[\u3400-\u9fff]", blocks[0]):
+                raise ValueError(f"第 {n} 段请核对中文原文")
+        elif (blocks[0].startswith("<!-- 中文原文 -->") or
                 (re.search(r"[\u3400-\u9fff]", blocks[0]) and not re.search(r"[a-zA-Z]", blocks[0]))):
             raise ValueError(f"第 {n} 段无法确认英中配对，请核对原段映射并保留已核稿")
-        if not match or len(blocks) < 2:
+        if not match or (not chinese and len(blocks) < 2):
             raise ValueError(f"第 {n} 段标题或中英对照不完整：{heading.strip()}")
         start, end, speaker = match.groups()
         data["segments"].append({
             "start": start, "end": end, "startSec": seconds(start) if start is not None else None,
             "speaker": speaker, "role": "host" if speaker.startswith("主持人") or "（主持人）" in speaker else "guest",
-            "en": blocks[0].strip(), "cn": "\n".join(b.strip() for b in blocks[1:]),
+            "en": None if chinese else blocks[0].strip(),
+            "cn": content.strip() if chinese else "\n".join(b.strip() for b in blocks[1:]),
         })
     return data, audio
 
@@ -296,8 +306,9 @@ def _display_title(merged):
 def _card_html(merged, filename, category=""):
     year, month, day = merged["date"].split("-")
     playable = merged.get("audioFile") and any(s["startSec"] is not None for s in merged["segments"])
+    text = "中文原文" if merged.get("language") == "zh" else "双语文字"
     tags = merged.get("cardTags") or [str(len(merged["segments"])) + " 段",
-                                      "可回听" if playable else "双语文字"]
+                                      "可回听" if playable else text]
     tag_html = "".join("<span>" + _esc(t) + "</span>" for t in tags)
     if category:
         tag_html = '<span class="category">' + _esc(category) + '</span>' + tag_html
@@ -328,6 +339,8 @@ def _fill(template, values):
 
 def report_page(site, merged, *, category=""):
     return _fill("report.html", {
+        "LANGUAGE": "中文原文" if merged.get("language") == "zh" else "中英对照",
+        "CONTENTS": "时间轴" if merged.get("audioFile") else "段落目录",
         "CATEGORY": _esc(category),
         "TITLE": _esc(merged["title"]),
         "HEADING": _esc(_display_title(merged)),
