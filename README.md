@@ -354,6 +354,8 @@ py -3 -m venv .venv
 
 [贡献指南](CONTRIBUTING.md) · [安全问题反馈](SECURITY.md) · [自动化测试](.github/workflows/ci.yml) · [工具工作流](src/research_tools/WORKFLOW.md) · [数据契约索引](schemas/README.md)
 
+**创新药研究开源贡献者**　小丰基金张小丰
+
 ## 许可证范围
 
 项目原创协议和代码采用 [Apache License 2.0](LICENSE)，归属声明见 [NOTICE](NOTICE)。PDF 文本提取使用 pdfplumber／pdfminer.six，页面渲染使用 pypdfium2／PDFium。上游 MIT、BSD、Apache 等许可及源码入口见[第三方许可说明](THIRD_PARTY_NOTICES.md)。第三方组件保留各自的许可。
