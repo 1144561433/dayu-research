@@ -1,6 +1,5 @@
 """Synthetic published TEST only. Exercise the public request and save boundaries."""
 import hashlib
-import fcntl
 import io
 import json
 import unittest
@@ -9,6 +8,8 @@ from copy import deepcopy
 from decimal import Decimal
 from pathlib import Path
 from unittest.mock import patch
+
+from schemas.file_transactions import lock_ex_nb
 
 from .. import configuration as cfg, current, page, __main__ as cli
 from ..display_rows import PAGES
@@ -109,7 +110,7 @@ class BoundaryTests(unittest.TestCase):
 
         def checked_write(path, raw):
             with lock.open('a') as contender, self.assertRaises(BlockingIOError):
-                fcntl.flock(contender, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                lock_ex_nb(contender)
             write(path, raw)
 
         with self.subTest('current'), patch.object(current, 'write_bytes', checked_write):

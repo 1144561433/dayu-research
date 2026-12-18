@@ -1,11 +1,12 @@
 """One local worker; queue-only delivery to the explicitly bound coordinator."""
-import fcntl
 import json
 import os
 import subprocess
 import time
 import uuid
 from datetime import datetime, timedelta
+
+from schemas.file_transactions import lock_ex_nb
 
 from .core import now
 
@@ -119,7 +120,7 @@ def send_due(control, data, sender=send):
 
 def run(control):
     with control.path.with_suffix('.lock').open('a') as instance:
-        fcntl.flock(instance, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        lock_ex_nb(instance)
         data = control.read()
         if not enabled(control, data):
             return

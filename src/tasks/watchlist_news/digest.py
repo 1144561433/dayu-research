@@ -180,12 +180,12 @@ def regenerate(run, revision=None):
         if sha(revision) != active['sha256']:
             raise ValueError('已启用的摘要审核版本发生变化')
     if revision is not None:
-        revision = inside(run, str(record_path(revision).relative_to(run)))
+        revision = inside(run, record_path(revision).relative_to(run).as_posix())
         events, audit = revised_events(run, events, ledger, revision)
     if revision is not None:
         # Persist the validated selection first. A failed output replacement
         # can then resume the same revision instead of reverting to old prose.
-        write(active_path, {'path': str(revision.relative_to(run)), 'sha256': sha(revision)})
+        write(active_path, {'path': revision.relative_to(run).as_posix(), 'sha256': sha(revision)})
     count = publish(run, output, companies, {e['company_id'] for e in events}, meta['cutoff'], statuses, audit, events, revision)
     return count
 

@@ -225,8 +225,13 @@ class IncrementalTests(unittest.TestCase):
         self.assertEqual(self.rss(run), 0)
         self.assertEqual(read(run / 'workpapers/rss_plan.json'), plan)
         self.assertEqual(len(read_jsonl(run / 'workpapers/rss_access.jsonl')), 5)
-        with sqlite3.connect(self.base / 'discovery.sqlite3') as db:
+        # `with sqlite3.connect(...)` only ends the transaction; the handle must be
+        # closed explicitly or Windows keeps the file locked through temp cleanup.
+        db = sqlite3.connect(self.base / 'discovery.sqlite3')
+        try:
             payload = db.execute('SELECT payload FROM queries WHERE id=?', (plan['selected'][0]['id'],)).fetchone()[0]
+        finally:
+            db.close()
         self.assertIsNotNone(payload)
 
     def test_policy_is_frozen_and_legacy_run_keeps_full_window(self):

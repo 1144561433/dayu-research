@@ -3,7 +3,7 @@ import base64
 import hashlib
 import hmac
 import os
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 import stat
 
 
@@ -24,6 +24,25 @@ class Files:
             raise ValueError('文件未获准展示')
         return parts
 
+    def _walk(self, parts):
+        """Resolve parts under root, refusing symlinks and junctions.
+
+        Windows cannot open a directory descriptor or pass dir_fd, so the
+        descriptor walk below is unavailable there. This anchored path walk is
+        the closest equivalent the platform offers: it rejects every reparse
+        point on the way down and re-checks containment after resolution.
+        """
+        root = Path(self.root).resolve()
+        current = root
+        for part in parts:
+            current = current / part
+            if current.is_symlink() or current.is_junction():
+                raise ValueError('文件路径越界')
+        resolved = current.resolve()
+        if resolved != root and root not in resolved.parents:
+            raise ValueError('文件路径越界')
+        return resolved
+
     def _directory(self, parts, *, listable=False):
         directory_flags = getattr(os, 'O_SEARCH', getattr(os, 'O_PATH', os.O_RDONLY)) | os.O_DIRECTORY | os.O_NOFOLLOW
         current = os.open(self.root, directory_flags)
@@ -43,6 +62,10 @@ class Files:
     def check_directory(self, rel):
         if rel not in self.roots:
             raise ValueError('目录未获准展示')
+        if os.name == 'nt':
+            with os.scandir(self._walk(rel.split('/'))) as entries:
+                next(entries, None)
+            return
         directory = self._directory(rel.split('/'), listable=True)
         try:
             # pathlib glob can hide permission errors under an empty result.
@@ -53,6 +76,16 @@ class Files:
 
     def open(self, rel):
         parts = self.check(rel)
+        if os.name == 'nt':
+            fd = os.open(self._walk(parts), os.O_RDONLY)
+            try:
+                info = os.fstat(fd)
+                if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                    raise ValueError('只允许无硬链接别名的普通文件')
+            except BaseException:
+                os.close(fd)
+                raise
+            return os.fdopen(fd, 'rb')
         current = self._directory(parts[:-1])
         try:
             fd = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=current)

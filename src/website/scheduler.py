@@ -1,10 +1,25 @@
 """Read-only health of the configured scheduler; never starts or resumes a thread."""
 import json
 from pathlib import Path
+import socket
 import time
 
 from websockets.exceptions import WebSocketException
-from websockets.sync.client import unix_connect
+from websockets.sync.client import connect, unix_connect
+
+
+def open_endpoint(remote):
+    """Connect to the configured scheduler endpoint.
+
+    POSIX uses the Unix socket at `unix://...`. Windows Python exposes no
+    AF_UNIX, so there the endpoint is a WebSocket URI (`ws://` / `wss://`).
+    """
+    if remote.startswith('unix://'):
+        if not hasattr(socket, 'AF_UNIX'):
+            raise OSError('本平台没有 Unix socket，调度端点须使用 ws:// 地址')
+        return unix_connect(remote[len('unix://'):], open_timeout=2, close_timeout=.1,
+                            max_size=1024 * 1024, proxy=None)
+    return connect(remote, open_timeout=2, close_timeout=.1, max_size=1024 * 1024)
 
 
 class Scheduler:
@@ -17,8 +32,7 @@ class Scheduler:
             return {'available': False, 'state': 'unconfigured', 'message': '尚未配置原调度 Agent 的本机通信端点，请完成网站调度连接配置。'}
         try:
             deadline = time.monotonic() + 3
-            with unix_connect(info['remote'][len('unix://'):], open_timeout=2, close_timeout=.1,
-                              max_size=1024 * 1024, proxy=None) as connection:
+            with open_endpoint(info['remote']) as connection:
                 def request(identifier, method, params):
                     connection.send(json.dumps({'id': identifier, 'method': method, 'params': params}))
                     while True:

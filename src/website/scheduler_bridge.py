@@ -10,7 +10,7 @@ import subprocess
 import time
 
 from .data import Conflict
-from .ipc import Client, Handler
+from .ipc import Client, Handler, _HAS_UNIX, publish_endpoint
 from .schedule_request import queue_message, validate_bridge_request
 from .scheduler import Scheduler
 
@@ -112,13 +112,18 @@ class Bridge:
         return self.outcome(identifier)
 
 
-class BridgeServer(socketserver.ThreadingUnixStreamServer):
+class BridgeServer(socketserver.ThreadingUnixStreamServer if _HAS_UNIX else socketserver.ThreadingTCPServer):
     daemon_threads = True
+    allow_reuse_address = True
 
     def __init__(self, path, token, bridge):
         self.token, self.bridge = token, bridge
-        super().__init__(str(path), Handler)
-        os.chmod(path, 0o600)
+        if _HAS_UNIX:
+            super().__init__(str(path), Handler)
+            os.chmod(path, 0o600)
+        else:
+            super().__init__(('127.0.0.1', 0), Handler)
+            publish_endpoint(path, self.server_address)
 
     def dispatch(self, method, args):
         return self.bridge.dispatch(method, args)

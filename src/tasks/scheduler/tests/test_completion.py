@@ -10,6 +10,11 @@ from concurrent.futures import ThreadPoolExecutor
 
 from test_ledger import ledger, due, reserve, receipt
 
+# Path('/bin/codex').is_absolute() is False on Windows (no drive), and the ledger
+# rejects non-absolute Codex paths, so anchor the fixture on each platform.
+CODEX = os.path.abspath('/bin/codex')
+PARENT_CODEX = os.path.abspath('/parent/codex')
+
 
 class CompletionTests(unittest.TestCase):
     def setUp(self):
@@ -25,7 +30,7 @@ class CompletionTests(unittest.TestCase):
         ledger.write_json("state.json", {"untouched": True})
         self.before = Path("state.json").read_bytes()
         self.wake_path = Path(self.manifest["receipt_path"]).with_name("completion_wake.json")
-        self.which = patch.object(ledger.shutil, "which", return_value="/bin/codex")
+        self.which = patch.object(ledger.shutil, "which", return_value=CODEX)
         self.which.start()
 
     def tearDown(self):
@@ -40,7 +45,7 @@ class CompletionTests(unittest.TestCase):
     def test_receipt_exists_before_queue_and_duplicate_does_not_resend(self):
         def queued(argv, **kwargs):
             self.assertEqual(ledger.read_json(self.manifest["receipt_path"]), self.receipt)
-            self.assertEqual(argv[:4], ["/bin/codex", "queue", "--thread", self.manifest["parent_thread_id"]])
+            self.assertEqual(argv[:4], [CODEX, "queue", "--thread", self.manifest["parent_thread_id"]])
             self.assertTrue(argv[-1].startswith(f"发送方任务：{Path(self.manifest['task']).stem}；"))
             self.assertIn(f"所属调度父线程ID={self.manifest['parent_thread_id']}；", argv[-1])
             self.assertIn(f"子 Agent canonical handle={self.manifest['expected_child_agent_id']}；", argv[-1])
@@ -94,9 +99,9 @@ class CompletionTests(unittest.TestCase):
 
     def test_manifest_pins_parent_executable(self):
         state = due()
-        state["codex"] = "/parent/codex"
+        state["codex"] = PARENT_CODEX
         _, manifest = reserve(state)
-        self.assertEqual(manifest["parent_codex"], "/parent/codex")
+        self.assertEqual(manifest["parent_codex"], PARENT_CODEX)
         state["codex"] = "relative/codex"
         with self.assertRaises(ValueError):
             reserve(state)

@@ -3,7 +3,7 @@ import copy
 import json
 import uuid
 from datetime import timedelta
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from common import ASSETS, context, dt, identifier, inside, now, read, sha, write
 
@@ -39,11 +39,11 @@ def packet(run):
         for cid in meta['windows']:
             selected = [row for row in accesses if row['company_id'] == cid]
             if selected:
-                access_evidence[cid].append(dict(path=str(path.relative_to(run)), targets=len(selected),
+                access_evidence[cid].append(dict(path=path.relative_to(run).as_posix(), targets=len(selected),
                     failed_targets=sum(not row.get('success') for row in selected),
                     partial_captures=sum('path' not in cap or 'text' not in cap
                                          for row in selected for cap in row.get('attempts', [])),
-                    lifecycle_path=str(path.with_name(path.name.replace('_access.json', '_lifecycle.json')).relative_to(run))
+                    lifecycle_path=path.with_name(path.name.replace('_access.json', '_lifecycle.json')).relative_to(run).as_posix()
                     if path.with_name(path.name.replace('_access.json', '_lifecycle.json')).exists() else None))
     index = dict(version=1, run_id=meta['run_id'], cutoff=meta['cutoff'], companies=[],
                  limitation='索引及行号仅辅助人工审核；正文、日期及事实均未自动核定。')
@@ -61,7 +61,7 @@ def packet(run):
             if not numbered.exists() or numbered.read_text() != numbered_text:
                 numbered.parent.mkdir(parents=True, exist_ok=True)
                 numbered.write_text(numbered_text)
-            detail = {**candidate, 'numbered_body_path': str(numbered.relative_to(run)),
+            detail = {**candidate, 'numbered_body_path': numbered.relative_to(run).as_posix(),
                       'original_body_path': candidate['body_path'],
                       'numbered_body_sha256': sha(numbered),
                       'date_requires_review': True, 'body_requires_review': True}
@@ -70,26 +70,26 @@ def packet(run):
             entries.append(dict(capture_id=capid, key=candidate['key'], kind=candidate['kind'], mode=cap.get('mode'),
                                 success=cap.get('success'), title_raw=cap.get('title'),
                                 final_url=cap.get('final_url', cap.get('url')), body_line_count=candidate['body_line_count'],
-                                detail_path=str(detail_path.relative_to(run))))
+                                detail_path=detail_path.relative_to(run).as_posix()))
         company_leads = [x for x in leads if x['company_id'] == cid]
         lead_paths, capture_paths = [], []
         for group, values, paths in [('leads', company_leads, lead_paths), ('captures', entries, capture_paths)]:
             for i, batch in enumerate(chunks(values), 1):
                 path = folder / f'{group}-{i}.json'
                 write(path, batch)
-                paths.append(str(path.relative_to(run)))
+                paths.append(path.relative_to(run).as_posix())
         company_path = folder / 'index.json'
         write(company_path, dict(company_id=cid, window=window, sources=sources.get(cid, {}),
                                  lead_count=len(company_leads), capture_count=len(entries),
                                  lead_pages=lead_paths, capture_pages=capture_paths,
                                  access_evidence=access_evidence[cid],
-                                 lifecycle_evidence=[str(path.relative_to(run)) for path in
+                                 lifecycle_evidence=[path.relative_to(run).as_posix() for path in
                                                      sorted((run / 'workpapers').glob('*_lifecycle.json'))],
                                  discovery_coverage=[{k: v for k, v in row.items() if k != 'queries'}
                                                      for row in media if row['company_id'] == cid],
                                  discovery_evidence='workpapers/media_discovery_coverage.json'))
         index['companies'].append(dict(company_id=cid, lead_count=len(company_leads), capture_count=len(entries),
-                                       path=str(company_path.relative_to(run))))
+                                       path=company_path.relative_to(run).as_posix()))
     write(root / 'index.json', index)
     template_path = run / 'workpapers/judgments.json'
     if not template_path.exists():
@@ -119,7 +119,7 @@ def evidence_lines(run, capid, first, last):
 def _verified_file(run, evidence):
     name = evidence.get('path') if isinstance(evidence, dict) else None
     if (not isinstance(name, str) or not name.startswith(('originals/', 'workpapers/'))
-            or str(Path(name)) != name or '..' in Path(name).parts):
+            or PurePosixPath(name).as_posix() != name or '..' in PurePosixPath(name).parts):
         return False
     path = inside(run, name)
     return path.is_file() and path.stat().st_size > 0 and sha(path) == evidence.get('sha256')
@@ -239,7 +239,7 @@ def assemble(run, judgments_path):
     from collect import extract, http_url
     run, meta = context(run)
     judgments_path = inside(run, str(judgments_path))
-    if not str(judgments_path.relative_to(run)).startswith('workpapers/'):
+    if not judgments_path.relative_to(run).as_posix().startswith('workpapers/'):
         raise ValueError('人工判断文件必须位于本轮workpapers')
     current = read(run / 'workpapers/review.json', {})
     if current.get('approved') is True:
@@ -310,7 +310,7 @@ def assemble(run, judgments_path):
         write(run / 'workpapers/review_drafts' / (uuid.uuid4().hex + '.json'), current)
     write(run / 'workpapers/review.json', review)
     write(run / 'workpapers/review_assemblies' / (uuid.uuid4().hex + '.json'),
-          dict(assembled_at=now(), judgments_path=str(judgments_path.relative_to(run)), judgments_sha256=sha(judgments_path),
+          dict(assembled_at=now(), judgments_path=judgments_path.relative_to(run).as_posix(), judgments_sha256=sha(judgments_path),
                review_sha256=sha(run / 'workpapers/review.json'), approved=False,
                limitation='仅组装人工判断和可回查元数据；执行者仍须逐项审核并亲自批准。'))
     return run / 'workpapers/review.json'

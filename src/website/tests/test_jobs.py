@@ -79,7 +79,9 @@ class JobTests(unittest.TestCase):
                 continue
             entry=self.settings.data['execution']['protocols'][protocol]['path']
             original=f'合成协议 {protocol}：未填期间采用本协议默认期间；明确输入优先。\n'
-            (self.settings.root/entry).write_text(original)
+            # Bytes, not text: write_text would emit os.linesep on Windows and the
+            # runner hashes the file bytes, which must equal original.encode().
+            (self.settings.root/entry).write_bytes(original.encode())
             for user in ('公司：示例公司（HK:00700、US:EXAMPLE）',
                          '公司：示例公司\n期间：2022Q1 至2023Q4\n目标市场：HK\n用途：仅港股主来源\n信息截止日：2024-01-31\n'):
                 payload=dict(self.payload(),protocol=protocol,prompt=user)

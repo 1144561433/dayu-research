@@ -837,7 +837,8 @@ class TaskTests(unittest.TestCase):
         self.reviewed(run, partial=True)
         index = self.base/'运行记录.md'
         index.mkdir()
-        with self.assertRaises(IsADirectoryError):
+        # Windows reports opening a directory as PermissionError, not IsADirectoryError.
+        with self.assertRaises((IsADirectoryError, PermissionError)):
             task.finalize(run)
         index.rmdir()
         before = (self.base/'state.json').read_bytes()

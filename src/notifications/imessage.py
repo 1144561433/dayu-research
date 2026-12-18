@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import errno
 import math
 import os
 import signal
@@ -41,10 +42,21 @@ def _close_pipes(process):
                 pass
 
 
+def _kill_group(pid):
+    """Signal the child's process group with SIGKILL.
+
+    Windows has neither process groups nor SIGKILL, so this raises OSError and
+    the caller's process.kill() fallback becomes the only cleanup path there.
+    """
+    if not hasattr(os, 'killpg') or not hasattr(signal, 'SIGKILL'):
+        raise OSError(errno.ENOSYS, 'process group signals are unavailable on this platform')
+    os.killpg(pid, signal.SIGKILL)
+
+
 def _stop(process):
     """Bounded cleanup of this adapter's own session, never the Messages app."""
     try:
-        os.killpg(process.pid, signal.SIGKILL)
+        _kill_group(process.pid)
     except OSError:
         try:
             process.kill()

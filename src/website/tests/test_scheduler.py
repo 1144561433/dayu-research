@@ -1,10 +1,11 @@
 from contextlib import contextmanager
 import json
+import socket
 import threading
 import unittest
 from unittest.mock import patch
 
-from websockets.sync.server import unix_serve
+from websockets.sync.server import serve, unix_serve
 from websockets.exceptions import ConnectionClosed
 
 from src.website.scheduler import Scheduler
@@ -22,7 +23,6 @@ class SchedulerTests(unittest.TestCase):
     @contextmanager
     def server(self, malformed=False, **overrides):
         path = self.settings.root / 'control.sock'
-        self.info['remote'] = 'unix://' + str(path)
         methods = []
         def handler(connection):
             while True:
@@ -38,7 +38,18 @@ class SchedulerTests(unittest.TestCase):
                     thread = {'id': self.info['thread'], 'cwd': str(self.settings.root), 'status': {'type': 'idle'}}
                     thread.update(overrides)
                     connection.send(json.dumps({'id': request['id'], 'result': {'thread': thread}}))
-        with unix_serve(handler, str(path), close_timeout=.1) as server:
+        if hasattr(socket, 'AF_UNIX'):
+            self.info['remote'] = 'unix://' + str(path)
+            start = lambda: unix_serve(handler, str(path), close_timeout=.1)
+        else:
+            # Windows Python has no AF_UNIX, so the fake scheduler listens on a
+            # loopback WebSocket instead; the handshake under test is unchanged.
+            with socket.socket() as probe:
+                probe.bind(('127.0.0.1', 0))
+                port = probe.getsockname()[1]
+            self.info['remote'] = f'ws://127.0.0.1:{port}'
+            start = lambda: serve(handler, '127.0.0.1', port, close_timeout=.1)
+        with start() as server:
             worker = threading.Thread(target=server.serve_forever, daemon=True)
             worker.start()
             try:
@@ -60,9 +71,19 @@ class SchedulerTests(unittest.TestCase):
 
     def test_missing_offline_and_timeout_are_distinct_from_connected(self):
         self.assertEqual(self.connection.status()['state'], 'unconfigured')
-        self.info['remote'] = 'unix://' + str(self.settings.root / 'missing.sock')
+        if hasattr(socket, 'AF_UNIX'):
+            self.info['remote'] = 'unix://' + str(self.settings.root / 'missing.sock')
+            connector = 'src.website.scheduler.unix_connect'
+        else:
+            # A port bound and released leaves nothing listening, so this is the
+            # same "missing endpoint" case without a Unix socket.
+            with socket.socket() as probe:
+                probe.bind(('127.0.0.1', 0))
+                port = probe.getsockname()[1]
+            self.info['remote'] = f'ws://127.0.0.1:{port}'
+            connector = 'src.website.scheduler.connect'
         self.assertEqual(self.connection.status()['state'], 'offline')
-        with patch('src.website.scheduler.unix_connect', side_effect=TimeoutError):
+        with patch(connector, side_effect=TimeoutError):
             self.assertFalse(self.connection.status()['available'])
 
     def test_malformed_endpoint_response_keeps_tasks_readable(self):

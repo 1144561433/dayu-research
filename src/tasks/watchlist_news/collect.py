@@ -29,7 +29,7 @@ def snapshot(run, cid, suffix, data):
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open('xb') as handle:
         handle.write(data)
-    return {'path': str(path.relative_to(run)), 'sha256': sha(path), 'bytes': path.stat().st_size}
+    return {'path': path.relative_to(run).as_posix(), 'sha256': sha(path), 'bytes': path.stat().st_size}
 
 
 def media_registry(path):
@@ -547,6 +547,6 @@ def extract(run):
                                      body_line_count=len(text.read_text().splitlines()), reviewed=False)
                     write(cache_path, candidate)
                 rows.append(dict(company_id=target['company_id'], key=target['key'], kind=target.get('kind'),
-                                 access_file=str(path.relative_to(run)), capture_id=cid, capture=cap, **candidate))
+                                 access_file=path.relative_to(run).as_posix(), capture_id=cid, capture=cap, **candidate))
     write(run / 'workpapers/article_candidates.json', rows)
     return rows

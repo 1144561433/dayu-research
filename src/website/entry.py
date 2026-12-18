@@ -24,13 +24,13 @@ def main():
         uvicorn.run(app, host=settings.network.listen_host, port=runtime['port'],
                     proxy_headers=False, access_log=False, log_level='info')
     elif role == 'agent':
-        import fcntl
+        from schemas.file_transactions import lock_ex_nb
         from .ipc import Server
         from .jobs import Jobs
         from .scheduler_bridge import BridgeClient
         # One A per installation, including during restarts. Never unlink a live socket.
         with (control / 'agent-state/service.lock').open('w') as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            lock_ex_nb(lock)
             endpoint.unlink(missing_ok=True)
             scheduler = BridgeClient(control / 'scheduler-ipc/bridge.sock', (control / 'scheduler-ipc/token').read_text().strip())
             jobs = Jobs(settings, control / 'agent-state/jobs', runtime['runner'], runtime['codex'], runtime['agent_home'], scheduler)
@@ -38,11 +38,11 @@ def main():
                 jobs.start()
                 server.serve_forever()
     elif role == 'scheduler-bridge':
-        import fcntl
+        from schemas.file_transactions import lock_ex_nb
         from .scheduler_bridge import Bridge, BridgeServer
         endpoint = control / 'scheduler-ipc/bridge.sock'
         with (control / 'scheduler-state/service.lock').open('w') as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            lock_ex_nb(lock)
             endpoint.unlink(missing_ok=True)
             bridge = Bridge(settings, control / 'scheduler-state/jobs', runtime['codex'])
             with BridgeServer(endpoint, (control / 'scheduler-ipc/token').read_text().strip(), bridge) as server:

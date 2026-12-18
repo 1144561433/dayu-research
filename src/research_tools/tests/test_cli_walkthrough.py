@@ -100,7 +100,9 @@ class CLIWalkthrough(unittest.TestCase):
 
     def test_call_transcript_signed_text_and_explicit_translation_subset(self):
         source = self.work / "transcript.txt"
-        source.write_text("Revenue -25.00\n中文原话 −25", encoding="utf-8")
+        # newline="\n": write_text would emit os.linesep on Windows and the tool
+        # compares the source bytes against the paragraph text.
+        source.write_text("Revenue -25.00\n中文原话 −25", encoding="utf-8", newline="\n")
         paragraphs = self.save("paragraphs.json", [
             {"id": "EN-1", "text": "Revenue -25.00\n"}, {"id": "ZH-1", "text": "中文原话 −25"}])
         ids = self.save("translation-ids.json", ["EN-1"])

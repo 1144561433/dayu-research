@@ -353,7 +353,7 @@ def validate(run, meta, review):
             source_versions[source['source_id']] = signature
             raw.append({**source, 'company_id': cid, 'event_id': event['event_id'], 'label': 'Raw data；本地来源ID'})
             for path in (original, text):
-                manifest[str(path.relative_to(run))] = {'sha256': sha(path), 'bytes': path.stat().st_size}
+                manifest[path.relative_to(run).as_posix()] = {'sha256': sha(path), 'bytes': path.stat().st_size}
     return raw, manifest
 
 
@@ -426,7 +426,7 @@ def finalize(run):
     for name in ('watchlist.json', 'watchlist_input.json'):
         path = run / 'originals' / name
         if path.is_file():
-            manifest[str(path.relative_to(run))] = {'sha256': sha(path), 'bytes': path.stat().st_size}
+            manifest[path.relative_to(run).as_posix()] = {'sha256': sha(path), 'bytes': path.stat().st_size}
     # Bind the reviewed inputs before the first visible output. A retry may finish
     # the same projection, never substitute a new review or advance coverage twice.
     qa = {'review_sha256': hashlib.sha256(reviewed).hexdigest(), 'source_count': len(manifest),

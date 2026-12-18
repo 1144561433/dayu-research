@@ -188,13 +188,14 @@ def _ensure_model(job):
     if os.getenv("HF_HUB_OFFLINE", "").upper() in {"1", "ON", "YES", "TRUE"}:
         raise ValueError("Missing local model and HF_HUB_OFFLINE is enabled")
     _check_mlx(backend)
-    import fcntl
     from huggingface_hub import snapshot_download
+
+    from schemas.file_transactions import lock_ex
 
     target = _MODEL_ROOT / spec["directory"]
     _MODEL_ROOT.mkdir(parents=True, exist_ok=True)
     with (_MODEL_ROOT / f".{target.name}.lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+        lock_ex(lock)
         if target.exists() or target.is_symlink():
             return
         with tempfile.TemporaryDirectory(dir=_MODEL_ROOT) as tmp:
@@ -393,6 +394,18 @@ def _tail(path: Path) -> str:
         return stream.read().decode("utf-8", errors="replace")
 
 
+def _stop_worker(child):
+    """Stop the worker process group.
+
+    Windows has neither process groups nor SIGKILL, so only the child handle
+    can be terminated there.
+    """
+    if hasattr(os, "killpg") and hasattr(signal, "SIGKILL"):
+        os.killpg(child.pid, signal.SIGKILL)
+    else:
+        child.kill()
+
+
 @termination_signal()
 def _call_worker(request: dict, timeout: float) -> dict:
     with tempfile.TemporaryDirectory(prefix="asr-worker-") as tmp:
@@ -414,13 +427,13 @@ def _call_worker(request: dict, timeout: float) -> dict:
                                              start_new_session=True)
                 code = child.wait(timeout=timeout)
             except subprocess.TimeoutExpired:
-                os.killpg(child.pid, signal.SIGKILL)
+                _stop_worker(child)
                 child.wait()
                 raise WorkerError({"message": "ASR worker timed out", "timeout_seconds": timeout,
                                    "returncode": child.returncode, "stderr_tail": _tail(err_log)})
             except BaseException:
                 if child is not None and child.poll() is None:
-                    os.killpg(child.pid, signal.SIGKILL)
+                    _stop_worker(child)
                     child.wait()
                 raise
         if code != 0:

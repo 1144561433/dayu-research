@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 import re
 import sqlite3
@@ -34,8 +35,14 @@ class AuthTests(unittest.TestCase):
             self.assertEqual(first_row['username'], 'user')
             self.assertNotEqual(first_row['salt'], second_row['salt'])
             self.assertNotEqual(first_row['password_hash'], second_row['password_hash'])
-        self.assertEqual(self.path.stat().st_mode & 0o777, 0o600)
-        self.assertEqual(self.path.parent.stat().st_mode & 0o777, 0o700)
+        if os.name == 'nt':
+            # Windows collapses permissions onto one read-only bit (0o666/0o444),
+            # so 0o600 and 0o700 are not observable here; assert what is.
+            self.assertTrue(self.path.stat().st_mode & 0o200, '认证数据库不应是只读')
+            self.assertTrue(self.path.parent.stat().st_mode & 0o200, '认证目录不应是只读')
+        else:
+            self.assertEqual(self.path.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(self.path.parent.stat().st_mode & 0o777, 0o700)
         for file in self.path.parent.iterdir():
             self.assertNotIn(self.password.encode(), file.read_bytes())
 

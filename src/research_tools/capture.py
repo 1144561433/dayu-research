@@ -13,6 +13,8 @@ from urllib.parse import urljoin, urlparse
 import requests
 from bs4 import BeautifulSoup
 
+from schemas.file_transactions import sync_directory
+
 
 SETTINGS_PATH = Path(__file__).resolve().parents[2] / 'config' / 'setting.json'
 SETTINGS_SAMPLE = SETTINGS_PATH.with_suffix('.sample.json')
@@ -40,11 +42,7 @@ def save_access(path, results):
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(temporary, path)
-        directory = os.open(path.parent, os.O_RDONLY)
-        try:
-            os.fsync(directory)
-        finally:
-            os.close(directory)
+        sync_directory(path.parent)
         if path.read_text(encoding='utf-8') != encoded:
             raise ValueError('抓取账本保存读回不一致')
     finally:

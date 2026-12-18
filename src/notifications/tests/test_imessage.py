@@ -17,7 +17,7 @@ class TransportTests(unittest.TestCase):
         platform_patch.start()
         self.addCleanup(platform_patch.stop)
         # All adapter fault tests use mock processes; never signal a real PID.
-        signal_patch = patch('src.notifications.imessage.os.killpg')
+        signal_patch = patch('src.notifications.imessage._kill_group')
         self.killpg = signal_patch.start()
         self.addCleanup(signal_patch.stop)
 

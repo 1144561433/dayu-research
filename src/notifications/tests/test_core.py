@@ -2,6 +2,7 @@ import concurrent.futures
 import hashlib
 import json
 import multiprocessing
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -245,7 +246,8 @@ class CoreTests(unittest.TestCase):
         self.assertTrue(all(row['status'] == 'submitted' for row in results))
 
     def test_processes_submit_once_and_intent_precedes_call(self):
-        context = multiprocessing.get_context('fork')
+        # Windows has no fork context; spawn still exercises the cross-process claim.
+        context = multiprocessing.get_context('fork' if hasattr(os, 'fork') else 'spawn')
         with concurrent.futures.ProcessPoolExecutor(2, mp_context=context) as pool:
             futures = [pool.submit(process_send, str(self.root), self.digest) for _ in range(2)]
             self.assertEqual([future.result(timeout=10) for future in futures], ['submitted', 'submitted'])

@@ -9,11 +9,11 @@ import threading
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-import fcntl
 
 ROOT = Path(__file__).resolve().parents[3]
 ASSETS = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
+from schemas.file_transactions import lock_ex, lock_ex_nb, lock_un
 from schemas.persistent_paths import record_path
 
 _stage_log_lock = threading.Lock()
@@ -67,7 +67,7 @@ def inside(run, relative):
 
 
 def fingerprint():
-    assets = {str(p.relative_to(ASSETS)): sha(p) for p in sorted(ASSETS.rglob('*'))
+    assets = {p.relative_to(ASSETS).as_posix(): sha(p) for p in sorted(ASSETS.rglob('*'))
               if p.is_file() and p.suffix in ('.py', '.json', '.md') and '__pycache__' not in p.parts}
     from src.tasks import company_scope
     from src.notifications import imessage, transport
@@ -75,7 +75,7 @@ def fingerprint():
     assets['src/research_tools/capture.py'] = sha(ROOT / 'src/research_tools/capture.py')
     for shared in (Path(company_scope.__file__), Path(imessage.__file__), Path(transport.__file__),
                    company_scope.REGISTRY, company_scope.CONTRACT, company_scope.CONTRACT.with_name('schema.json')):
-        assets[str(shared.relative_to(company_scope.ROOT))] = sha(shared)
+        assets[shared.relative_to(company_scope.ROOT).as_posix()] = sha(shared)
     return assets
 
 
@@ -83,11 +83,11 @@ def fingerprint():
 def locked(path):
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     with Path(path).open('a') as handle:
-        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        lock_ex_nb(handle)
         try:
             yield
         finally:
-            fcntl.flock(handle, fcntl.LOCK_UN)
+            lock_un(handle)
 
 
 def context(run, mutable=True, allow_cancelled=False):

@@ -65,7 +65,7 @@ class AuthStore:
         path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         path.parent.chmod(0o700)
         try:
-            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_NOFOLLOW', 0), 0o600)
         except FileExistsError:
             info = path.lstat()
             if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
@@ -74,19 +74,25 @@ class AuthStore:
             os.close(fd)
         salt = secrets.token_bytes(16)
         hashed = password_hash(password, salt)
-        with sqlite3.connect(path) as db:
-            db.execute('BEGIN IMMEDIATE')
-            db.execute('CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, username TEXT NOT NULL UNIQUE, algorithm TEXT NOT NULL, salt BLOB NOT NULL, password_hash BLOB NOT NULL)')
-            db.execute('CREATE TABLE IF NOT EXISTS metadata (name TEXT PRIMARY KEY, value BLOB NOT NULL)')
-            db.execute('CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, csrf TEXT NOT NULL, expires REAL NOT NULL)')
-            db.row_factory = sqlite3.Row
-            users = db.execute('SELECT * FROM users').fetchall()
-            if users:
-                if len(users) != 1 or users[0]['username'] != username or not cls.verifies(users[0], password):
-                    raise ValueError('账号已初始化，不能覆盖现有凭据')
-            else:
-                db.execute('INSERT INTO users(username,algorithm,salt,password_hash) VALUES (?,?,?,?)', (username, 'scrypt-v1', salt, hashed))
-            db.execute("INSERT OR IGNORE INTO metadata VALUES ('signing_key',?)", (secrets.token_bytes(32),))
+        # `with sqlite3.connect(...)` only ends the transaction; the handle must be
+        # closed explicitly or Windows keeps auth.sqlite3 locked through cleanup.
+        db = sqlite3.connect(path)
+        try:
+            with db:
+                db.execute('BEGIN IMMEDIATE')
+                db.execute('CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, username TEXT NOT NULL UNIQUE, algorithm TEXT NOT NULL, salt BLOB NOT NULL, password_hash BLOB NOT NULL)')
+                db.execute('CREATE TABLE IF NOT EXISTS metadata (name TEXT PRIMARY KEY, value BLOB NOT NULL)')
+                db.execute('CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, csrf TEXT NOT NULL, expires REAL NOT NULL)')
+                db.row_factory = sqlite3.Row
+                users = db.execute('SELECT * FROM users').fetchall()
+                if users:
+                    if len(users) != 1 or users[0]['username'] != username or not cls.verifies(users[0], password):
+                        raise ValueError('账号已初始化，不能覆盖现有凭据')
+                else:
+                    db.execute('INSERT INTO users(username,algorithm,salt,password_hash) VALUES (?,?,?,?)', (username, 'scrypt-v1', salt, hashed))
+                db.execute("INSERT OR IGNORE INTO metadata VALUES ('signing_key',?)", (secrets.token_bytes(32),))
+        finally:
+            db.close()
         path.chmod(0o600)
         return cls(path)
 

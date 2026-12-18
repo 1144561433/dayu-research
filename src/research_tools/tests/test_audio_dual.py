@@ -1,7 +1,6 @@
 """Real media preparation plus mocked engines: failures, identity and recovery."""
 import copy
 import contextlib
-import fcntl
 import io
 import json
 import os
@@ -12,6 +11,8 @@ import tempfile
 import types
 import unittest
 from unittest.mock import patch
+
+from schemas.file_transactions import lock_ex_nb
 
 from src.research_tools import audio_dual as dual, media, transcription as t, transcript_compare as compare
 from src.research_tools.artifacts import read_json_checked
@@ -208,7 +209,7 @@ class DualTests(unittest.TestCase):
     def test_lock_conflict_and_invalid_receipt_are_not_success(self):
         self.output.mkdir()
         with (self.output/'.dual.lock').open('a') as lock:
-            fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            lock_ex_nb(lock)
             with self.assertRaisesRegex(ValueError,'already in use'):self.run_job()
         with self.assertRaisesRegex(ValueError,'source.path'):
             media.validate_receipt({'operation':'prepare','decoded':{'duration':1}})

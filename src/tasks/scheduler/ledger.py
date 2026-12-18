@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import copy
-import fcntl
 import hashlib
 import json
 import os
@@ -19,6 +18,7 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from schemas.file_transactions import lock_ex, sync_directory
 from schemas.persistent_paths import record_path
 
 from croniter import CroniterBadDateError, croniter
@@ -687,7 +687,7 @@ def queue_completion(manifest, receipt):
                 "parent_thread_id": manifest["parent_thread_id"]}
     destination = receipt_path.with_name("completion_wake.json")
     with receipt_path.with_name(".completion_wake.lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+        lock_ex(lock)
         old = read_json(destination) if destination.exists() else {}
         if old and any(old.get(key) != value for key, value in identity.items()):
             raise ValueError("已有完成消息记录身份冲突")
@@ -906,11 +906,7 @@ def write_json(path, value, exclusive=False):
                     raise ValueError("已有不可变文件内容不同: " + str(path))
         else:
             os.replace(temporary, path)
-        directory = os.open(path.parent, os.O_RDONLY)
-        try:
-            os.fsync(directory)
-        finally:
-            os.close(directory)
+        sync_directory(path.parent)
     finally:
         if os.path.exists(temporary):
             os.unlink(temporary)

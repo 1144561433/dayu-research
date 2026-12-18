@@ -1,5 +1,4 @@
 """Source-owned contracts, watchlist transactions and final-output indexing."""
-import fcntl
 import hashlib
 import importlib.util
 import json
@@ -8,6 +7,8 @@ from pathlib import Path, PurePosixPath
 import re
 import sys
 import uuid
+
+from schemas.file_transactions import lock_ex, sync_directory
 
 from .files import Files
 from .document_info import HEADER_BYTES, describe, matches_glob
@@ -50,9 +51,63 @@ class Conflict(ValueError):
     pass
 
 
+# Windows has neither O_NOFOLLOW nor directory descriptors; callers pass this
+# constant instead of the bare attribute so both platforms share one expression.
+_NOFOLLOW = getattr(os, 'O_NOFOLLOW', 0)
+
+
+class _Directory:
+    """One directory-relative transaction.
+
+    POSIX keeps the descriptor walk (O_NOFOLLOW plus dir_fd) so a swapped
+    parent cannot redirect the write. Windows offers neither, so it operates on
+    absolute names under a parent the caller already validated with _config().
+    """
+
+    def __init__(self, path):
+        self.path = Path(path)
+        self.fd = None if os.name == 'nt' else os.open(
+            self.path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+
+    def open(self, name, flags, mode=0o600):
+        if self.fd is None:
+            return os.open(self.path / name, flags, mode)
+        return os.open(name, flags, mode, dir_fd=self.fd)
+
+    def replace(self, source, target):
+        if self.fd is None:
+            os.replace(self.path / source, self.path / target)
+        else:
+            os.replace(source, target, src_dir_fd=self.fd, dst_dir_fd=self.fd)
+
+    def unlink(self, name):
+        if self.fd is None:
+            os.unlink(self.path / name)
+        else:
+            os.unlink(name, dir_fd=self.fd)
+
+    def sync(self):
+        if self.fd is not None:
+            os.fsync(self.fd)
+
+    def close(self):
+        if self.fd is not None:
+            os.close(self.fd)
+
+    @property
+    def handle(self):
+        """What publish_new expects: the descriptor on POSIX, the path on Windows."""
+        return self.path if self.fd is None else self.fd
+
+
 def publish_new(parent, temporary, target):
     # A link/unlink pair can strand two names for the same file after a crash.
     # Readers deliberately reject such files. Keep first creation exclusive.
+    if os.name == 'nt':
+        # Windows rename refuses to replace an existing target, which is exactly
+        # the exclusive first-creation semantics this helper exists for.
+        os.rename(Path(parent) / temporary, Path(parent) / target)
+        return
     import ctypes
     libc = ctypes.CDLL(None, use_errno=True)
     if sys.platform == 'darwin':
@@ -108,13 +163,12 @@ class Repository:
             raise ValueError('自定义名单只读。请切回任务共用的停用设置后修改。')
         path = self.settings.path('watchlist')
         self._config()  # Reject redirected parents before creating a lock.
-        parent = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        parent = _Directory(path.parent)
         lockname = '.' + path.name + '.lock'
-        lock = os.open(lockname, os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW, 0o600, dir_fd=parent)
         temp = '.' + path.name + '.website-' + uuid.uuid4().hex
         try:
-            with os.fdopen(lock, 'w') as holder:
-                fcntl.flock(holder, fcntl.LOCK_EX)
+            with os.fdopen(parent.open(lockname, os.O_WRONLY | os.O_CREAT | _NOFOLLOW), 'w') as holder:
+                lock_ex(holder)
                 scope = self._scope()
                 if version != self._version(scope):
                     raise Conflict('公司登记或停用设置已变化，请刷新后重新修改。')
@@ -137,7 +191,7 @@ class Repository:
                     value.setdefault('disabled', []).append(name)
                 encoded = (json.dumps(value, ensure_ascii=False, indent=2) + '\n').encode()
                 self.watch_contract.parse_watchlist(encoded)
-                fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=parent)
+                fd = parent.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | _NOFOLLOW)
                 with os.fdopen(fd, 'wb') as writer:
                     writer.write(encoded)
                     writer.flush()
@@ -146,24 +200,24 @@ class Repository:
                     raise Conflict('名单在保存前被外部修改，请重读并合并')
                 if original is None:
                     try:
-                        publish_new(parent, temp, path.name)
+                        publish_new(parent.handle, temp, path.name)
                     except FileExistsError as exc:
                         raise Conflict('名单已建立，请刷新后重新修改') from exc
                 else:
-                    os.replace(temp, path.name, src_dir_fd=parent, dst_dir_fd=parent)
+                    parent.replace(temp, path.name)
                 temp = None
-                os.fsync(parent)
+                parent.sync()
                 if self._config()[1] != digest(encoded):
                     raise Conflict('停用设置读回不一致，请刷新核对。')
                 return {'ok': True}
         finally:
             try:
                 if temp is not None:
-                    os.unlink(temp, dir_fd=parent)
+                    parent.unlink(temp)
             except FileNotFoundError:
                 pass
             finally:
-                os.close(parent)
+                parent.close()
 
     def plan(self):
         rel = self.settings.data['disclosure_plan']['path']

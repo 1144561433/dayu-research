@@ -1,5 +1,4 @@
 import json
-import fcntl
 import subprocess
 import tempfile
 import threading
@@ -7,6 +6,8 @@ import unittest
 from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
+
+from schemas.file_transactions import lock_ex
 
 from src.tasks.patrol.core import Control, notify, readback
 from src.tasks.patrol.reminder import send, send_due
@@ -277,7 +278,7 @@ class PatrolTests(unittest.TestCase):
                 def transition():
                     try:
                         with (self.root / 'records/patrol/patrol_owner.lock').open('a') as handle:
-                            fcntl.flock(handle, fcntl.LOCK_EX)
+                            lock_ex(handle)
                             started.set()
                             self.control.update(lambda d: d.update(change))
                     except Exception as exc:

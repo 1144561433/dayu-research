@@ -9,7 +9,6 @@ import argparse
 from copy import deepcopy
 from contextlib import contextmanager
 from datetime import datetime, timezone
-import fcntl
 import importlib
 import json
 from pathlib import Path
@@ -21,6 +20,7 @@ import uuid
 from . import audio_pipeline, media, transcription
 from .artifacts import read_bytes_checked, read_json_checked, write_bytes_new, write_json_new
 from .media_common import check_output_path, file_identity, termination_signal
+from schemas.file_transactions import lock_ex_nb, lock_un
 
 
 class ASRRuntime(Protocol):
@@ -134,13 +134,13 @@ def _workspace(path):
         raise ValueError("Lock may not be a symlink")
     with lock.open("a") as handle, termination_signal():
         try:
-            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            lock_ex_nb(handle)
         except BlockingIOError as error:
             raise ValueError("This dual workspace is already in use") from error
         try:
             yield output
         finally:
-            fcntl.flock(handle, fcntl.LOCK_UN)
+            lock_un(handle)
 
 
 def _new_attempt(parent):

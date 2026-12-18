@@ -1,11 +1,12 @@
-import fcntl
 import json
 import os
 from pathlib import Path
 import unittest
 from unittest.mock import patch
 
-from src.website.data import Conflict, Repository, publish_new
+from schemas.file_transactions import lock_ex_nb
+
+from src.website.data import Conflict, Repository, _Directory, publish_new
 from src.website.render import render_markdown
 from src.website.tests.helpers import ScopeClient, fixture, register
 
@@ -73,10 +74,10 @@ class DataTests(unittest.TestCase):
         self.assertEqual(path.stat().st_nlink, 1)
         other = path.with_name('other')
         other.write_bytes(b'other writer')
-        parent = os.open(path.parent, os.O_DIRECTORY)
-        self.addCleanup(os.close, parent)
+        directory = _Directory(path.parent)
+        self.addCleanup(directory.close)
         with self.assertRaises(FileExistsError):
-            publish_new(parent, other.name, path.name)
+            publish_new(directory.handle, other.name, path.name)
         self.assertEqual(self.repo.watchlist(False)['value']['companies'], [company])
 
     def test_timeline_versions_sort_numerically_for_the_same_period(self):
@@ -156,7 +157,7 @@ class DataTests(unittest.TestCase):
             # after the website's final optimistic version check.
             with common_lock.open('a') as other:
                 with self.assertRaises(BlockingIOError):
-                    fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    lock_ex_nb(other)
             checked.append(True)
             return replace(*args, **kwargs)
 
@@ -165,7 +166,7 @@ class DataTests(unittest.TestCase):
         self.assertEqual(checked, [True])
         self.assertEqual(self.repo.watchlist(False)['value']['companies'][0]['display_name'], '示例公司')
         with common_lock.open('a') as other:
-            fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            lock_ex_nb(other)
 
     def test_files_reject_traversal_symlinks_hardlinks_and_unsigned_paths(self):
         root = self.settings.root
