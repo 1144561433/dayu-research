@@ -356,10 +356,8 @@ The `.venv/bin/python` path in the documentation is for macOS / Linux. On Window
 
 ### Open-source contributors
 
-| Contributor | Contributions as of December 18, 2026 |
-| --- | --- |
-| Liu Chenggang, Dayu Fund (大愚基金刘成岗) | All original project content except the improvements listed below |
-| Zhang Xiaofeng, Xiaofeng Fund (小丰基金张小丰) | Several rounds of improvements to how we assess competitive advantages and drug pipelines at innovative pharmaceutical companies |
+- **Liu Chenggang (刘成岗)** — Principal contributor
+- **Zhang Xiaofeng (张小丰)** — Contributed methods for analyzing innovative drug developers
 
 ## Licensing scope
 
