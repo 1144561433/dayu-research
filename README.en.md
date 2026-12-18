@@ -354,6 +354,13 @@ The `.venv/bin/python` path in the documentation is for macOS / Linux. On Window
 
 [Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md) · [Automated checks](.github/workflows/ci.yml) · [Tool workflow](src/research_tools/WORKFLOW.md) · [Data contract index](schemas/README.md)
 
+### Open-source contributors
+
+| Contributor | Contributions as of December 18, 2026 |
+| --- | --- |
+| Liu Chenggang, Dayu Fund (大愚基金刘成岗) | All original project content except the improvements listed below |
+| Zhang Xiaofeng, Xiaofeng Fund (小丰基金张小丰) | Several rounds of improvements to how we assess competitive advantages and drug pipelines at innovative pharmaceutical companies |
+
 ## Licensing scope
 
 Original project protocols and code use the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for attribution. PDF text extraction uses pdfplumber / pdfminer.six, and page rendering uses pypdfium2 / PDFium. See the [third-party notices](THIRD_PARTY_NOTICES.md) for upstream MIT, BSD, Apache and other license information and source links. Third-party components retain their own licenses.
