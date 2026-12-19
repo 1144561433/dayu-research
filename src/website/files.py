@@ -1,5 +1,6 @@
 """Capability links and no-symlink descriptor traversal; no arbitrary file endpoint."""
 import base64
+import errno
 import hashlib
 import hmac
 import os
@@ -37,7 +38,10 @@ class Files:
         for part in parts:
             current = current / part
             if current.is_symlink() or current.is_junction():
-                raise ValueError('文件路径越界')
+                # POSIX refuses the same path through O_NOFOLLOW, which fails
+                # with ELOOP; the contract is OSError, not the ValueError used
+                # for traversal and unapproved paths.
+                raise OSError(errno.ELOOP, '文件路径越界')
         resolved = current.resolve()
         if resolved != root and root not in resolved.parents:
             raise ValueError('文件路径越界')

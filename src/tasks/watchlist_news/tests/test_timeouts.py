@@ -1,4 +1,5 @@
 import asyncio
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -10,6 +11,13 @@ import collect
 import review
 from common import read, sha, write
 from fake_browser import Browser, BrowserFixture, Page, ready_fixture
+
+
+# Frozen attempts stall forever, so any budget still exercises the deadline
+# itself. What the budget must leave room for is the healthy retry: that path
+# records ~32ms of work, which clears 40ms comfortably off Windows but not on
+# it, where wall-clock overhead pushes the same retry past the deadline.
+ATTEMPT_TIMEOUT_MS = 40 if os.name != 'nt' else 200
 
 
 class FaultPage(Page):
@@ -130,7 +138,7 @@ class TimeoutTests(unittest.TestCase):
         targets = [self.target(key) for key in ('html', 'body', 'title', 'links', 'close', 'healthy')]
         with patch('playwright.async_api.async_playwright', return_value=fixture), \
              patch('collect.wait_ready', side_effect=ready_fixture), \
-             patch('collect.DEFAULT_ATTEMPT_TIMEOUT_MS', 40), patch('collect.CLEANUP_TIMEOUT_SECONDS', 0.03):
+             patch('collect.DEFAULT_ATTEMPT_TIMEOUT_MS', ATTEMPT_TIMEOUT_MS), patch('collect.CLEANUP_TIMEOUT_SECONDS', 0.03):
             asyncio.run(asyncio.wait_for(collect.pages(self.run, targets, 'timeouts', headless_workers=1), 2))
         rows = read(self.run / 'workpapers/timeouts_access.json')
         self.assertTrue(all(row['complete'] and row['success'] for row in rows))
@@ -164,7 +172,7 @@ class TimeoutTests(unittest.TestCase):
             with self.subTest(freeze=freeze):
                 fixture = FaultFixture(freeze=freeze)
                 with patch('playwright.async_api.async_playwright', return_value=fixture), \
-                     patch('collect.wait_ready', side_effect=ready_fixture), patch('collect.DEFAULT_ATTEMPT_TIMEOUT_MS', 40):
+                     patch('collect.wait_ready', side_effect=ready_fixture), patch('collect.DEFAULT_ATTEMPT_TIMEOUT_MS', ATTEMPT_TIMEOUT_MS):
                     asyncio.run(asyncio.wait_for(collect.pages(self.run, [self.target('healthy')], freeze), 1))
                 row = read(self.run / 'workpapers' / (freeze + '_access.json'))[0]
                 self.assertTrue(row['success'])
